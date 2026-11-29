@@ -1,6 +1,6 @@
 # Surfdesk — Product Reference
 
-*What Surfdesk is, everything it does, how it's protected, and what's next. Written from the code as of Nov 26, 2026, not from marketing copy. Keep it current: when a feature ships or changes, update the section it belongs to.*
+*What Surfdesk is, everything it does, how it's protected, and what's next. Written from the code as of Nov 29, 2026, not from marketing copy. Keep it current: when a feature ships or changes, update the section it belongs to.*
 
 ---
 
@@ -57,6 +57,7 @@ Individuals see "Meetings" and "Insights".
 ### Home
 - A day view: today's tasks, a mini calendar, people who need attention, recent people and notes.
 - A sky card with current weather and sunrise/sunset (approximate location, no permission prompt).
+- **Notifications page**: everything due, overdue and coming up, plus upcoming client birthdays ("Today", "Tomorrow", "Fri, Oct 10").
 - A three-step "Getting started" checklist for new accounts (add a person, log a visit, then invite a teammate or write a note). It ticks itself off from real data and can be hidden.
 
 ### The command box (type or say it)
@@ -68,6 +69,8 @@ Individuals see "Meetings" and "Insights".
   - **Lists**: "add milk and eggs to groceries".
   - **Updates** to a person's status, and **search** across everything.
   - Several commands in one sentence (a batch).
+  - Type `@` to pick a person or `#` to pick a list as you write.
+- **Quick-add buttons** for a person, note, list or task, and `/` jumps to search from anywhere.
 - **Outcome suggestions**: "Marcus got the job at Amazon" suggests the "Got a job" outcome; the person confirms with one tap, and nothing is recorded automatically.
 - **AI is optional.** With OpenAI or Anthropic configured it reads messier sentences. If the AI is down or not set up, a built-in parser takes over silently, so the product works with zero AI.
 - **Voice**: dictate into the box (phone and computer). iPhone voice goes through OpenAI transcription, with per-user caps.
@@ -76,12 +79,15 @@ Individuals see "Meetings" and "Insights".
 
 ### Tasks
 - Due dates and times, recurring tasks (the next one is always in the future, even if you complete a task weeks late), linked to a person or list.
+- Select several to complete or delete at once. Completing, deleting or moving anything shows an **Undo** bar for a few seconds.
 - **Always private to their owner**, even inside an organization. Managers and Admins never read another person's tasks; organization reports can only count them.
 
 ### Notes
-- Free-text notes, optionally attached to a person, with categories.
+- Free-text notes, either standalone or about a person, with categories. Grouped by Today, Yesterday, This week and earlier.
+- **Pin** important notes to the top; open any note full screen for longer writing.
 - Notes about a person feed an **AI summary** on their profile (short summary plus current status and next step), regenerated in the background.
-- Text boxes grow as you type. Optional spell check and conservative autocorrect (off by default; never touches names, emails, links or numbers).
+- Text boxes grow as you type.
+- **Spell check and autocorrect** (Settings → Account → Typing). Spell check (on by default) underlines misspellings in every text box. Autocorrect (off by default) fixes about 200 common typos as you type ("teh" → "the", "dont" → "don't"); Backspace right after a fix undoes it. Names, emails, links and numbers are never changed.
 
 ### Lists
 - Simple checklists (groceries, packing) and **group lists** of people (a cohort, a class, a team).
@@ -94,8 +100,12 @@ Individuals see "Meetings" and "Insights".
 - **Subscribe to Surfdesk from your phone's calendar**: a private feed link puts your tasks into Google or Apple Calendar.
 
 ### People
+- **Call, Text and Email buttons** beside a person's phone and email open your phone or email app. After a call, text or email, one tap logs it as a visit ("Phone call", "Text message", "Email"), so outreach shows in their history and reports.
 - A profile per person: contact details, birthday, status, next step, summary, history (every visit, note, task and outcome), services they've had, custom fields (Business), outcomes and exits.
-- "Needs attention" flags people you haven't contacted in a while.
+- **Optional demographics** (gender, ethnicity, income level, each with "Prefer not to say") for nonprofit Impact reports.
+- "Needs attention" flags people with no activity in 14 days; people added in the last 2 days are tagged "New".
+- Filter the people list by active or exited and by service received ("everyone who had a haircut"); select several to delete at once.
+- In an organization, each profile shows whether it's shared with the organization or private (when the Admin allows private contacts).
 - **Import a client list** from Excel or CSV. A value is only saved if it's certain to be right (a 7-digit phone or a date like 13/45 is left blank rather than guessed). Imports can be undone.
 - **Exits**: mark someone as a former customer or exited from a program, with a reason grouped as positive, neutral or unplanned. History stays, they can come back, and reports count exits by reason.
 - **Sample data**: an empty account can load 12 sample people with a month of visits to explore, then remove them in one click.
@@ -107,9 +117,11 @@ Individuals see "Meetings" and "Insights".
 
 ### Services and revenue
 - A list of what you offer, with optional prices. Feeds visit logging and revenue on reports. Organizations get a starter list from their line of work at sign-up.
+- Each service has its own page: everyone who received it in a date range (default the last 12 months), with dates.
 
 ### Booking link
 - A public page (`/book/<code>`) where anyone can pick a time. Only free times are offered: not already booked and not overlapping your timed tasks. Each booking finds or adds the person and puts the appointment on your task list.
+- You set the open days and hours, appointment length, time zone and where it happens (an address, "Phone call" or a video link). Bookings count as "Online bookings" in your report.
 
 ### Reminders and notifications
 - In-app notifications, email, and (once switched on) phone push alerts and text reminders.
@@ -117,10 +129,18 @@ Individuals see "Meetings" and "Insights".
 - Phone alerts never include message text or client details.
 
 ### Insights (individuals' report)
-- People served, new vs returning, visits per person, busiest times, services, revenue or value of services, exits. Clear numbers from what you already logged.
+- People served (each counted once), new people, visits, notes written, tasks completed, month-by-month and day-of-week charts, a **busiest-times heatmap**, reasons for visits, most frequent visitors, services, revenue, online bookings, **follow-through** (follow-ups done on time vs late), outcomes and exits.
+- Date ranges from this month to all time, or custom. Download the numbers as a spreadsheet.
 
 ### Simple follow-ups (Settings → Automations)
 - On/off switches that create follow-up tasks for you (e.g. "no contact in 30 days"). Each makes at most a few tasks a day and never repeats itself.
+
+### App, settings and billing
+- **Installs like an app** on phones and computers (home-screen icon; push alerts through the app once switched on). After an update, an open page reloads itself instead of breaking.
+- Light and dark mode follow the device. Everything shows in your own time zone.
+- Settings is one menu with a page per topic: Account, Subscription, Notifications, Services, Outcomes & exits, Custom fields, Automations, Booking link, Calendar, Privacy & security, Organization, Your data, About & help (contact support from inside the app).
+- **Billing**: update card and see invoices; Business accounts add or remove seats with a price preview before confirming; a welcome screen with first steps after subscribing; a cancel screen with a one-time thank-you offer.
+- Site-wide announcements from the owner appear as a banner; existing users are asked once whether they want marketing emails (opt-in).
 
 ### Your data
 - Export everything as a backup file or one spreadsheet per kind of record. Restore a backup (restoring the same file twice adds nothing). Clear your data or delete your account (also from a public `/account-deletion` page).
@@ -134,8 +154,10 @@ Individuals see "Meetings" and "Insights".
   - **Admin** runs the organization: staff, roles, billing, settings, exports.
   - **Manager** sees every client and every member's work (read-only on others' clients) and builds forms, automations and reports. Never sees anyone's tasks or private contacts.
   - **Member** works their assigned clients.
-- Invite by email, in bulk, or with a **team join link** limited to your email domain.
+- Invite by email, in bulk (with live progress), or with a **team join link** limited to your email domain. Change several people's roles at once.
+- Upload the organization's **logo**: it appears on PDF reports and the referral page.
 - Reassign one client or all of a person's clients; deactivate staff when they leave (their clients are handed over first).
+- Managers and Admins open any organization client's full record (read-only for clients that aren't theirs).
 - **Team view**: each member's month (their tasks show only as "Busy" with a time, never titles), their clients and recent work.
 - **Activity log**: who added, changed, deleted, reassigned, viewed or exported client records, newest first.
 - A "Finish setting up" checklist for new organizations.
@@ -186,7 +208,7 @@ Individuals see "Meetings" and "Insights".
 - A tablet at the front desk where clients check themselves in. The kiosk stays signed in as staff but can only run kiosk actions. Even with browser developer tools, it can't search, export or edit anything else.
 
 ### Bring in clients
-- A member who used Surfdesk on their own can move existing clients into the organization.
+- A member who used Surfdesk on their own picks which existing clients move into the organization (right after creating or joining it); the rest stay private.
 
 ---
 
@@ -198,7 +220,8 @@ Every step a new person takes was designed to remove effort without losing commi
   - A **live "Try it right now" box** runs the real command parser on sample data before sign-up. Whatever they type carries into their account afterwards.
   - The app's real report charts with sample data, team chat, a "Why Surfdesk" section and real customer quotes.
   - Pricing within ~5 desktop screens, and a "Talk to us" path for organizations.
-- **Audience pages**: `/individuals`, `/business`, `/nonprofits`, plus comparison and template pages for search traffic.
+- **Audience pages**: `/individuals`, `/business`, `/nonprofits`, a `/features` page, plus comparison and template pages for search traffic.
+- **Free downloadable templates** (client follow-up tracker, funder impact report, service price list) that bring in search traffic, and an `llms.txt` so AI search tools describe Surfdesk correctly.
 - **"Who is Surfdesk for?"**: Just me or My team.
   - **Individuals: 3 steps.** Account → verify email → first person. No questions before the account.
   - **Organizations: 6 steps.**
