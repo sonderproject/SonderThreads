@@ -1294,6 +1294,8 @@ alter table bookings enable row level security;
 -- optional autocorrect of common typos (off by default; components/TypingAssist.tsx).
 alter table user_settings add column if not exists spellcheck boolean not null default true;
 alter table user_settings add column if not exists autocorrect boolean not null default false;
+-- Owner command center passcode (scrypt hash; lib/owner-passcode.ts). Only the owner's row ever has one.
+alter table user_settings add column if not exists owner_passcode_hash text;
 
 -- Team messages (lib/messages.ts): chats between members of the same organization.
 -- Channels are open to every active member; direct and group chats only to the

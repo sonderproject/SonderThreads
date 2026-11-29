@@ -325,11 +325,6 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
   const [user, prefs] = await Promise.all([me(), getUserSettings()]);
   return (
     <>
-      {q.owner === "2fa" && !user?.mfa_enabled && (
-        <p role="alert" className="flag text-sm">
-          The command center needs two-step sign-in. Turn it on below, then open the command center again.
-        </p>
-      )}
       <ChangePasswordCard />
       <TwoFactorCard enabled={Boolean(user?.mfa_enabled)} />
 

@@ -229,7 +229,7 @@ Every step a new person takes was designed to remove effort without losing commi
 - **Managers** see client work read-only and never personal records.
 - **Admins** can't read chats they're not in.
 - Every query gets the user id from one function, so no code path can act as someone else.
-- The **owner command center** requires the owner's email AND permanent account id AND two-step sign-in; everyone else gets a "not found" page. The owner's own account can never be suspended or locked out by owner controls.
+- The **owner command center** requires the owner's email AND permanent account id AND a command center passcode on each device (open for 12 hours; change it any time or reset it by an emailed link; 5 wrong tries locks it for 15 minutes and emails the owner); everyone else gets a "not found" page. The owner's own account can never be suspended or locked out by owner controls.
 
 ### What never leaves the app
 - Phone alerts, scheduled report emails and in-app automation alerts never include client names, notes or message text.

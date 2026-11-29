@@ -24,6 +24,16 @@ test("every command-center page and owner action checks requireOwner()", () => {
   assert.deepEqual(missing, []);
 });
 
+test("every passcode action checks the owner's identity", () => {
+  const s = readFileSync("lib/actions/owner-passcode.ts", "utf8");
+  const missing: string[] = [];
+  for (const m of s.matchAll(/export async function (\w+)[^{]*\{([\s\S]*?)\n\}/g)) {
+    if (!/await requireOwnerIdentity\(\)/.test(m[2])) missing.push(m[1]);
+  }
+  assert.deepEqual(missing, []);
+  assert.match(readFileSync("app/(app)/owner-unlock/page.tsx", "utf8"), /await requireOwnerIdentity\(\)/);
+});
+
 test("owner needs both the pinned id and the email", async () => {
   process.env.OWNER_EMAILS = "boss@example.org";
   process.env.OWNER_USER_IDS = "11111111-1111-1111-1111-111111111111";
@@ -31,7 +41,7 @@ test("owner needs both the pinned id and the email", async () => {
   const ids = readFileSync("lib/owner-ids.ts", "utf8");
   assert.match(ids, /ownerUserIds\(\)\.includes\(id\.toLowerCase\(\)\) && ownerEmails\(\)\.includes\(email\.toLowerCase\(\)\)/);
   const src = readFileSync("lib/owner.ts", "utf8");
-  assert.match(src, /if \(!me\.mfa_enabled\) redirect/);
+  assert.match(src, /if \(!\(await isOwnerUnlocked\(owner\.userId, hash\)\)\) redirect\("\/owner-unlock"\)/);
 });
 
 test("owner controls never apply to the owner's own account", () => {

@@ -58,6 +58,8 @@ export function idleMinutesFrom(value: string | number | undefined | null): numb
 
 /** Set while a tablet is locked to the front-desk kiosk (app/kiosk); every other page redirects there. */
 export const KIOSK_COOKIE = "st_kiosk";
+/** Command center unlocked with the owner passcode on this device (signed; lib/owner-passcode.ts). */
+export const OWNER_UNLOCK_COOKIE = "st_owner";
 
 /** Server-side record of the last request, for the idle timeout backstop. */
 export const LAST_SEEN_COOKIE = "st_last_seen";

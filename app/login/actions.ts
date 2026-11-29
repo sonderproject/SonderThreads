@@ -13,7 +13,7 @@ import { alertOwner, isLikelyBot, logEvent } from "@/lib/events";
 import { redirect } from "next/navigation";
 import { query, queryOne, transaction } from "@/lib/db/client";
 import { LEGACY_OWNER_ID } from "@/lib/db/constants";
-import { LAST_SEEN_COOKIE, REMEMBER_COOKIE, STAY_SIGNED_IN_DAYS, getAppPassword, safeEqual, safeNextPath } from "@/lib/auth";
+import { LAST_SEEN_COOKIE, OWNER_UNLOCK_COOKIE, REMEMBER_COOKIE, STAY_SIGNED_IN_DAYS, getAppPassword, safeEqual, safeNextPath } from "@/lib/auth";
 import { getAuthState, hashToken, verifyPassword } from "@/lib/session";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
@@ -485,6 +485,7 @@ export async function logout(): Promise<void> {
   await supabase.auth.signOut();
   (await cookies()).delete(LAST_SEEN_COOKIE);
   (await cookies()).delete(REMEMBER_COOKIE);
+  (await cookies()).delete(OWNER_UNLOCK_COOKIE);
   redirect("/login");
 }
 
@@ -494,6 +495,7 @@ export async function signOutEverywhere(): Promise<void> {
   await supabase.auth.signOut({ scope: "global" });
   (await cookies()).delete(LAST_SEEN_COOKIE);
   (await cookies()).delete(REMEMBER_COOKIE);
+  (await cookies()).delete(OWNER_UNLOCK_COOKIE);
   redirect("/login?reason=everywhere");
 }
 
@@ -529,6 +531,7 @@ export async function idleSignOut(): Promise<void> {
   await supabase.auth.signOut();
   (await cookies()).delete(LAST_SEEN_COOKIE);
   (await cookies()).delete(REMEMBER_COOKIE);
+  (await cookies()).delete(OWNER_UNLOCK_COOKIE);
   redirect("/login?reason=idle");
 }
 

@@ -17,7 +17,12 @@ export function OwnerNav({ active, title, intro }: { active: (typeof TABS)[numbe
       <div className="space-y-1">
         <p className="eyebrow text-text-faint">Owner only</p>
         <h1 className="page-title">{title}</h1>
-        <p className="text-sm text-text-muted">{intro}</p>
+        <p className="text-sm text-text-muted">
+          {intro}{" "}
+          <Link href="/owner-unlock?change=1" className="underline hover:text-text">
+            Passcode
+          </Link>
+        </p>
       </div>
       <nav aria-label="Command center" className="-mx-1 flex gap-1 overflow-x-auto pb-1">
         {TABS.map((t) => (
