@@ -18,6 +18,7 @@ export const updatePersonSchema = z
   .object({
     current_status: optionalText(500),
     next_action: optionalText(500),
+    goal: optionalText(200),
     status: z.enum(["active", "inactive", "alumni"]).nullable().optional(),
     phone: optionalText(50),
     email: z.union([z.string().trim().email("Not a valid email"), z.literal("")]).nullable().optional(),

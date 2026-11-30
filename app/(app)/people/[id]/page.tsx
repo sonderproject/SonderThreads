@@ -24,6 +24,9 @@ import { listNotesForPerson } from "@/lib/actions/notes";
 import { listCheckInsForPerson, listCheckInReasons } from "@/lib/actions/check-ins";
 import { PersonTimeline } from "@/components/people/PersonTimeline";
 import { EditableField } from "@/components/people/EditableField";
+import { ClientLetter } from "@/components/people/ClientLetter";
+import { defaultKind as letterKind } from "@/lib/client-letter-shared";
+import { formatPhone } from "@/lib/notify/phone";
 import { DeletePersonButton } from "@/components/people/DeletePersonButton";
 import { PersonNotes } from "@/components/people/PersonNotes";
 import { CheckInForm } from "@/components/check-ins/CheckInForm";
@@ -116,6 +119,10 @@ export default async function PersonProfilePage({
   if (!person) notFound();
   // Programs & grants: organization clients only (lib/programs.ts).
   const [programs, personPrograms] = person.org_id && membership?.active ? await Promise.all([listPrograms(), programsForPerson(person.id)]) : [[], []];
+  // The signer for client letters (components/people/ClientLetter.tsx).
+  const letterSigner = person.org_id
+    ? await queryOne<{ name: string | null; email: string; phone: string | null; job_title: string | null }>(`select name, email, phone, job_title from users where id = $1`, [me])
+    : null;
   const paymentLinks = await canSendPaymentLinks();
   // Surfdesk Referrals: this client's personal link, the friends they sent, and who referred them (organization clients).
   const referralCard =
@@ -180,9 +187,24 @@ export default async function PersonProfilePage({
           )}
         </div>
         <RegularStats checkIns={checkIns} visitWord={terms.checkInLower} visitsWord={terms.checkInsLower} formatDate={(iso) => shortDate(iso, tz)} />
-        {(person.phone || person.email) && (
-          <div className="mt-3">
-            <ContactActions personId={person.id} phone={person.phone} email={person.email} />
+        {(person.phone || person.email || letterSigner) && (
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            {(person.phone || person.email) && <ContactActions personId={person.id} phone={person.phone} email={person.email} />}
+            {letterSigner && (
+              <ClientLetter
+                personId={person.id}
+                personName={person.display_name}
+                defaultKind={letterKind({ exit: person.exited_on ? { on: "", reason: "", kind: "neutral" } : null, reached: recordedOutcomes.map(() => ({ name: "", on: "" })) })}
+                hasBirthday={Boolean(birthday)}
+                programs={personPrograms.map((p) => p.name)}
+                signer={{
+                  name: letterSigner.name ?? "",
+                  title: letterSigner.job_title ?? "",
+                  email: letterSigner.email,
+                  phone: letterSigner.phone ? formatPhone(letterSigner.phone) : "",
+                }}
+              />
+            )}
           </div>
         )}
         {/* Members can only make a client private if their organization allows it (lib/member-policy.ts); a private one can always be shared. */}
@@ -206,6 +228,17 @@ export default async function PersonProfilePage({
 
       <Section title="Details">
         <div className="grid gap-2 sm:grid-cols-3">
+          <div className="sm:col-span-3">
+            <Detail label="Goal">
+              <EditableField
+                personId={person.id}
+                field="goal"
+                value={person.goal ?? null}
+                placeholder="What are they working toward? e.g. Find stable housing"
+                textClassName="text-sm text-text"
+              />
+            </Detail>
+          </div>
           <Detail label="Birthday">
             <EditableField
               personId={person.id}

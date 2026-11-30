@@ -128,7 +128,7 @@ export async function updatePerson(
   patch: Partial<
     Pick<
       Person,
-      "current_status" | "next_action" | "status" | "phone" | "email" | "birthday" | "display_name" | "ethnicity" | "income_level" | "gender"
+      "current_status" | "next_action" | "goal" | "status" | "phone" | "email" | "birthday" | "display_name" | "ethnicity" | "income_level" | "gender"
     >
   >,
 ): Promise<Person> {

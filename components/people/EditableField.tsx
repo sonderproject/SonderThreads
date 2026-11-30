@@ -7,7 +7,7 @@ import { updatePersonSafe } from "@/lib/actions/people";
 import { Dictate } from "@/components/voice/Dictate";
 import type { Person } from "@/lib/types";
 
-type EditablePersonField = "current_status" | "next_action" | "display_name" | "phone" | "email" | "birthday";
+type EditablePersonField = "current_status" | "next_action" | "goal" | "display_name" | "phone" | "email" | "birthday";
 
 export function EditableField({
   personId,

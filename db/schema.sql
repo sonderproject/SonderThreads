@@ -933,3 +933,8 @@ create table if not exists appointment_outcomes (
   primary key (source, source_id, person_id)
 );
 alter table appointment_outcomes enable row level security;
+
+-- Client letters (lib/export/client-letter.ts): each person's goal in one line, and each staff member's
+-- job title for the letter's signature (remembered after the first letter).
+alter table people add column if not exists goal text check (length(goal) <= 200);
+alter table users add column if not exists job_title text check (length(job_title) <= 80);

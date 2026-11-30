@@ -62,6 +62,8 @@ const nextConfig = {
   // see, so list them explicitly or PDF export crashes on Vercel with the
   // font files missing.
   outputFileTracingIncludes: {
+    // Fonts for client letters (lib/export/client-letter.ts).
+    "/api/people/[id]/letter": ["./assets/fonts/**", "./node_modules/pdfkit/js/standard-fonts/**", "./node_modules/pdfkit/js/data/**"],
     "/api/**/export": [
       // Fonts and the logo for the Impact report PDF (lib/export/impact-pdf.ts).
       "./assets/**",

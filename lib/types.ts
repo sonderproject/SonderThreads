@@ -18,6 +18,8 @@ export type Person = {
   /** Custom field values (Settings → Custom fields), keyed by field id. */
   custom_fields?: Record<string, string> | null;
   next_action: string | null;
+  /** One line: what the person is working toward (shown on the profile and in client letters). */
+  goal?: string | null;
   summary: string | null;
   needs_followup: boolean;
   ethnicity: string | null;
