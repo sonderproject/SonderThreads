@@ -73,7 +73,17 @@ export default async function OwnerHealthPage() {
     { label: "Marketing & tip emails", on: Boolean(process.env.POSTAL_ADDRESS), note: "POSTAL_ADDRESS (a PO box is fine)" },
     { label: "Push notifications", on: Boolean(process.env.VAPID_PRIVATE_KEY && process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY), note: "VAPID keys" },
     { label: "Text reminders", on: Boolean(process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_MESSAGING_SERVICE_SID), note: "Twilio + 10DLC" },
-    { label: "AI features", on: Boolean(process.env.OPENAI_API_KEY || process.env.ANTHROPIC_API_KEY), note: "OpenAI / Anthropic keys" },
+    { label: "Voice (speech to text)", on: Boolean(process.env.OPENAI_API_KEY?.trim().startsWith("sk-")), note: "OPENAI_API_KEY missing or not an OpenAI key" },
+    {
+      label: `AI writing (${process.env.AI_PROVIDER || "off"})`,
+      on:
+        process.env.AI_PROVIDER === "openai"
+          ? Boolean(process.env.OPENAI_API_KEY?.trim().startsWith("sk-"))
+          : process.env.AI_PROVIDER === "anthropic"
+            ? Boolean(process.env.ANTHROPIC_API_KEY?.trim().startsWith("sk-ant-"))
+            : false,
+      note: "AI_PROVIDER and that provider's key",
+    },
   ];
 
   return (

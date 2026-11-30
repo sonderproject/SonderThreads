@@ -4,7 +4,7 @@ import { buildParsePrompt, buildSummaryPrompt, coerceParsedCommand, coerceSummar
 const MODEL = "gpt-4o-mini";
 
 export async function chatJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
 
   const res = await fetch("https://api.openai.com/v1/chat/completions", {

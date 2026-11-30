@@ -21,8 +21,9 @@ export async function POST(request: Request) {
   if (!(await takeQuota(user.id, "transcribe"))) {
     return NextResponse.json({ error: "You've used voice a lot just now. Type it, or try again in a little while." }, { status: 429 });
   }
-  const apiKey = process.env.OPENAI_API_KEY;
+  const apiKey = process.env.OPENAI_API_KEY?.trim();
   if (!apiKey) {
+    void logEvent("voice.no_key", "Voice tried, but OPENAI_API_KEY is empty on the server", { level: "error" });
     return NextResponse.json({ error: "Voice transcription isn't set up yet." }, { status: 501 });
   }
 
