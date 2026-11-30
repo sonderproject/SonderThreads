@@ -157,7 +157,7 @@ export async function noteContext(input: { personId: string; checkInId?: string 
     const format = isNoteFormat(input.format) ? input.format : defaultFormat(audience, org?.note_format);
     const lastSaved = notes
       .filter((n) => n.category === "case_note")
-      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
       .map((n) => readSavedSections(n.content, n.ai_metadata))
       .find(Boolean) ?? null;
     const lastPlan = lastSaved ? (lastSaved.sections.plan || lastSaved.sections.next || "").trim() || null : null;

@@ -53,7 +53,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const recentPeople = people.filter((p) => !p.exited_on).slice(0, 5);
   const overdueCount = openTasks.filter((t) => t.due_at && dayKey(t.due_at, timeZone) < todayKey).length;
   const birthdaysToday = people
-    .filter((p) => !p.exited_on && p.birthday && p.birthday.slice(5, 10) === todayKey.slice(5, 10))
+    .filter((p) => !p.exited_on && birthdayMonthDay(p.birthday) === todayKey.slice(5, 10))
     .map((p) => ({ id: p.id, name: p.display_name }));
 
   const eventDays = new Set<number>();
@@ -146,6 +146,17 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       )}
     </div>
   );
+}
+
+/** "MM-DD" of a birthday, whether the database returned it as text or as a Date. */
+function birthdayMonthDay(b: unknown): string | null {
+  if (!b) return null;
+  if (b instanceof Date) {
+    if (Number.isNaN(b.getTime())) return null;
+    return `${String(b.getMonth() + 1).padStart(2, "0")}-${String(b.getDate()).padStart(2, "0")}`;
+  }
+  const m = String(b).match(/^\d{4}-(\d{2})-(\d{2})/);
+  return m ? `${m[1]}-${m[2]}` : null;
 }
 
 function Section({
