@@ -69,7 +69,8 @@ Individuals see "Meetings" and "Insights".
   - **Visits with a service and price**: "Ana – haircut", "Marcus bought catering $200", "Jo had a consultation yesterday". These are deliberately strict so they never guess wrong.
   - **Lists**: "add milk and eggs to groceries".
   - **Updates** to a person's status, and **search** across everything.
-  - Several commands in one sentence (a batch).
+  - Several commands in one sentence (a batch). A comma before "remind me" starts a new one: "Marcus bought catering $200, remind me to follow up Friday" logs the visit and sets the reminder.
+  - "Jordan check-in – housing intake" and "Ana visit: haircut" log a visit or check-in too.
   - Type `@` to pick a person or `#` to pick a list as you write.
 - **Quick-add buttons** for a person, note, list or task, and `/` jumps to search from anywhere.
 - **Outcome suggestions**: "Marcus got the job at Amazon" suggests the "Got a job" outcome; the person confirms with one tap, and nothing is recorded automatically.
@@ -221,6 +222,7 @@ Every step a new person takes was designed to remove effort without losing commi
   - A **live "Try it right now" box** runs the real command parser on sample data before sign-up. Whatever they type carries into their account afterwards.
   - The app's real report charts with sample data, team chat, a "Why Surfdesk" section and real customer quotes.
   - Pricing within ~5 desktop screens, and a "Talk to us" path for organizations.
+- **The live box on every audience page**: the homepage and `/business` suggest repeat-client and solo-pro examples ("Ana – haircut $45", "Marcus bought catering $200, remind me to follow up Friday"), `/nonprofits` suggests check-ins, outcomes and follow-ups ("Jordan check-in – housing intake", "Marcus got the job at Amazon"), and `/individuals` everyday and freelance ones ("Remind me to call Maria Thursday"). Every example is checked against the real reader, and whatever they type carries into their account.
 - **Audience pages**: `/individuals`, `/business`, `/nonprofits`, a `/features` page, plus comparison and template pages for search traffic.
 - **Free downloadable templates** (client follow-up tracker, funder impact report, service price list) that bring in search traffic, and an `llms.txt` so AI search tools describe Surfdesk correctly.
 - **"Who is Surfdesk for?"**: Just me or My team.

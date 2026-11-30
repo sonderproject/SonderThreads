@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
+import { TryIt } from "@/components/marketing/v2/TryIt";
 import Link from "next/link";
-import { CommandDemo } from "@/components/landing/CommandDemo";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
 import { PlanCards } from "@/components/marketing/landing/PlanCards";
 import { LandingShell } from "@/components/marketing/landing/Shell";
@@ -67,16 +67,12 @@ export default function IndividualsPage() {
         secondary={{ href: "#how-it-works", label: "See How It Works", cta: "hero_secondary" }}
         fine="7-day free trial · No card needed · $9/month after"
         aside={
-          <div className="card space-y-4 p-5 sm:p-6">
-            <p className="section-label">Just say it</p>
-            <CommandDemo
-              examples={[
-                { said: "Remind me to send the proposal Friday", kind: "Task", detail: "Friday · on your Today list and calendar" },
-                { said: "Add milk and eggs to my shopping list", kind: "List items", detail: "Added to your Shopping list" },
-                { said: "Note: gift ideas for Mom's birthday", kind: "Note", detail: "Saved to your notes" },
-                { said: "Water the plants every Sunday", kind: "Repeating task", detail: "Every Sunday" },
-              ]}
-            />
+          // The live command box (lib/try-it.ts), with this page's examples; what they type carries into the account.
+          <div className="band space-y-4 rounded-2xl p-5 sm:p-6">
+            <p className="section-label" style={{ color: "var(--band-muted)" }}>
+              Try it now. Say it, Surfdesk files it.
+            </p>
+            <TryIt page={PAGE} signupHref={START} audience="individual" />
           </div>
         }
       />

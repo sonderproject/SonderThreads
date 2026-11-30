@@ -10,7 +10,9 @@ const ABBREVIATIONS = /(?:^|\s)(?:mr|mrs|ms|dr|st|jr|sr|vs|etc|approx|a\.m|p\.m|
  */
 export function splitCommands(text: string): string[] {
   const pieces: string[] = [];
-  for (const line of text.split(/\n+|;/)) {
+  // ", remind me …" (or ", and remind me …") always starts its own command:
+  // "Marcus bought catering $200, remind me to follow up Friday" is a visit and a reminder.
+  for (const line of text.split(/\n+|;|,\s*(?:and\s+)?(?=remind me\b)/i)) {
     let current = "";
     const chunks = line.split(/(?<=[.!?])\s+/);
     chunks.forEach((chunk, i) => {

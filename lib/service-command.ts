@@ -71,8 +71,8 @@ export function matchServiceCommand(input: string, people: ServicePerson[], serv
   }
   if (!person) return null;
 
-  // "Ana - haircut", "Ana: haircut", "Ana, haircut", or a past-tense verb anywhere.
-  const separated = /^\s*[-–—:,]/.test(text.slice(nameEnd));
+  // "Ana - haircut", "Ana: haircut", "Ana, haircut", "Jordan check-in – housing intake", or a past-tense verb anywhere.
+  const separated = /^\s*(?:(?:check[- ]?in|checked in|visit|session)\s*)?[-–—:,]/.test(text.slice(nameEnd));
   if (!separated && !VERBS.test(text)) return null;
 
   const money = /\$\s?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{1,2}))?/.exec(text);

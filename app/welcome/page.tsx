@@ -168,7 +168,7 @@ export default function WelcomePage() {
               </span>
             </h2>
             <p className="max-w-md text-lg leading-relaxed" style={{ color: "var(--band-muted)" }}>
-              No sign-up. Type it the way you&apos;d say it: a reminder, a shopping list, a note about someone, a visit. Surfdesk files it in
+              No sign-up. Type it the way you&apos;d say it: a visit, a sale, a follow-up, a note about a client. Surfdesk files it in
               a second.
             </p>
           </div>

@@ -16,6 +16,9 @@ export const SAMPLE_PEOPLE = [
   { id: "john", displayName: "John Park", firstName: "John", lastName: "Park" },
   { id: "rosa", displayName: "Rosa Diaz", firstName: "Rosa", lastName: "Diaz" },
   { id: "jasmine", displayName: "Jasmine Reyes", firstName: "Jasmine", lastName: "Reyes" },
+  { id: "maria", displayName: "Maria Lopez", firstName: "Maria", lastName: "Lopez" },
+  { id: "jordan", displayName: "Jordan Banks", firstName: "Jordan", lastName: "Banks" },
+  { id: "elena", displayName: "Elena Ruiz", firstName: "Elena", lastName: "Ruiz" },
 ];
 
 const SAMPLE_LISTS = [
@@ -30,6 +33,9 @@ const SAMPLE_SERVICES: { id: string; name: string; priceCents: number | null; ki
   { id: "followup", name: "Follow-up session", priceCents: 9000, kind: "Visit" },
   { id: "strategy", name: "Strategy call", priceCents: 15000, kind: "Visit" },
   { id: "session", name: "Session", priceCents: 9000, kind: "Visit" },
+  { id: "haircut", name: "Haircut", priceCents: 4500, kind: "Visit" },
+  { id: "catering", name: "Catering", priceCents: null, kind: "Visit" },
+  { id: "intake", name: "Housing intake", priceCents: null, kind: "Check-in" },
   { id: "housing", name: "Housing help", priceCents: null, kind: "Check-in" },
   { id: "food", name: "Food assistance", priceCents: null, kind: "Check-in" },
   { id: "job", name: "Job readiness", priceCents: null, kind: "Check-in" },
@@ -40,6 +46,67 @@ const SAMPLE_OUTCOMES = [
   { id: "housing", name: "Found housing" },
   { id: "program", name: "Completed program" },
 ];
+
+/**
+ * What the "Try it now" box says on each landing page (Nov 30, 2026). Every example is
+ * checked against the real reader; the parser itself still understands everything
+ * (shopping lists on the business pages too), only the suggestions change.
+ */
+export type TryAudience = "home" | "business" | "nonprofit" | "individual";
+export const TRY_IT_COPY: Record<TryAudience, { placeholder: string; examples: string[]; trial: string; people: string }> = {
+  home: {
+    placeholder: "Log a visit, a sale, a follow-up…",
+    examples: [
+      "Ana – haircut $45",
+      "Marcus bought catering $200, remind me to follow up Friday",
+      "Follow up with Jessica next Tuesday at 3pm",
+      "Sarah – consultation $120",
+      "Add Rosa Diaz 555-0142",
+      "Remind me to order supplies Monday",
+    ],
+    trial: "Free trial, no card.",
+    people: "Ana, Marcus, Sarah, Jessica…",
+  },
+  business: {
+    placeholder: "Log a visit, a sale, a follow-up…",
+    examples: [
+      "Ana – haircut $45",
+      "Marcus bought catering $200, remind me to follow up Friday",
+      "Sarah – consultation $120",
+      "Follow up with Jessica next Tuesday at 3pm",
+      "Add Rosa Diaz 555-0142",
+      "Remind me to order supplies Monday",
+    ],
+    trial: "14 days free, no card.",
+    people: "Ana, Marcus, Sarah, Jessica…",
+  },
+  nonprofit: {
+    placeholder: "Log a check-in, an outcome, a follow-up…",
+    examples: [
+      "Jordan check-in – housing intake",
+      "Marcus got the job at Amazon",
+      "Follow up with Elena in 14 days",
+      "Jasmine – food assistance",
+      "Add Jordan to the Spring cohort",
+      "Elena found housing",
+    ],
+    trial: "14 days free, no card.",
+    people: "Jordan, Marcus, Elena, Jasmine…",
+  },
+  individual: {
+    placeholder: "Type a reminder, a list, a note…",
+    examples: [
+      "Remind me to call Maria Thursday",
+      "Add milk, eggs and bread to groceries",
+      "Remind me to pay rent on the 1st every month",
+      "Maria loved the new logo idea",
+      "Sarah – strategy call $150",
+      "Remind me about the dentist next Tuesday at 2pm",
+    ],
+    trial: "7 days free, no card.",
+    people: "Maria, Sarah, Marcus, Jessica…",
+  },
+};
 
 export type TryResult = {
   /** "Reminder set", "Note saved", ... */

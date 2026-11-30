@@ -3,16 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { track } from "@vercel/analytics";
-import { saveTried, tryCommand, type TryResult } from "@/lib/try-it";
+import { TRY_IT_COPY, saveTried, tryCommand, type TryAudience, type TryResult } from "@/lib/try-it";
 
-const EXAMPLES = [
-  "Remind me to call Sarah Friday",
-  "Add milk and eggs to my shopping list",
-  "Ana – consultation $120",
-  "Marcus got the job at Amazon",
-  "Follow up with Jessica next Tuesday at 3pm",
-  "Jasmine – housing help",
-];
 
 /**
  * "Try it now": a working Surfdesk command box on the landing page. Runs the app's own
@@ -20,7 +12,8 @@ const EXAMPLES = [
  * "Save this and start free" keeps the sentences in this browser, and the dashboard offers
  * to add them after sign-up (components/home/FromLanding.tsx).
  */
-export function TryIt({ page, signupHref }: { page: string; signupHref: string }) {
+export function TryIt({ page, signupHref, audience = "home" }: { page: string; signupHref: string; audience?: TryAudience }) {
+  const copy = TRY_IT_COPY[audience];
   const router = useRouter();
   const [text, setText] = useState("");
   const [runs, setRuns] = useState<{ said: string; results: TryResult[] }[]>([]);
@@ -35,7 +28,7 @@ export function TryIt({ page, signupHref }: { page: string; signupHref: string }
     setRuns((r) => [{ said, results }, ...r].slice(0, 4));
     setText("");
     setBusy(false);
-    track("Try It", { page, items: results.length });
+    track("Try It", { page, audience, items: results.length });
     input.current?.focus();
   };
 
@@ -66,7 +59,7 @@ export function TryIt({ page, signupHref }: { page: string; signupHref: string }
           id="try-it"
           value={text}
           onChange={(e) => setText(e.target.value)}
-          placeholder="Type a reminder, a note, anything…"
+          placeholder={copy.placeholder}
           autoComplete="off"
           enterKeyHint="go"
           maxLength={300}
@@ -84,7 +77,7 @@ export function TryIt({ page, signupHref }: { page: string; signupHref: string }
       </form>
 
       <div className="flex flex-wrap gap-2" aria-label="Examples">
-        {EXAMPLES.map((ex, i) => (
+        {copy.examples.map((ex, i) => (
           <button
             key={ex}
             type="button"
@@ -146,13 +139,13 @@ export function TryIt({ page, signupHref }: { page: string; signupHref: string }
             Save {runs.length > 1 ? "these" : "this"} and start free →
           </button>
           <p className="text-xs" style={{ color: "var(--band-muted)" }}>
-            {runs.length > 1 ? "They'll" : "It'll"} be waiting in your account. 7 days free, no card.
+            {runs.length > 1 ? "They'll" : "It'll"} be waiting in your account. {copy.trial}
           </p>
         </div>
       )}
 
       <p className="text-[11px]" style={{ color: "var(--band-muted)" }}>
-        This preview runs right in your browser with sample people (Ana, Marcus, Sarah, Jessica…). Nothing you type is sent anywhere. In the app,
+        This preview runs right in your browser with sample people ({copy.people}). Nothing you type is sent anywhere. In the app,
         AI handles even messier sentences.
       </p>
     </div>

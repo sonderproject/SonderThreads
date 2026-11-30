@@ -46,7 +46,21 @@ test("needs a known person, a listed service and a separator or verb", () => {
   assert.equal(m("haircut"), null);
 });
 
+test("a check-in word before the separator still counts", () => {
+  assert.equal(m("Marcus check-in – catering")?.serviceId, "cat");
+  assert.equal(m("Ana visit: haircut")?.serviceId, "cut");
+});
+
 test("ambiguous first names don't guess", () => {
   assert.equal(m("Jo - haircut"), null);
   assert.equal(m("Jo Park - haircut")?.personId, "jo1");
+});
+
+test("a comma before 'remind me' splits a visit from its reminder", async () => {
+  const { splitCommands } = await import("../lib/ai/split.ts");
+  assert.deepEqual(splitCommands("Marcus bought catering $200, remind me to follow up Friday"), [
+    "Marcus bought catering $200",
+    "remind me to follow up Friday",
+  ]);
+  assert.deepEqual(splitCommands("Add Marcus, James and Wes to Group 7"), ["Add Marcus, James and Wes to Group 7"]);
 });

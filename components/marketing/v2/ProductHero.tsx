@@ -51,7 +51,7 @@ const TODAY = [
   { title: "Send the proposal", tag: "10:00 AM", tone: "tag-e" },
   { title: "Follow up with Marcus", tag: "Overdue", tone: "tag-u" },
   { title: "Ana – strategy call", tag: "2:30 PM", tone: "tag-n" },
-  { title: "Groceries: milk, eggs, coffee", tag: "List", tone: "" },
+  { title: "Order supplies for Friday", tag: "List", tone: "" },
 ];
 
 const NAV = ["Command", "People", "Lists", "Tasks", "Notes", "Visits", "Calendar", "Insights", "Messages"];
