@@ -23,6 +23,9 @@ type RecognitionCtor = new () => Recognition;
 export const NO_KEY_TIP =
   "Voice on the home-screen app needs setup. For now, tap the 🎤 on your keyboard to dictate.";
 
+/** Set when the server has no transcription key (501): from then on use the browser's own recognition. */
+let serverUnavailable = false;
+
 function detectMode(): VoiceMode {
   if (typeof window === "undefined") return "none";
   const w = window as unknown as { SpeechRecognition?: RecognitionCtor; webkitSpeechRecognition?: RecognitionCtor };
@@ -30,12 +33,13 @@ function detectMode(): VoiceMode {
   const standalone =
     (navigator as unknown as { standalone?: boolean }).standalone === true ||
     window.matchMedia("(display-mode: standalone)").matches;
-  // Apple's built-in recognition is unreliable (often silent, blocked in home-screen apps and when
-  // Siri is off), so iPhone, iPad and Safari record audio and transcribe it on the server instead.
-  // Chrome, Edge and Android keep the browser's own recognition (free, words appear live).
-  const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+  // Browsers' built-in recognition is unreliable: often silent on iPhone, in home-screen apps, and in
+  // Chrome on many Windows/Mac setups (Nov 30, 2026: dictation in notes heard nothing). So every device
+  // records and transcribes on the server; the browser's own recognition is only the fallback.
+  void ios;
+  void standalone;
   const canRecord = typeof navigator.mediaDevices !== "undefined" && typeof MediaRecorder !== "undefined";
-  if ((ios || safari || standalone) && canRecord) return "record";
+  if (canRecord && !serverUnavailable) return "record";
   if (w.SpeechRecognition || w.webkitSpeechRecognition) return "speech";
   if (typeof navigator.mediaDevices !== "undefined" && typeof MediaRecorder !== "undefined") return "record";
   return "none";
@@ -195,7 +199,13 @@ export function useVoiceInput(opts: {
         body.append("audio", new Blob(chunks, { type: rec.mimeType || "audio/webm" }), "voice");
         const res = await fetch("/api/transcribe", { method: "POST", body });
         const data = (await res.json().catch(() => ({}))) as { text?: string; error?: string };
-        if (res.status === 501) cb.current.onError(NO_KEY_TIP);
+        if (res.status === 501) {
+          // No transcription on this server: switch to the browser's own recognition.
+          serverUnavailable = true;
+          const next = detectMode();
+          setMode(next);
+          cb.current.onError(next === "speech" ? "Tap the mic again to talk." : NO_KEY_TIP);
+        }
         else if (!res.ok || !data.text) cb.current.onError(data.error ?? "Couldn't transcribe that — try again.");
         else cb.current.onFinal(data.text.trim());
       } catch {

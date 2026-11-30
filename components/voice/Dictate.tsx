@@ -67,6 +67,16 @@ export function Dictate({
       >
         <MicIcon className="h-4 w-4" />
       </button>
+      {listening && (
+        <p role="status" className="mt-1 text-xs text-accent">
+          Listening… talk, then tap the mic to stop.
+        </p>
+      )}
+      {busy && (
+        <p role="status" className="mt-1 text-xs text-text-muted">
+          Writing it down…
+        </p>
+      )}
       {error && <p className="mt-1 tabular-nums text-xs text-warn">{error}</p>}
     </div>
   );

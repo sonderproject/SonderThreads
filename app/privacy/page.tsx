@@ -249,8 +249,8 @@ export default function PrivacyPage() {
             3&quot;) can be sent to the AI provider to work out what to create. It may include names you mention.
           </li>
           <li>
-            <strong>Voice:</strong> on devices without built-in speech recognition (such as iPhone), your recording is
-            sent to OpenAI to turn it into text. Elsewhere your browser&apos;s own speech recognition is used.
+            <strong>Voice:</strong> when you tap the mic, your recording is sent to OpenAI to turn it into text; only the
+            text is kept in Surfdesk. If that isn&apos;t available, your browser&apos;s own speech recognition is used instead.
           </li>
           <li>
             <strong>Person summaries:</strong> when you add a note, the person&apos;s name, their five most recent notes
