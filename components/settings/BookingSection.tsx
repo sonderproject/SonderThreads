@@ -33,12 +33,12 @@ export async function BookingSection({ q }: { q: { saved?: string; error?: strin
     <div className="space-y-4">
       <div className="card space-y-3 p-4">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-text">Your booking link</h3>
-          <p className="text-xs text-text-muted">
-            Share it on your website, email signature or socials. People pick an open time and leave their name and email or phone. Each booking
-            adds them to your people (or finds them if they&apos;re already there), puts the appointment on your Tasks and calendar, and emails
-            them a confirmation. Times that clash with your timed tasks aren&apos;t offered.
-          </p>
+          <h3 className="text-base font-semibold text-text">Your booking link</h3>
+          <ol className="list-decimal space-y-0.5 pl-5 text-sm text-text-muted">
+            <li>Share your link on your website, email or social media.</li>
+            <li>People pick an open time and leave their name and contact.</li>
+            <li>The booking lands on your calendar, they&apos;re added to People, and they get a confirmation email.</li>
+          </ol>
         </div>
         {page.enabled ? (
           <>
@@ -57,27 +57,28 @@ export async function BookingSection({ q }: { q: { saved?: string; error?: strin
       </div>
 
       <form action={saveBookingPage} className="card space-y-5 p-4">
+        <h3 className="text-base font-semibold text-text">Booking settings</h3>
         <label className="flex items-center gap-2 text-sm font-semibold">
           <input type="checkbox" name="enabled" value="1" defaultChecked={page.enabled} className="h-4 w-4 accent-[var(--accent)]" />
-          Let people book a time with me
+          Turn on my booking link
         </label>
         <label className="block space-y-1 text-sm">
-          <span className="text-text-muted">Page title</span>
+          <span className="text-text-muted">Title people see</span>
           <input name="title" maxLength={80} defaultValue={page.title} className="input" />
         </label>
         <fieldset className="space-y-2">
-          <legend className="eyebrow mb-1 text-text-faint">Open hours</legend>
+          <legend className="mb-1 text-sm text-text">Days and hours you take bookings</legend>
           {DAYS.map(([d, label]) => {
             const w = page.hours[String(d)]?.[0];
             return (
-              <div key={d} className="flex flex-wrap items-center gap-2 text-sm">
-                <label className="flex w-32 items-center gap-2">
+              <div key={d} className="grid grid-cols-[6.5rem_1fr_auto_1fr] items-center gap-2 text-sm">
+                <label className="flex items-center gap-2">
                   <input type="checkbox" name={`open_${d}`} value="1" defaultChecked={Boolean(w)} className="h-4 w-4 accent-[var(--accent)]" />
                   {label}
                 </label>
-                <input type="time" name={`start_${d}`} defaultValue={w?.[0] ?? "09:00"} step={900} aria-label={`${label} opens`} className="input w-32 tabular-nums" />
+                <input type="time" name={`start_${d}`} defaultValue={w?.[0] ?? "09:00"} step={900} aria-label={`${label} opens`} className="input w-full min-w-0 tabular-nums" />
                 <span className="text-text-muted">to</span>
-                <input type="time" name={`end_${d}`} defaultValue={w?.[1] ?? "17:00"} step={900} aria-label={`${label} closes`} className="input w-32 tabular-nums" />
+                <input type="time" name={`end_${d}`} defaultValue={w?.[1] ?? "17:00"} step={900} aria-label={`${label} closes`} className="input w-full min-w-0 tabular-nums" />
               </div>
             );
           })}
@@ -104,7 +105,7 @@ export async function BookingSection({ q }: { q: { saved?: string; error?: strin
             </select>
           </label>
           <label className="space-y-1 text-sm">
-            <span className="text-text-muted">Most per day</span>
+            <span className="text-text-muted">Max bookings a day</span>
             <input type="number" name="max_per_day" min={1} max={100} defaultValue={page.maxPerDay ?? ""} placeholder="No limit" className="input tabular-nums" />
           </label>
         </div>
@@ -119,7 +120,7 @@ export async function BookingSection({ q }: { q: { saved?: string; error?: strin
             Save
           </button>
           <button type="submit" name="action" value="new-link" formNoValidate className="text-xs text-text-muted hover:text-text">
-            Make a new link (the old one stops working)
+            Get a new link (the old one stops working)
           </button>
         </div>
       </form>

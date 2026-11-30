@@ -35,10 +35,10 @@ export function ServicesSettings({ services, canManage, orgName }: { services: S
     <>
       <div className="card space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-semibold text-text">What you offer</h3>
-          <p className="text-xs text-text-muted">
-            Pick one when you log a {terms.checkInLower}, and {terms.impact} shows which services are used most, when, and
-            what they bring in. A price is optional.
+          <h3 className="text-base font-semibold text-text">What you offer</h3>
+          <p className="text-sm text-text-muted">
+            Add each service once (a price is optional). Then pick it when you log a {terms.checkInLower}, and {terms.impact} shows what
+            sells and what it brings in.
             {orgName && !canManage ? ` Only ${orgName}'s admins can change this list.` : ""}
           </p>
         </div>
@@ -103,7 +103,7 @@ export function ServicesSettings({ services, canManage, orgName }: { services: S
 
       {archived.length > 0 && (
         <details className="card p-4 text-sm">
-          <summary className="cursor-pointer font-medium text-text">Retired services ({archived.length})</summary>
+          <summary className="cursor-pointer font-medium text-text">Hidden services ({archived.length})</summary>
           <p className="mt-1 text-xs text-text-muted">Kept for past reports. They don&apos;t show when logging.</p>
           <ul className="mt-2 divide-y divide-border-subtle">
             {archived.map((s) => (
@@ -121,7 +121,7 @@ export function ServicesSettings({ services, canManage, orgName }: { services: S
                     onClick={() => run(() => setServiceArchived(s.id, false))}
                     className="text-xs font-medium text-accent hover:underline"
                   >
-                    Bring back
+                    Show again
                   </button>
                 )}
               </li>
@@ -216,7 +216,7 @@ function ServiceRow({
             onClick={() => run(() => setServiceArchived(service.id, true))}
             className="rounded-full px-2.5 py-1 text-xs font-medium text-text-muted hover:bg-bg-hover"
           >
-            Retire
+            Hide
           </button>
         </div>
       )}

@@ -16,7 +16,7 @@ export async function AutomationsSection({ q, back }: { q: { saved?: string }; b
     <form action={saveAutomations} className="card space-y-5 p-4">
       {back && <input type="hidden" name="back" value={back} />}
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-text">{back ? "Your follow-ups" : "Follow-ups Surfdesk adds for you"}</h3>
+        <h3 className="text-base font-semibold text-text">{back ? "Your follow-ups" : "Follow-ups Surfdesk adds for you"}</h3>
         {!back && (
           <p className="text-xs text-text-muted">
             Custom automations (when this happens, if that&apos;s true, then do this) come with a{" "}

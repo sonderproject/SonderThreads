@@ -35,12 +35,11 @@ export function ProgramsSettings({ programs, canManage }: { programs: Program[];
     <>
       <div className="card space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-semibold text-text">{terms.programs}</h3>
-          <p className="text-xs text-text-muted">
+          <h3 className="text-base font-semibold text-text">{terms.programs}</h3>
+          <p className="text-sm text-text-muted">
             {nonprofit
-              ? `Tag people and ${terms.checkInsLower} with the program or grant they belong to, then split ${terms.impact}, the PDF report and scheduled reports by funder.`
-              : `Tag people and ${terms.checkInsLower} with a service line or location, then split ${terms.impact}, the PDF report and scheduled reports by each one.`}{" "}
-            A {terms.checkInLower} takes the person&apos;s program automatically when they&apos;re in just one.
+              ? `Group people and ${terms.checkInsLower} by program or grant, so your reports can show each one on its own.`
+              : `Group people and ${terms.checkInsLower} by service line or location, so your reports can show each one on its own.`}
             {!canManage ? " Only Admins and Managers can change this list." : ""}
           </p>
         </div>
@@ -109,7 +108,7 @@ export function ProgramsSettings({ programs, canManage }: { programs: Program[];
                 <span className="text-text-muted">{p.name}</span>
                 {canManage && (
                   <button type="button" disabled={pending} onClick={() => run(() => setProgramArchived(p.id, false))} className="text-xs font-medium text-accent hover:underline">
-                    Bring back
+                    Show again
                   </button>
                 )}
               </li>

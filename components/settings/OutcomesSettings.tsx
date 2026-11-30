@@ -33,10 +33,9 @@ export function OutcomesSettings({ outcomes, canManage, orgName }: { outcomes: O
     <>
       <div className="card space-y-3 p-4">
         <div>
-          <h3 className="text-sm font-semibold text-text">Results you track</h3>
-          <p className="text-xs text-text-muted">
-            Record one on a person&apos;s profile when it happens. {terms.impact} counts how many people reached each one, so your report shows
-            results, not just activity.
+          <h3 className="text-base font-semibold text-text">Goals people reach</h3>
+          <p className="text-sm text-text-muted">
+            Mark one on someone&apos;s profile when they reach it. {terms.impact} counts how many people reached each goal.
             {orgName && !canManage ? ` Only ${orgName}'s admins can change this list.` : ""}
           </p>
         </div>
@@ -86,7 +85,7 @@ export function OutcomesSettings({ outcomes, canManage, orgName }: { outcomes: O
 
       {archived.length > 0 && (
         <details className="card p-4 text-sm">
-          <summary className="cursor-pointer font-medium text-text">Retired outcomes ({archived.length})</summary>
+          <summary className="cursor-pointer font-medium text-text">Hidden goals ({archived.length})</summary>
           <p className="mt-1 text-xs text-text-muted">Kept for past reports. They can&apos;t be recorded anymore.</p>
           <ul className="mt-2 divide-y divide-border-subtle">
             {archived.map((o) => (
@@ -99,7 +98,7 @@ export function OutcomesSettings({ outcomes, canManage, orgName }: { outcomes: O
                     onClick={() => run(() => setOutcomeArchived(o.id, false))}
                     className="text-xs font-medium text-accent hover:underline"
                   >
-                    Bring back
+                    Show again
                   </button>
                 )}
               </li>
@@ -177,7 +176,7 @@ function OutcomeRow({
             onClick={() => run(() => setOutcomeArchived(outcome.id, true))}
             className="rounded-full px-2.5 py-1 text-xs font-medium text-text-muted hover:bg-bg-hover"
           >
-            Retire
+            Hide
           </button>
         </div>
       )}

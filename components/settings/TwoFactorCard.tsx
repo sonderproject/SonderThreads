@@ -40,7 +40,7 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
       const result =
         mode === "enrolling" && enrollment ? await confirmTotpEnroll(enrollment.factorId, code) : await disableTotp(code);
       if (!result.ok) return setError(result.error);
-      setNotice(mode === "enrolling" ? "Two-factor authentication is on." : "Two-factor authentication is off.");
+      setNotice(mode === "enrolling" ? "Sign-in code is on." : "Sign-in code is off.");
       reset();
       router.refresh();
     });
@@ -50,9 +50,9 @@ export function TwoFactorCard({ enabled }: { enabled: boolean }) {
     <section id="two-factor" className="card scroll-mt-20 space-y-3 p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <h2 className="text-sm font-semibold text-text">Two-factor authentication</h2>
-          <p className="text-xs text-text-muted">
-            Ask for a code from an authenticator app (Google Authenticator, 1Password, Authy…) when you sign in.
+          <h2 className="text-base font-semibold text-text">Sign-in code</h2>
+          <p className="text-sm text-text-muted">
+            Extra safety: after your password, enter a code from an app on your phone (like Google Authenticator).
           </p>
         </div>
         <span className={`tag shrink-0 ${enabled ? "tag-v" : "bg-bg-hover text-text-muted"}`}>{enabled ? "On" : "Off"}</span>

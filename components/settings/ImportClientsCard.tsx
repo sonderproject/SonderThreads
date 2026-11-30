@@ -125,10 +125,10 @@ export function ImportClientsCard() {
   return (
     <div id="import" className="card scroll-mt-20 space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-semibold text-text">Import your client list</h3>
-        <p className="text-xs text-text-muted">
-          Already have clients in a spreadsheet or another system? Export them as CSV or Excel and upload here. Names, dates of birth, phone numbers and emails go straight into client profiles. You&apos;ll match the columns and check a preview before anything
-          is saved. Clients already in Surfdesk are skipped.{" "}
+        <h3 className="text-base font-semibold text-text">Bring in your contacts</h3>
+        <p className="text-sm text-text-muted">
+          Upload a spreadsheet (Excel or CSV) of your clients or contacts. You&apos;ll see a preview before anything is saved, and people
+          already here are skipped.{" "}
           <a href={templateHref} download="surfdesk-client-template.csv" className="text-accent hover:underline">
             Download a template
           </a>

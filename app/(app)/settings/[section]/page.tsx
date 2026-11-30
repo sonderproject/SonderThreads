@@ -25,13 +25,13 @@ export default async function SettingsSectionPage({
   const meta = SETTINGS_SECTIONS.find((s) => s.slug === section)!;
 
   return (
-    <div className="max-w-md space-y-6">
+    <div className="max-w-xl space-y-6">
       <div className="space-y-1">
         <Link href="/settings" className="text-sm text-accent hover:underline">
           ‹ Settings
         </Link>
         <h1 className="page-title">{meta.title}</h1>
-        <p className="text-sm text-text-muted">{meta.hint}</p>
+        <p className="text-base text-text-muted">{meta.hint}</p>
       </div>
       <div className="space-y-3">
         <SettingsSection slug={section} q={q} />

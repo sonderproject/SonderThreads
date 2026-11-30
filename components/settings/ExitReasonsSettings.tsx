@@ -37,10 +37,9 @@ export function ExitReasonsSettings({ reasons, canManage, orgName }: { reasons: 
     <>
       <div className="card space-y-4 p-4">
         <div>
-          <h3 className="text-sm font-semibold text-text">Exit reasons</h3>
-          <p className="text-xs text-text-muted">
-            Pick one when you use “{terms.exitAction}” on someone&apos;s profile. Their profile and history stay. {terms.impact} shows exits by reason
-            and how many were positive, neutral or unplanned.
+          <h3 className="text-base font-semibold text-text">Reasons people leave</h3>
+          <p className="text-sm text-text-muted">
+            Pick one when you use &ldquo;{terms.exitAction}&rdquo; on someone&apos;s profile. Their history stays. {terms.impact} shows why people left.
             {orgName && !canManage ? ` Only ${orgName}'s admins can change this list.` : ""}
           </p>
         </div>
@@ -106,7 +105,7 @@ export function ExitReasonsSettings({ reasons, canManage, orgName }: { reasons: 
 
       {archived.length > 0 && (
         <details className="card p-4 text-sm">
-          <summary className="cursor-pointer font-medium text-text">Retired exit reasons ({archived.length})</summary>
+          <summary className="cursor-pointer font-medium text-text">Hidden reasons ({archived.length})</summary>
           <p className="mt-1 text-xs text-text-muted">Kept for past reports. They can&apos;t be picked anymore.</p>
           <ul className="mt-2 divide-y divide-border-subtle">
             {archived.map((r) => (
@@ -119,7 +118,7 @@ export function ExitReasonsSettings({ reasons, canManage, orgName }: { reasons: 
                     onClick={() => run(() => setExitReasonArchived(r.id, false))}
                     className="text-xs font-medium text-accent hover:underline"
                   >
-                    Bring back
+                    Show again
                   </button>
                 )}
               </li>
@@ -178,7 +177,7 @@ function ReasonRow({ reason, canManage, pending, run }: { reason: ExitReason; ca
             onClick={() => run(() => setExitReasonArchived(reason.id, true))}
             className="rounded-full px-2.5 py-1 text-xs font-medium text-text-muted hover:bg-bg-hover"
           >
-            Retire
+            Hide
           </button>
         </div>
       )}

@@ -82,10 +82,9 @@ function LinkedCalendars({ linked }: { linked: LinkedCalendar[] }) {
   return (
     <div className="card space-y-4 p-4">
       <div>
-        <h3 className="text-sm font-semibold text-text">Show other calendars in Surfdesk</h3>
-        <p className="text-xs text-text-muted">
-          Google, Apple, Outlook, or Calendly and Cal.com bookings. Events show on your Surfdesk calendar and stay read-only.
-          Surfdesk checks for changes every few minutes while you&apos;re looking.
+        <h3 className="text-base font-semibold text-text">Show your other calendars here</h3>
+        <p className="text-sm text-text-muted">
+          See your Google, Apple or Outlook events (or Calendly bookings) on your Surfdesk calendar. Paste the calendar&apos;s link below.
         </p>
       </div>
 
@@ -101,11 +100,11 @@ function LinkedCalendars({ linked }: { linked: LinkedCalendar[] }) {
         {error && <p className="text-xs text-danger">{error}</p>}
         {saved && <p className="text-xs text-accent">{saved}</p>}
         <label className="block">
-          <span className="eyebrow mb-1 block">Name</span>
+          <span className="mb-1 block text-sm text-text">Give it a name</span>
           <input value={name} onChange={(e) => setName(e.target.value)} className="input" placeholder="Work Google calendar" maxLength={80} required />
         </label>
         <label className="block">
-          <span className="eyebrow mb-1 block">Private calendar link (iCal / .ics)</span>
+          <span className="mb-1 block text-sm text-text">Calendar link</span>
           <input
             value={url}
             onChange={(e) => setUrl(e.target.value)}
@@ -256,10 +255,10 @@ function SubscribeToSurfdesk({ initialLink }: { initialLink: string }) {
   return (
     <div className="card space-y-4 p-4">
       <div>
-        <h3 className="text-sm font-semibold text-text">See Surfdesk in Google, Apple or Outlook</h3>
-        <p className="text-xs text-text-muted">
-          Subscribe to this private link and your open Surfdesk tasks show up in your other calendar. It includes task titles
-          and due times only, never notes. Google can take several hours to pick up changes.
+        <h3 className="text-base font-semibold text-text">Show Surfdesk in your other calendar</h3>
+        <p className="text-sm text-text-muted">
+          Your Surfdesk tasks appear in Google, Apple or Outlook. Only task names and times are shared, never notes. Google can take a few
+          hours to update.
         </p>
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
@@ -279,10 +278,9 @@ function SubscribeToSurfdesk({ initialLink }: { initialLink: string }) {
         </a>
       </div>
       <p className="text-xs text-text-muted">
-        Outlook: Add calendar → Subscribe from web → paste the link. Anyone with this link can see these items, so don&apos;t share
-        it.{" "}
+        Using Outlook? Choose Add calendar, then Subscribe from web, and paste the link. Keep this link private.{" "}
         <button type="button" onClick={reset} disabled={pending} className="font-medium text-accent hover:underline">
-          {pending ? "Making a new link..." : "Make a new link"}
+          {pending ? "Getting a new link..." : "Get a new link"}
         </button>
       </p>
     </div>

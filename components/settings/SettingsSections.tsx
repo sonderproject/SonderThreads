@@ -3,6 +3,7 @@ import { connectStripe, disconnectStripe, refreshStripeStatus } from "@/lib/acti
 import { listPrograms, programScope } from "@/lib/programs";
 import { ProgramsSettings } from "@/components/settings/ProgramsSettings";
 import Link from "next/link";
+import { SettingsCard, SavedNote } from "@/components/settings/SettingsCard";
 import { MANAGED_DATA_MESSAGE, getMemberPolicy } from "@/lib/member-policy";
 import { TwoFactorCard } from "@/components/settings/TwoFactorCard";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
@@ -56,7 +57,8 @@ const EMAIL_ERRORS: Record<string, string> = {
 };
 
 const HOURS = Array.from({ length: 24 }, (_, h) => h);
-const buttonClass = "rounded-full border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg-hover";
+const buttonClass = "rounded-full border border-border px-4 py-1.5 text-sm font-medium text-text hover:bg-bg-hover";
+const primaryClass = "rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim";
 
 function HourSelect({ name, value, label }: { name: string; value: number; label: string }) {
   return (
@@ -145,36 +147,37 @@ async function PaymentsSection({ q }: { q: SettingsQuery }) {
     off: "Payment links aren't switched on yet.",
     admin: `Only ${scope.ownerName || "your organization"}'s Admins can connect or disconnect Stripe.`,
   };
+  const status = conn?.chargesEnabled ? (
+    <span className="tag tag-v shrink-0">Connected</span>
+  ) : conn ? (
+    <span className="tag tag-e shrink-0">Almost done</span>
+  ) : (
+    <span className="tag shrink-0 bg-bg-hover text-text-muted">Not connected</span>
+  );
   return (
-    <div className="card space-y-3 p-4">
-      <div>
-        <h3 className="text-sm font-semibold text-text">Get paid for {terms.checkInsLower}</h3>
-        <p className="text-xs text-text-muted">
-          Connect your own Stripe account, then send a payment link from any {terms.checkInLower} with a price. Money goes straight to your Stripe
-          account; Stripe&apos;s standard card fees apply and Surfdesk takes nothing. Only the service name goes to Stripe, never your
-          client&apos;s name or notes. Paid {terms.checkInsLower} show as paid automatically, and {terms.impact} splits paid and unpaid.
+    <SettingsCard
+      title={`Get paid for ${terms.checkInsLower}`}
+      hint={`Send a payment link from any ${terms.checkInLower} that has a price.`}
+      badge={status}
+      details={
+        <>
+          <p>Money goes straight to your own Stripe account. Stripe&apos;s normal card fees apply; Surfdesk takes nothing.</p>
+          <p>Only the service name goes to Stripe, never your client&apos;s name or notes. Paid {terms.checkInsLower} are marked paid automatically.</p>
+        </>
+      }
+    >
+      {q.error && errors[q.error] && (
+        <p role="alert" className="flag text-sm">
+          {errors[q.error]}
         </p>
-      </div>
-      {q.error && errors[q.error] && <p role="alert" className="flag text-sm">{errors[q.error]}</p>}
-      {q.saved === "disconnected" && <p role="status" className="text-sm text-accent">Stripe disconnected. Your Stripe account itself is unchanged.</p>}
-      {conn?.chargesEnabled ? (
-        <p className="text-sm text-text">
-          <span className="tag tag-v mr-2">Connected</span>
-          Payment links are ready on every priced {terms.checkInLower}.
-        </p>
-      ) : conn ? (
-        <p className="text-sm text-text">
-          <span className="tag tag-e mr-2">Almost there</span>
-          Stripe needs a few more details before you can take payments.
-        </p>
-      ) : null}
+      )}
+      <SavedNote show={q.saved === "disconnected"} text="Stripe disconnected. Your Stripe account itself is unchanged." />
+      {conn && !conn.chargesEnabled && <p className="text-sm text-text">Stripe needs a few more details before you can take payments.</p>}
       {scope.canManage ? (
-        <div className="flex flex-wrap gap-3">
+        <div className="flex flex-wrap items-center gap-3">
           {!conn?.chargesEnabled && (
             <form action={connectStripe}>
-              <button className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim">
-                {conn ? "Finish setting up Stripe" : "Connect Stripe"}
-              </button>
+              <button className={primaryClass}>{conn ? "Finish setting up Stripe" : "Connect Stripe"}</button>
             </form>
           )}
           {conn && (
@@ -184,9 +187,9 @@ async function PaymentsSection({ q }: { q: SettingsQuery }) {
           )}
         </div>
       ) : (
-        !conn?.chargesEnabled && <p className="text-xs text-text-muted">Ask an Admin to connect Stripe.</p>
+        !conn?.chargesEnabled && <p className="text-sm text-text-muted">Ask an Admin to connect Stripe.</p>
       )}
-    </div>
+    </SettingsCard>
   );
 }
 
@@ -204,30 +207,26 @@ async function FieldsSection() {
 async function TypingCard({ saved }: { saved: boolean }) {
   const prefs = await getUserSettings();
   return (
-    <form id="typing" action={saveTypingPrefs} className="card scroll-mt-20 space-y-3 p-4">
-      <h3 className="text-sm font-semibold text-text">Typing</h3>
-      <label className="flex items-start gap-2 text-sm text-text">
+    <SettingsCard as="form" id="typing" action={saveTypingPrefs} title="Typing help" hint="Catch spelling mistakes as you write.">
+      <label className="flex items-start gap-3 text-sm text-text">
         <input type="checkbox" name="spellcheck" defaultChecked={prefs.spellcheck} className="mt-1" />
         <span>
           Spell check
-          <span className="block text-xs text-text-muted">Underlines misspelled words in notes, tasks and everywhere else you write.</span>
+          <span className="block text-xs text-text-muted">Underlines words that look misspelled.</span>
         </span>
       </label>
-      <label className="flex items-start gap-2 text-sm text-text">
+      <label className="flex items-start gap-3 text-sm text-text">
         <input type="checkbox" name="autocorrect" defaultChecked={prefs.autocorrect} className="mt-1" />
         <span>
           Autocorrect
-          <span className="block text-xs text-text-muted">
-            Fixes common typos as you type (teh → the, dont → don&apos;t). Press Backspace right after a fix to undo it. Names, emails and
-            links are never changed.
-          </span>
+          <span className="block text-xs text-text-muted">Fixes common typos for you, like &ldquo;teh&rdquo; → &ldquo;the&rdquo;.</span>
         </span>
       </label>
-      {saved && <p className="text-xs text-accent">Saved.</p>}
+      <SavedNote show={saved} />
       <button type="submit" className={buttonClass}>
         Save
       </button>
-    </form>
+    </SettingsCard>
   );
 }
 
@@ -241,13 +240,21 @@ async function AccountSection({ q }: { q: SettingsQuery }) {
   const { error, saved, email } = q;
   return (
     <>
-      <form key={`${user?.name}|${user?.phone}`} action={saveProfile} className="card space-y-3 p-4">
+      <SettingsCard
+        as="form"
+        key={`${user?.name}|${user?.phone}`}
+        action={saveProfile}
+        title="Your details"
+        hint="How you show up in Surfdesk. Your mobile number is used for text reminders."
+      >
         <label className="block space-y-1">
-          <span className="text-xs text-text-muted">Name</span>
+          <span className="text-sm text-text">Name</span>
           <input name="name" defaultValue={user?.name ?? ""} maxLength={80} autoComplete="name" className="input" />
         </label>
         <label className="block space-y-1">
-          <span className="text-xs text-text-muted">Mobile number</span>
+          <span className="text-sm text-text">
+            Mobile number <span className="text-text-faint">(optional)</span>
+          </span>
           <input
             type="tel"
             name="phone"
@@ -258,34 +265,36 @@ async function AccountSection({ q }: { q: SettingsQuery }) {
             className="input tabular-nums"
           />
         </label>
-        {error === "phone" && <p className="text-xs text-danger">Enter a valid mobile number.</p>}
-        {error === "phone-used" && <p className="text-xs text-danger">That mobile number is already on another account.</p>}
-        {saved === "profile" && <p className="text-xs text-accent">Saved.</p>}
+        {error === "phone" && <p className="text-sm text-danger">Enter a valid mobile number.</p>}
+        {error === "phone-used" && <p className="text-sm text-danger">That mobile number is already on another account.</p>}
+        <SavedNote show={saved === "profile"} />
         <button type="submit" className={buttonClass}>
           Save
         </button>
-      </form>
+      </SettingsCard>
 
-      <TypingCard saved={saved === "typing"} />
-
-      <form id="email" action={requestEmailChange} className="card scroll-mt-20 space-y-3 p-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text">Email</h3>
-          <p className="text-xs text-text-muted">
-            You sign in with <span className="text-text">{user?.email}</span>. To change it, confirm the link we email to both
-            your current and new address.
-          </p>
-        </div>
+      <SettingsCard
+        as="form"
+        id="email"
+        action={requestEmailChange}
+        title="Sign-in email"
+        hint={
+          <>
+            You sign in with <span className="text-text">{user?.email}</span>.
+          </>
+        }
+        details={<p>We email a confirmation link to your old and new address. The change happens once you open both links.</p>}
+      >
         <input type="email" name="email" required autoComplete="email" placeholder="New email address" className="input" />
-        {error && EMAIL_ERRORS[error] && <p className="text-xs text-danger">{EMAIL_ERRORS[error]}</p>}
-        {email === "sent" && <p className="text-xs text-accent">Check both inboxes and open the confirmation links.</p>}
-        {email === "confirmed" && (
-          <p className="text-xs text-accent">Link confirmed. If you haven&apos;t yet, open the link sent to your other address too.</p>
-        )}
+        {error && EMAIL_ERRORS[error] && <p className="text-sm text-danger">{EMAIL_ERRORS[error]}</p>}
+        <SavedNote show={email === "sent"} text="Check both inboxes and open the links we sent." />
+        <SavedNote show={email === "confirmed"} text="Confirmed. If you haven't yet, open the link sent to your other address too." />
         <button type="submit" className={buttonClass}>
           Change email
         </button>
-      </form>
+      </SettingsCard>
+
+      <TypingCard saved={saved === "typing"} />
     </>
   );
 }
@@ -298,94 +307,88 @@ async function NotificationsSection({ q }: { q: SettingsQuery }) {
     queryOne<{ marketing_opt_in: boolean }>(`select marketing_opt_in from users where id = $1`, [userId]),
   ]);
   return (
-    <div className="card space-y-4 p-4">
-      <div className="space-y-1">
-        <p className="text-xs text-text-muted">Push notifications on this device</p>
+    <>
+      <SettingsCard title="Alerts on this device" hint="Get a pop-up alert on this phone or computer when something is due.">
         {notify.pushAvailable && notify.pushPublicKey ? (
           <PushToggle publicKey={notify.pushPublicKey} />
         ) : (
-          <p className="text-xs text-text-faint">Push notifications aren&apos;t switched on for the app yet.</p>
+          <p className="text-sm text-text-faint">Not available yet.</p>
         )}
-      </div>
+      </SettingsCard>
 
-      <form key={JSON.stringify(prefs)} action={saveNotificationPrefs} className="space-y-4">
+      <SettingsCard as="form" key={JSON.stringify(prefs)} action={saveNotificationPrefs} title="Reminders" hint="When Surfdesk reminds you about tasks.">
         <TimeZoneInput />
         <label className="block space-y-1">
-          <span className="text-xs text-text-muted">Remind me about tasks</span>
+          <span className="text-sm text-text">Remind me</span>
           <select name="reminder_lead_minutes" defaultValue={prefs.reminderLeadMinutes} className="input">
             {REMINDER_LEAD_OPTIONS.map((m) => (
               <option key={m} value={m}>
-                {m === 60 ? "1 hour" : `${m} minutes`} before they&apos;re due
+                {m === 60 ? "1 hour" : `${m} minutes`} before a task is due
               </option>
             ))}
           </select>
-          <span className="block text-xs text-text-faint">All-day tasks are reminded at 8 AM.</span>
+          <span className="block text-xs text-text-faint">Tasks without a time are reminded at 8 AM.</span>
         </label>
 
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm text-text">
+        <div className="space-y-3 border-t border-border-subtle pt-3">
+          <label className="flex flex-wrap items-center gap-2 text-sm text-text">
             <input type="checkbox" name="daily_summary_enabled" defaultChecked={prefs.dailySummaryEnabled} />
-            Daily summary of what&apos;s due
-          </label>
-          <div className="flex items-center gap-2 pl-6 text-xs text-text-muted">
-            <span>at</span>
+            <span>A daily list of what&apos;s due, at</span>
             <HourSelect name="daily_summary_hour" value={prefs.dailySummaryHour} label="Daily summary time" />
-          </div>
-        </div>
-
-        <div className="space-y-2">
-          <label className="flex items-center gap-2 text-sm text-text">
-            <input type="checkbox" name="quiet_hours_enabled" defaultChecked={prefs.quietHoursEnabled} />
-            Quiet hours: no push or texts
           </label>
-          <div className="flex flex-wrap items-center gap-2 pl-6 text-xs text-text-muted">
-            <span>from</span>
+          <label className="flex flex-wrap items-center gap-2 text-sm text-text">
+            <input type="checkbox" name="quiet_hours_enabled" defaultChecked={prefs.quietHoursEnabled} />
+            <span>Don&apos;t alert me from</span>
             <HourSelect name="quiet_start_hour" value={prefs.quietStartHour} label="Quiet hours start" />
             <span>to</span>
             <HourSelect name="quiet_end_hour" value={prefs.quietEndHour} label="Quiet hours end" />
-          </div>
+          </label>
+          <label className="flex items-start gap-2 text-sm text-text">
+            <input type="checkbox" name="sms_opt_in" defaultChecked={notify.smsOptIn} disabled={!notify.phone || !notify.smsAvailable} className="mt-1" />
+            <span>
+              Text me reminders
+              <span className="block text-xs text-text-muted">
+                {!notify.smsAvailable ? (
+                  "Not available yet."
+                ) : !notify.phone ? (
+                  <>
+                    First add your mobile number in{" "}
+                    <Link href="/settings/account" className="text-accent hover:underline">
+                      Account
+                    </Link>
+                    .
+                  </>
+                ) : (
+                  "Message and data rates may apply. Reply STOP to stop, HELP for help."
+                )}
+              </span>
+            </span>
+          </label>
         </div>
 
-        <label className="flex items-start gap-2 text-xs text-text-muted">
-          <input type="checkbox" name="sms_opt_in" defaultChecked={notify.smsOptIn} disabled={!notify.phone} className="mt-0.5" />
-          <span>Text me reminders. Message &amp; data rates may apply. Reply STOP to opt out, HELP for help.</span>
-        </label>
-        {!notify.phone && (
-          <p className="text-xs text-text-faint">
-            Add a mobile number under{" "}
-            <Link href="/settings/account" className="text-accent hover:underline">
-              Account
-            </Link>{" "}
-            to get texts.
-          </p>
-        )}
-        {!notify.smsAvailable && <p className="text-xs text-text-faint">Texts aren&apos;t switched on for the app yet.</p>}
-
-        {q.saved === "notifications" && <p className="text-xs text-accent">Saved.</p>}
-        <button type="submit" className={buttonClass}>
-          Save
-        </button>
-      </form>
-
-      <form action={setMarketingEmails} className="space-y-2 border-t border-border pt-4">
-        <p className="text-xs text-text-muted">Emails from us</p>
-        <p className="text-sm text-text">
-          {mkt?.marketing_opt_in ? "You get tips and offers from Sonder Project, the maker of Surfdesk." : "You don't get tips or offers. Account and billing emails always come."}
-        </p>
-        <input type="hidden" name="on" value={mkt?.marketing_opt_in ? "0" : "1"} />
-        <button type="submit" className="text-xs text-accent hover:underline">
-          {mkt?.marketing_opt_in ? "Stop tips and offers" : "Send me tips and offers"}
-        </button>
-      </form>
-
+        <SavedNote show={q.saved === "notifications"} />
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" className={buttonClass}>
+            Save
+          </button>
+        </div>
+      </SettingsCard>
       {(notify.pushAvailable || notify.smsAvailable) && (
         <form action={sendTestNotification}>
-          <button type="submit" className="text-xs text-text-muted hover:text-accent">
-            Send a test notification
+          <button type="submit" className="text-sm text-text-muted hover:text-accent">
+            Send me a test alert
           </button>
         </form>
       )}
-    </div>
+
+      <SettingsCard as="form" action={setMarketingEmails} title="Emails from us" hint="Account and billing emails always come. Tips and offers are your choice.">
+        <p className="text-sm text-text">{mkt?.marketing_opt_in ? "You get tips and offers." : "You don't get tips or offers."}</p>
+        <input type="hidden" name="on" value={mkt?.marketing_opt_in ? "0" : "1"} />
+        <button type="submit" className={buttonClass}>
+          {mkt?.marketing_opt_in ? "Stop tips and offers" : "Send me tips and offers"}
+        </button>
+      </SettingsCard>
+    </>
   );
 }
 
@@ -397,52 +400,43 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
       <TwoFactorCard enabled={Boolean(user?.mfa_enabled)} />
 
       {/* key: React resets a form after its action runs; a new key shows the values just saved. */}
-      <form key={JSON.stringify(prefs)} action={saveSecurityPrefs} className="card space-y-3 p-4">
+      <SettingsCard
+        as="form"
+        key={JSON.stringify(prefs)}
+        action={saveSecurityPrefs}
+        title="Staying signed in"
+        hint="Choose how long Surfdesk stays open when you're not using it."
+      >
+        <label className="flex items-start gap-3 text-sm text-text">
+          <input type="checkbox" name="stay_signed_in" defaultChecked={prefs.staySignedIn} className="mt-1" />
+          <span>
+            Keep me signed in for 30 days
+            <span className="block text-xs text-text-muted">Only on a phone or computer that nobody else uses.</span>
+          </span>
+        </label>
         <label className="block space-y-1">
-          <span className="text-xs text-text-muted">Auto-lock: sign me out after no activity for</span>
+          <span className="text-sm text-text">Otherwise, sign me out after</span>
           <select name="idle_timeout_minutes" defaultValue={prefs.idleTimeoutMinutes} className="input">
             {IDLE_TIMEOUT_OPTIONS.map((m) => (
               <option key={m} value={m}>
-                {durationLabel(m)}
+                {durationLabel(m)} of no activity
               </option>
             ))}
           </select>
         </label>
-        <label className="flex items-start gap-2 text-sm text-text">
-          <input type="checkbox" name="stay_signed_in" defaultChecked={prefs.staySignedIn} className="mt-1" />
-          <span>
-            Stay signed in for 30 days
-            <span className="block text-xs text-text-muted">
-              Turns auto-lock off until you sign out (up to 30 days). On by default for individual accounts. Only use it on a device nobody
-              else uses.
-            </span>
-          </span>
-        </label>
-        {q.saved === "security" && <p className="text-xs text-accent">Saved.</p>}
+        <SavedNote show={q.saved === "security"} />
         <button type="submit" className={buttonClass}>
           Save
         </button>
-      </form>
+      </SettingsCard>
 
-      <div className="card space-y-3 p-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text">Devices</h3>
-          <p className="text-xs text-text-muted">Lost a phone or used a shared computer? Sign out everywhere at once.</p>
-        </div>
+      <SettingsCard title="Sign out everywhere" hint="Lost a phone or used a shared computer? This signs you out on every device.">
         <form action={signOutEverywhere}>
           <button type="submit" className={buttonClass}>
             Sign out of all devices
           </button>
         </form>
-      </div>
-
-      <div className="card flex items-start justify-between gap-3 p-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text">Face ID / fingerprint unlock</h3>
-          <p className="text-xs text-text-muted">Unlock with your face or fingerprint instead of signing in again.</p>
-        </div>
-        <span className="tag shrink-0 bg-bg-hover text-text-muted">Coming with the mobile app</span>
-      </div>
+      </SettingsCard>
     </>
   );
 }
@@ -454,41 +448,40 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
     <>
       {invites.length > 0 && <PendingInvites invites={invites} />}
       {membership ? (
-        <div className="card space-y-2 p-4">
-          <div className="flex items-start justify-between gap-3">
-            <p className="text-sm font-semibold text-text">{membership.orgName}</p>
+        <SettingsCard
+          title={membership.orgName}
+          hint={membership.active ? "Your organization." : "An Admin turned off your access to this organization."}
+          badge={
             <span className={`tag shrink-0 ${membership.active ? "tag-v" : "bg-bg-hover text-text-muted"}`}>
-              {membership.active ? ROLE_LABELS[membership.role] : "Deactivated"}
+              {membership.active ? ROLE_LABELS[membership.role] : "Turned off"}
             </span>
-          </div>
-          {membership.active ? (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          }
+          details={<p>Your own tasks, and notes and lists that aren&apos;t about a client, are always private to you.</p>}
+        >
+          {membership.active && (
+            <div className="flex flex-wrap gap-2">
               {membership.role === "admin" && (
-                <Link href="/organization" className="text-accent hover:underline">
-                  Manage staff, invites and referrals
+                <Link href="/organization" className={buttonClass}>
+                  Manage your team
                 </Link>
               )}
-              <Link href="/organization/clients" className="text-accent hover:underline">
-                Bring clients in
+              <Link href="/organization/clients" className={buttonClass}>
+                Bring in clients
               </Link>
             </div>
-          ) : (
-            <p className="text-xs text-text-muted">Your access to this organization was turned off by an admin.</p>
           )}
-          <p className="text-xs text-text-faint">Your tasks, notes and lists that aren&apos;t about a client are always private.</p>
-        </div>
+        </SettingsCard>
       ) : null}
       {membership?.active && orgTz ? (
         membership.role === "admin" ? (
-          <form action={saveOrgTimeZone} className="card space-y-2 p-4">
-            <div>
-              <h3 className="text-sm font-semibold text-text">Organization time zone</h3>
-              <p className="text-xs text-text-muted">
-                Reports, exports and referral appointments count days in this zone, so every admin sees the same numbers.
-              </p>
-            </div>
-            {q.saved === "timezone" && <p className="text-xs text-accent">Time zone saved.</p>}
-            {q.error === "timezone" && <p className="text-xs text-danger">Choose a time zone.</p>}
+          <SettingsCard
+            as="form"
+            action={saveOrgTimeZone}
+            title="Time zone"
+            hint="Reports count days in this time zone, so everyone sees the same numbers."
+          >
+            <SavedNote show={q.saved === "timezone"} />
+            {q.error === "timezone" && <p className="text-sm text-danger">Choose a time zone.</p>}
             <div className="flex gap-2">
               <select name="timezone" defaultValue={orgTz} className="input" aria-label="Organization time zone">
                 {(US_ZONES.some(([z]) => z === orgTz) ? US_ZONES : [[orgTz, orgTz] as const, ...US_ZONES]).map(([z, label]) => (
@@ -501,26 +494,23 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
                 Save
               </button>
             </div>
-          </form>
+          </SettingsCard>
         ) : (
-          <p className="text-xs text-text-muted">
+          <p className="text-sm text-text-muted">
             {membership.orgName}&apos;s reports use {zoneLabel(orgTz)} time.
           </p>
         )
       ) : null}
       {membership ? null : (
-        <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
-          <div className="min-w-0">
-            <h3 className="text-sm font-semibold text-text">Need more for your business?</h3>
-            <p className="text-xs text-text-muted">
-              A Business account adds forms, automations and reports from $19 a month, even just for you. Add your team whenever you grow; personal tasks
-              and notes stay private.
-            </p>
-          </div>
-          <Link href="/organization/new?kind=business" className={`shrink-0 ${buttonClass}`}>
+        <SettingsCard
+          title="Set up your business"
+          hint="Add forms, automations and reports, from $19 a month. Add your team whenever you're ready."
+          details={<p>Your personal tasks and notes stay private when you add a team.</p>}
+        >
+          <Link href="/organization/new?kind=business" className={`inline-block ${primaryClass}`}>
             Set up my business
           </Link>
-        </div>
+        </SettingsCard>
       )}
     </>
   );
@@ -541,65 +531,85 @@ async function DataSection({ q }: { q: SettingsQuery }) {
     { table: "list_items", label: "List entries" },
     { table: "activity", label: "Activity history" },
   ];
+  const dangerOpen = error === "clear-confirm" || error === "confirm" || error === "delete-login" || error === "last-admin" || saved === "cleared";
   return (
     <>
       <ImportClientsCard />
       {!policy.canExport ? (
-        <div className="card space-y-2 p-4">
-          <h3 className="text-sm font-semibold text-text">Export my data</h3>
-          <p className="text-xs text-text-muted">{MANAGED_DATA_MESSAGE}</p>
-          <p className="text-xs text-text-muted">
-            Want a Surfdesk of your own for your personal tasks, notes and contacts? Start a separate{" "}
+        <SettingsCard title="Download your data" hint={MANAGED_DATA_MESSAGE}>
+          <p className="text-sm text-text-muted">
+            Want Surfdesk for your own tasks, notes and contacts? Start a separate{" "}
             <a href="/individuals" className="text-accent hover:underline">
               Individual account
             </a>{" "}
             with a different email.
           </p>
-        </div>
+        </SettingsCard>
       ) : (
-      <div className="card space-y-3 p-4">
-        <div>
-          <h3 className="text-sm font-semibold text-text">Export my data</h3>
-          <p className="text-xs text-text-muted">Spreadsheet files (CSV), one per kind of record.</p>
-        </div>
-        <ul className="flex flex-wrap gap-2">
-          {exports.map((e) => (
-            <li key={e.table}>
-              <a href={`/api/export?format=csv&table=${e.table}`} className={`inline-block ${buttonClass}`}>
-                {e.label}
-              </a>
-            </li>
-          ))}
-        </ul>
-        <a href="/api/export" className="inline-block text-xs text-text-muted hover:text-accent">
-          Or download everything as one backup file (JSON)
-        </a>
-      </div>
+        <SettingsCard
+          title="Download your data"
+          hint="Keep a copy of everything, or open it in Excel or Google Sheets."
+          details={<p>The backup file can be brought back into Surfdesk later with &ldquo;Restore a backup&rdquo; below. Spreadsheets are one file for each kind of record.</p>}
+        >
+          <div className="flex flex-wrap gap-2">
+            <a href="/api/export" className={`inline-block ${primaryClass}`}>
+              Download a backup of everything
+            </a>
+          </div>
+          <div className="space-y-2">
+            <p className="text-sm text-text">Or download one spreadsheet:</p>
+            <ul className="flex flex-wrap gap-2">
+              {exports.map((e) => (
+                <li key={e.table}>
+                  <a href={`/api/export?format=csv&table=${e.table}`} className={`inline-block ${buttonClass}`}>
+                    {e.label}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </SettingsCard>
       )}
       <ImportBackupCard />
-      <form id="clear" action={clearMyData} className="card scroll-mt-20 space-y-3 border-danger/40 p-4">
-        <div>
-          <h3 className="text-sm font-semibold text-danger">Clear my data</h3>
-          <p className="text-xs text-text-muted">
-            Deletes all your people, notes, tasks, lists, {membership?.active ? "check-ins" : "meetings"} and history, for a fresh
-            start (for example after a messy import). Your account and settings stay.
-            {membership?.active ? ` ${membership.orgName}'s clients are not affected.` : ""} This can&apos;t be undone, so download a
-            backup above first.
-          </p>
-        </div>
-        <label className="block space-y-1">
-          <span className="text-xs text-text-muted">
-            Type <strong className="text-text">CLEAR</strong> to confirm
+
+      <details open={dangerOpen} className="group space-y-3 rounded-2xl border border-danger/30 p-4">
+        <summary className="cursor-pointer list-none text-base font-semibold text-danger">
+          Danger zone <span className="text-sm font-normal text-text-muted">— erase data or delete your account</span>{" "}
+          <span aria-hidden className="inline-block transition-transform group-open:rotate-90">
+            ›
           </span>
-          <input name="confirm" autoComplete="off" className="input w-40" />
-        </label>
-        {error === "clear-confirm" && <p className="text-xs text-danger">Type CLEAR exactly to confirm.</p>}
-        {saved === "cleared" && <p className="text-xs text-accent">Your data was cleared.</p>}
-        <button type="submit" className="rounded-full border border-danger px-4 py-1.5 text-sm font-medium text-danger hover:bg-bg-hover">
-          Clear my data
-        </button>
-      </form>
-      <DeleteAccountCard error={error === "confirm" || error === "delete-login" || error === "last-admin" ? error : undefined} />
+        </summary>
+        <div className="space-y-3 pt-3">
+          <SettingsCard
+            as="form"
+            id="clear"
+            action={clearMyData}
+            danger
+            title="Erase my data"
+            hint="Removes all your people, notes, tasks, lists and history. Your account stays."
+            details={
+              <p>
+                Useful for a fresh start, for example after an import went wrong.
+                {membership?.active ? ` ${membership.orgName}'s clients are not affected.` : ""} This can&apos;t be undone, so download a
+                backup first.
+              </p>
+            }
+          >
+            <label className="block space-y-1">
+              <span className="text-sm text-text">
+                Type <strong>CLEAR</strong> to confirm
+              </span>
+              <input name="confirm" autoComplete="off" className="input w-40" />
+            </label>
+            {error === "clear-confirm" && <p className="text-sm text-danger">Type CLEAR exactly to confirm.</p>}
+            <SavedNote show={saved === "cleared"} text="Your data was erased." />
+            <button type="submit" className="rounded-full border border-danger px-4 py-1.5 text-sm font-medium text-danger hover:bg-bg-hover">
+              Erase my data
+            </button>
+          </SettingsCard>
+          <DeleteAccountCard error={error === "confirm" || error === "delete-login" || error === "last-admin" ? error : undefined} />
+        </div>
+      </details>
     </>
   );
 }
@@ -607,25 +617,25 @@ async function DataSection({ q }: { q: SettingsQuery }) {
 function AboutSection() {
   return (
     <>
-    <ContactSupportCard supportEmail={SUPPORT_EMAIL} />
-    <div className="card divide-y divide-border-subtle text-sm">
-      <div className="flex items-center justify-between p-4">
-        <span className="text-text">Version</span>
-        <span className="tabular-nums text-text-muted">{packageJson.version}</span>
+      <ContactSupportCard supportEmail={SUPPORT_EMAIL} />
+      <div className="card divide-y divide-border-subtle text-sm">
+        <a href="/privacy" className="flex items-center justify-between p-4 hover:bg-bg-hover">
+          <span className="text-text">Privacy policy</span>
+          <span className="text-text-muted" aria-hidden>
+            →
+          </span>
+        </a>
+        <a href="/terms" className="flex items-center justify-between p-4 hover:bg-bg-hover">
+          <span className="text-text">Terms of service</span>
+          <span className="text-text-muted" aria-hidden>
+            →
+          </span>
+        </a>
+        <div className="flex items-center justify-between p-4">
+          <span className="text-text-muted">App version</span>
+          <span className="tabular-nums text-text-muted">{packageJson.version}</span>
+        </div>
       </div>
-      <a href="/privacy" className="flex items-center justify-between p-4 hover:bg-bg-hover">
-        <span className="text-text">Privacy policy</span>
-        <span className="text-text-muted" aria-hidden>
-          →
-        </span>
-      </a>
-      <a href="/terms" className="flex items-center justify-between p-4 hover:bg-bg-hover">
-        <span className="text-text">Terms of service</span>
-        <span className="text-text-muted" aria-hidden>
-          →
-        </span>
-      </a>
-    </div>
     </>
   );
 }

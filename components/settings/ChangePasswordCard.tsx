@@ -34,8 +34,8 @@ export function ChangePasswordCard() {
   return (
     <section className="card space-y-3 p-4">
       <div>
-        <h2 className="text-sm font-semibold text-text">Password</h2>
-        <p className="text-xs text-text-muted">Changing it signs you out everywhere else.</p>
+        <h2 className="text-base font-semibold text-text">Password</h2>
+        <p className="text-sm text-text-muted">Changing it signs you out on your other devices.</p>
       </div>
       {notice && <p className="text-xs text-accent">{notice}</p>}
       {!open ? (

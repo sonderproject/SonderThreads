@@ -12,11 +12,8 @@ export function DeleteAccountCard({ error }: { error?: string }) {
   return (
     <section id="delete" className="card space-y-3 border-danger/40 p-4">
       <div>
-        <h2 className="text-sm font-semibold text-danger">Delete account</h2>
-        <p className="text-xs text-text-muted">
-          Permanently deletes your account and everything in it: people, check-ins, lists, tasks, notes and settings.
-          This can&apos;t be undone.
-        </p>
+        <h2 className="text-base font-semibold text-danger">Delete my account</h2>
+        <p className="text-sm text-text-muted">Deletes your account and everything in it, for good. This can&apos;t be undone.</p>
       </div>
       {error === "last-admin" && (
         <p className="text-xs text-danger">

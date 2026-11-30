@@ -41,9 +41,9 @@ export function ContactSupportCard({ supportEmail }: { supportEmail: string }) {
   return (
     <form id="contact" onSubmit={submit} className="card scroll-mt-20 space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-semibold text-text">Contact support</h3>
-        <p className="text-xs text-text-muted">
-          Having trouble or have an idea? We&apos;ll reply by email. You can also write to{" "}
+        <h3 className="text-base font-semibold text-text">Get help</h3>
+        <p className="text-sm text-text-muted">
+          Stuck, or have an idea? Send us a message and we&apos;ll reply by email. Or write to{" "}
           <a href={`mailto:${supportEmail}`} className="text-accent hover:underline">
             {supportEmail}
           </a>

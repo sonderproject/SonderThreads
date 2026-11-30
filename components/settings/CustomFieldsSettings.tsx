@@ -35,11 +35,10 @@ export function CustomFieldsSettings({ fields, canManage, orgName }: { fields: C
   return (
     <div className="card space-y-4 p-4">
       <div className="space-y-1">
-        <h3 className="text-sm font-semibold text-text">Extra details on every person</h3>
-        <p className="text-xs text-text-muted">
-          Add the things you keep track of that Surfdesk doesn&apos;t ask for, like a pet&apos;s name, a membership level or a renewal date. They show
-          under Details on each person&apos;s page and in your exports. Keep it everyday: don&apos;t use these for IDs, health, financial or other
-          sensitive information.
+        <h3 className="text-base font-semibold text-text">Extra details on every person</h3>
+        <p className="text-sm text-text-muted">
+          Add things you want to keep on each person, like a membership level or renewal date. Please don&apos;t use these for ID numbers,
+          health or money details.
           {orgName && !canManage ? ` Only ${orgName}'s admins can change this list.` : ""}
         </p>
       </div>
@@ -77,7 +76,7 @@ export function CustomFieldsSettings({ fields, canManage, orgName }: { fields: C
                       Edit
                     </button>
                     <button type="button" disabled={pending} onClick={() => run(() => setCustomFieldArchived(f.id, true))} className={small}>
-                      Retire
+                      Hide
                     </button>
                   </div>
                 )}
@@ -125,14 +124,14 @@ export function CustomFieldsSettings({ fields, canManage, orgName }: { fields: C
 
       {archived.length > 0 && (
         <details className="border-t border-border pt-3">
-          <summary className="cursor-pointer text-xs text-text-muted">Retired ({archived.length})</summary>
+          <summary className="cursor-pointer text-xs text-text-muted">Hidden ({archived.length})</summary>
           <ul className="mt-2 space-y-1">
             {archived.map((f) => (
               <li key={f.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className="text-text-muted">{f.label}</span>
                 {canManage && (
                   <button type="button" disabled={pending} onClick={() => run(() => setCustomFieldArchived(f.id, false))} className={small}>
-                    Bring back
+                    Show again
                   </button>
                 )}
               </li>

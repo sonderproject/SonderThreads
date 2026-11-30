@@ -83,10 +83,10 @@ export function ImportBackupCard() {
   return (
     <div className="card space-y-3 p-4">
       <div>
-        <h3 className="text-sm font-semibold text-text">Restore a Surfdesk backup</h3>
-        <p className="text-xs text-text-muted">
-          Only for the backup file (.json) downloaded from Surfdesk above. For a client list, use “Import your client list” instead. Restores people, notes, tasks, check-ins, lists and history,
-          all still linked together. Nothing already here is changed or duplicated.
+        <h3 className="text-base font-semibold text-text">Restore a backup</h3>
+        <p className="text-sm text-text-muted">
+          Bring back a backup file you downloaded from Surfdesk. Nothing already here is changed or doubled. (For a spreadsheet, use
+          &ldquo;Bring in your contacts&rdquo; above.)
         </p>
       </div>
 

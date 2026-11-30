@@ -12,21 +12,21 @@ export const SETTINGS_GROUPS: { key: SettingsGroup; title: string }[] = [
 ];
 
 export const SETTINGS_SECTIONS: { slug: SettingsSlug; title: string; hint: string; group: SettingsGroup }[] = [
-  { slug: "account", title: "Account", hint: "Your name, mobile number, email, spell check and autocorrect", group: "you" },
-  { slug: "subscription", title: "Subscription", hint: "Your plan, card, invoices and canceling", group: "org" },
-  { slug: "notifications", title: "Notifications", hint: "When and how Surfdesk reminds you", group: "you" },
-  { slug: "services", title: "Services", hint: "What you offer, for quick logging and reports", group: "work" },
-  { slug: "outcomes", title: "Outcomes & exits", hint: "Results people reach and why they leave, counted in your reports", group: "advanced" },
-  { slug: "programs", title: "Programs", hint: "Programs, grants or service lines that people and visits belong to, for reports", group: "advanced" },
-  { slug: "fields", title: "Custom fields", hint: "Extra details you track on each person", group: "advanced" },
-  { slug: "automations", title: "Automations", hint: "Follow-up tasks Surfdesk makes for you", group: "work" },
-  { slug: "booking", title: "Booking link", hint: "Let people book a time with you", group: "work" },
-  { slug: "payments", title: "Payments", hint: "Connect Stripe and send payment links for visits", group: "org" },
-  { slug: "calendar", title: "Calendar", hint: "Link Google, Apple or Outlook, and see Surfdesk there", group: "work" },
-  { slug: "security", title: "Privacy & security", hint: "Password, two-step sign-in, auto-lock and devices", group: "you" },
-  { slug: "organization", title: "Organization", hint: "Your team, or set one up", group: "org" },
-  { slug: "data", title: "Your data", hint: "Import your client list, export, clear or delete your account", group: "data" },
-  { slug: "about", title: "About & help", hint: "Contact support, version and legal", group: "data" },
+  { slug: "account", title: "Account", hint: "Your name, phone, email and typing help", group: "you" },
+  { slug: "subscription", title: "Subscription", hint: "Your plan and payment card", group: "org" },
+  { slug: "notifications", title: "Notifications", hint: "Reminders, alerts and quiet hours", group: "you" },
+  { slug: "services", title: "Services", hint: "What you offer and what it costs", group: "work" },
+  { slug: "outcomes", title: "Outcomes & exits", hint: "Goals people reach and why they leave", group: "advanced" },
+  { slug: "programs", title: "Programs", hint: "Group people and visits for reports", group: "advanced" },
+  { slug: "fields", title: "Custom fields", hint: "Extra details to keep on each person", group: "advanced" },
+  { slug: "automations", title: "Automations", hint: "Follow-up tasks made for you", group: "work" },
+  { slug: "booking", title: "Booking link", hint: "A link people use to book time with you", group: "work" },
+  { slug: "payments", title: "Payments", hint: "Get paid through Stripe", group: "org" },
+  { slug: "calendar", title: "Calendar", hint: "Connect Google, Apple or Outlook", group: "work" },
+  { slug: "security", title: "Privacy & security", hint: "Password, sign-in code and signing out", group: "you" },
+  { slug: "organization", title: "Organization", hint: "Your team and time zone", group: "org" },
+  { slug: "data", title: "Your data", hint: "Bring in, download or erase your data", group: "data" },
+  { slug: "about", title: "Help", hint: "Get help and read our policies", group: "data" },
 ];
 
 export function isSettingsSlug(s: string): s is SettingsSlug {
