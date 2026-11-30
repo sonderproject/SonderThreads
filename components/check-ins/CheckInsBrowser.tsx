@@ -148,7 +148,7 @@ export function CheckInsBrowser({
   return (
     <div className="space-y-6">
       <div id="new-check-in" className="scroll-mt-24">
-      <CheckInForm people={people} reasons={reasons} services={services} canAddService={canAddService} programs={programs} />
+      <CheckInForm noteAfter people={people} reasons={reasons} services={services} canAddService={canAddService} programs={programs} />
       </div>
 
       <section className="space-y-3">

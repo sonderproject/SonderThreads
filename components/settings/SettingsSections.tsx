@@ -15,7 +15,8 @@ import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
 import { ManageSubscriptionCard } from "@/components/billing/ManageSubscriptionCard";
 import { CalendarSyncSettings } from "@/components/settings/CalendarSyncSettings";
-import { saveNoteFormat, saveOrgTimeZone } from "@/lib/actions/org";
+import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone } from "@/lib/actions/org";
+import type { CustomPhrases } from "@/lib/note-draft";
 import { FORMAT_DEFS, NOTE_FORMATS, defaultFormat } from "@/lib/write-up-shared";
 import { getOrgTimeZone } from "@/lib/referral-settings";
 import { US_ZONES, zoneLabel } from "@/lib/time-zones";
@@ -445,13 +446,11 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
 async function OrganizationSection({ q }: { q: SettingsQuery }) {
   const [membership, invites] = await Promise.all([getMembership(), getPendingInvites()]);
   const orgTz = membership?.active ? await getOrgTimeZone(membership.orgId) : null;
-  const noteFormat =
+  const noteRow =
     membership?.active && membership.role === "admin"
-      ? defaultFormat(
-          membership.orgKind === "business" ? "business" : "nonprofit",
-          (await queryOne<{ note_format: string | null }>(`select note_format from organizations where id = $1`, [membership.orgId]))?.note_format,
-        )
+      ? await queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null }>(`select note_format, note_phrases from organizations where id = $1`, [membership.orgId])
       : null;
+  const noteFormat = membership?.active && noteRow ? defaultFormat(membership.orgKind === "business" ? "business" : "nonprofit", noteRow.note_format) : null;
   return (
     <>
       {invites.length > 0 && <PendingInvites invites={invites} />}
@@ -532,6 +531,36 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
               Save
             </button>
           </div>
+        </SettingsCard>
+      )}
+      {noteFormat && (
+        <SettingsCard
+          as="form"
+          id="note-phrases"
+          action={saveNotePhrases}
+          title="Your note phrases"
+          hint="Add phrases your team uses a lot. They appear as tap-to-add buttons in notes."
+          details={<p>Surfdesk already includes common phrases; yours show first. Keep them general (no client names or details). The phrases tapped most move to the front for everyone.</p>}
+        >
+          <SavedNote show={q.saved === "note-phrases"} />
+          {(
+            [
+              ["what", "What happened"],
+              ["did", "What you did"],
+              ["how", "How it went"],
+              ["plan", "Next steps"],
+            ] as const
+          ).map(([key, label]) => (
+            <label key={key} className="block space-y-1">
+              <span className="text-sm text-text">
+                {label} <span className="text-text-faint">(one per line)</span>
+              </span>
+              <textarea name={key} rows={2} defaultValue={(noteRow?.note_phrases?.[key] ?? []).join("\n")} className="input" />
+            </label>
+          ))}
+          <button type="submit" className={buttonClass}>
+            Save phrases
+          </button>
         </SettingsCard>
       )}
       {membership ? null : (

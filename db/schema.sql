@@ -908,3 +908,15 @@ alter table user_settings add column if not exists workspace_tools jsonb;
 
 -- "Write it up" default note format for the organization (lib/write-up-shared.ts); null = by organization type.
 alter table organizations add column if not exists note_format text check (note_format in ('dap', 'birp', 'girp', 'summary'));
+
+-- Tap-to-fill note phrases (lib/note-draft.ts): an Admin's own list, and how often each listed phrase is tapped
+-- (counts only, per organization or solo account; free text is never stored here). Server-only, no RLS policy.
+alter table organizations add column if not exists note_phrases jsonb;
+create table if not exists note_phrase_uses (
+  scope_id uuid not null,
+  phrase text not null check (length(phrase) <= 120),
+  uses int not null default 0,
+  last_used_at timestamptz not null default now(),
+  primary key (scope_id, phrase)
+);
+alter table note_phrase_uses enable row level security;

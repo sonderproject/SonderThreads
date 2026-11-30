@@ -2,10 +2,12 @@
 
 import { unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/current-user";
-import { queryOne } from "@/lib/db/client";
+import { query, queryOne } from "@/lib/db/client";
 import { takeQuota } from "@/lib/usage";
 import { getMembership } from "@/lib/org";
 import { getPerson } from "./people";
+import { listNotesForPerson } from "./notes";
+import { knownPhrases, phrasesFor, readSavedSections, visitDraft, type CustomPhrases, type Phrase, type SectionRole } from "@/lib/note-draft";
 import { createNote } from "./notes";
 import { createTask } from "./tasks";
 import { wallToIso } from "@/lib/ai/planner-shared";
@@ -72,6 +74,8 @@ export async function saveWriteUp(input: {
   sections: Record<string, string>;
   followUps: { title: string; due: string | null }[];
   tzOffset: number;
+  /** Tap-to-fill phrases used, so the most-used ones come first next time (counts only). */
+  phrases?: string[];
 }): Promise<Result<{ tasks: number }>> {
   try {
     const person = await getPerson(input.personId);
@@ -86,7 +90,7 @@ export async function saveWriteUp(input: {
       content: renderWriteUp(format, sections, dateLabel),
       personId: person.id,
       category: "case_note",
-      aiMetadata: { writeUp: { format } },
+      aiMetadata: { writeUp: { format, sections } },
       tzOffset: tz,
       scanTasks: false,
     });
@@ -98,9 +102,103 @@ export async function saveWriteUp(input: {
       await createTask({ title, personId: person.id, dueAt: due });
       tasks++;
     }
+    if (input.phrases?.length) await countPhrases(input.phrases).catch(() => undefined);
     return { ok: true, data: { tasks } };
   } catch (err) {
     unstable_rethrow(err);
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't save the note." };
   }
+}
+
+/**
+ * Everything a ready-made note needs, with nothing typed: the visit (given, or this person's latest
+ * one from the last day), the last structured note's plan, "same as last time", and the phrase lists.
+ * Only this person's own visit and notes that the user can already see are used.
+ */
+export async function noteContext(input: { personId: string; checkInId?: string | null; tzOffset: number; format?: string }): Promise<
+  Result<{
+    format: NoteFormat;
+    aiOn: boolean;
+    org: boolean;
+    audience: "nonprofit" | "business" | "individual";
+    personName: string;
+    draft: Record<string, string>;
+    hasVisit: boolean;
+    last: { format: NoteFormat; sections: Record<string, string> } | null;
+    phrases: Record<SectionRole, Phrase[]>;
+  }>
+> {
+  try {
+    const userId = await requireUserId();
+    const person = await getPerson(input.personId);
+    if (!person) return { ok: false, error: "Couldn't find that person." };
+    const m = await getMembership();
+    const audience = m?.active ? (m.orgKind === "business" ? "business" : "nonprofit") : "individual";
+    const scopeId = m?.active ? m.orgId : userId;
+    const [org, visit, notes, uses] = await Promise.all([
+      m?.active
+        ? queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null }>(`select note_format, note_phrases from organizations where id = $1`, [m.orgId])
+        : Promise.resolve(null),
+      // The visit: the one just logged, else this person's latest from the last day (only visits this user can see).
+      queryOne<{ checked_in_at: string; reason: string | null; service: string | null; program: string | null }>(
+        `select c.checked_in_at, c.reason, s.name as service, pg.name as program
+           from check_ins c
+           left join services s on s.id = c.service_id
+           left join programs pg on pg.id = c.program_id
+          where c.person_id = $1 and c.deleted_at is null
+            and ($2::uuid is null or c.id = $2::uuid)
+            and ($2::uuid is not null or c.checked_in_at > now() - interval '1 day')
+          order by c.checked_in_at desc limit 1`,
+        [person.id, input.checkInId && /^[0-9a-f-]{36}$/i.test(input.checkInId) ? input.checkInId : null],
+      ),
+      listNotesForPerson(person.id),
+      query<{ phrase: string; uses: number }>(`select phrase, uses from note_phrase_uses where scope_id = $1`, [scopeId]),
+    ]);
+    const format = isNoteFormat(input.format) ? input.format : defaultFormat(audience, org?.note_format);
+    const lastSaved = notes
+      .filter((n) => n.category === "case_note")
+      .sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((n) => readSavedSections(n.content, n.ai_metadata))
+      .find(Boolean) ?? null;
+    const lastPlan = lastSaved ? (lastSaved.sections.plan || lastSaved.sections.next || "").trim() || null : null;
+    const tz = Number(input.tzOffset) || 0;
+    const when = visit ? new Date(visit.checked_in_at) : new Date();
+    const dateLabel = new Date(when.getTime() - tz * 60_000).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+    const draft = visitDraft(
+      format,
+      { firstName: person.first_name || person.display_name.split(" ")[0], dateLabel, service: visit?.service ?? null, reason: visit?.service ? null : visit?.reason ?? null, program: visit?.program ?? null, lastPlan },
+      audience,
+    );
+    return {
+      ok: true,
+      data: {
+        format,
+        aiOn: process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic",
+        org: Boolean(m?.active),
+        audience,
+        personName: person.display_name,
+        draft,
+        hasVisit: Boolean(visit),
+        last: lastSaved,
+        phrases: phrasesFor(audience, org?.note_phrases, Object.fromEntries(uses.map((u) => [u.phrase, u.uses]))),
+      },
+    };
+  } catch (err) {
+    unstable_rethrow(err);
+    return { ok: false, error: err instanceof Error ? err.message : "Couldn't start a note." };
+  }
+}
+
+async function countPhrases(used: string[]): Promise<void> {
+  const userId = await requireUserId();
+  const m = await getMembership();
+  const audience = m?.active ? (m.orgKind === "business" ? "business" : "nonprofit") : "individual";
+  const org = m?.active ? await queryOne<{ note_phrases: CustomPhrases | null }>(`select note_phrases from organizations where id = $1`, [m.orgId]) : null;
+  const ok = knownPhrases(phrasesFor(audience, org?.note_phrases), used);
+  if (!ok.length) return;
+  await query(
+    `insert into note_phrase_uses (scope_id, phrase, uses) select $1, p, 1 from unnest($2::text[]) as p
+     on conflict (scope_id, phrase) do update set uses = note_phrase_uses.uses + 1, last_used_at = now()`,
+    [m?.active ? m.orgId : userId, ok],
+  );
 }

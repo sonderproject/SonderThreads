@@ -507,6 +507,20 @@ async function seatFree(orgId: string, alreadyMember: boolean): Promise<boolean>
 }
 
 /** Admin: the organization's time zone (reports, exports and referral appointments). */
+/** Settings → Organization: the team's own tap-to-fill note phrases (Admins), one per line per part. */
+export async function saveNotePhrases(formData: FormData): Promise<void> {
+  const { orgId } = await requireAdmin();
+  const { parseCustomPhrases } = await import("@/lib/note-draft");
+  const phrases = parseCustomPhrases({
+    what: formData.get("what")?.toString(),
+    did: formData.get("did")?.toString(),
+    how: formData.get("how")?.toString(),
+    plan: formData.get("plan")?.toString(),
+  });
+  await query(`update organizations set note_phrases = $2 where id = $1`, [orgId, Object.keys(phrases).length ? JSON.stringify(phrases) : null]);
+  redirect("/settings/organization?saved=note-phrases#note-phrases");
+}
+
 /** Settings → Organization: the team's default "Write it up" note format (Admins). */
 export async function saveNoteFormat(formData: FormData): Promise<void> {
   const { orgId } = await requireAdmin();

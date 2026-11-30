@@ -12,7 +12,6 @@ import { PROSE_INPUT } from "@/lib/input-props";
 import { autoGrow } from "@/lib/auto-grow";
 import { openFullScreenNote } from "@/components/notes/NoteEditor";
 import { WriteUp } from "@/components/people/WriteUp";
-import type { NoteFormat } from "@/lib/write-up-shared";
 
 export function PersonNotes({
   personId,
@@ -23,8 +22,8 @@ export function PersonNotes({
   personId: string;
   personName: string;
   notes: Note[];
-  /** "Write it up" defaults (lib/actions/write-up.ts). */
-  writeUp?: { format: NoteFormat; aiOn: boolean; org: boolean };
+  /** Show "Write a note" (a ready-made, structured note; components/people/WriteUp.tsx). */
+  writeUp?: boolean;
 }) {
   const [writing, setWriting] = useState(false);
   const [content, setContent] = useState("");
@@ -76,10 +75,10 @@ export function PersonNotes({
             <button
               type="button"
               onClick={() => setWriting(true)}
-              title="Turn a rough recap into a clear, structured note"
+              title="A ready-made note from the latest visit: tap phrases, or describe it in your own words"
               className="mr-auto rounded-full border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-hover"
             >
-              ✎ Write it up
+              ✎ Write a note
             </button>
           )}
           <button
@@ -105,9 +104,6 @@ export function PersonNotes({
           personId={personId}
           personName={personName}
           initialText={content}
-          defaultFormat={writeUp.format}
-          aiOn={writeUp.aiOn}
-          showClinicalFormats={writeUp.org}
         />
       )}
 

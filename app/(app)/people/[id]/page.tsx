@@ -26,7 +26,6 @@ import { PersonTimeline } from "@/components/people/PersonTimeline";
 import { EditableField } from "@/components/people/EditableField";
 import { DeletePersonButton } from "@/components/people/DeletePersonButton";
 import { PersonNotes } from "@/components/people/PersonNotes";
-import { writeUpDefaults } from "@/lib/actions/write-up";
 import { CheckInForm } from "@/components/check-ins/CheckInForm";
 import { CheckInRow } from "@/components/check-ins/CheckInRow";
 import { TaskRow } from "@/components/tasks/TaskRow";
@@ -112,7 +111,7 @@ export default async function PersonProfilePage({
     listOutcomes(),
     listPersonOutcomes(id),
   ]);
-  const [exitReasons, exits, writeUpDefaultsValue] = await Promise.all([listExitReasons(), listPersonExits(id), writeUpDefaults()]);
+  const [exitReasons, exits] = await Promise.all([listExitReasons(), listPersonExits(id)]);
   const customFields = await listCustomFields();
   if (!person) notFound();
   // Programs & grants: organization clients only (lib/programs.ts).
@@ -295,12 +294,12 @@ export default async function PersonProfilePage({
       <ClientComments personId={person.id} comments={comments} canComment={false} formatDate={(iso) => shortDate(iso, tz)} />
 
       <Section title="Notes">
-        <PersonNotes personId={person.id} personName={person.display_name} notes={notes} writeUp={{ ...writeUpDefaultsValue, org: terms.audience !== "individual" }} />
+        <PersonNotes personId={person.id} personName={person.display_name} notes={notes} writeUp />
       </Section>
 
       <Section title={`${terms.checkIns}${checkIns.length ? ` · ${checkIns.length}` : ""}`}>
         <div className="space-y-3">
-          <CheckInForm personId={person.id} reasons={reasons} services={services} canAddService={scope.canManage} programs={programs} />
+          <CheckInForm personId={person.id} personName={person.display_name} noteAfter reasons={reasons} services={services} canAddService={scope.canManage} programs={programs} />
           <ServiceUsage checkIns={checkIns} formatDate={(iso) => shortDate(iso, tz)} />
           {checkIns.length === 0 ? (
             <EmptyState message={`No ${terms.checkInsLower} yet.`} />

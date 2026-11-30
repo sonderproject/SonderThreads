@@ -4,6 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createCheckInSafe } from "@/lib/actions/check-ins";
+import { WriteUp } from "@/components/people/WriteUp";
 import { addService, updateService } from "@/lib/actions/services";
 import { useTerms } from "@/components/TermsProvider";
 import { createPersonRecordSafe } from "@/lib/actions/people";
@@ -29,9 +30,15 @@ export function CheckInForm({
   services: initialServices = [],
   canAddService = false,
   programs = [],
+  personName: fixedPersonName,
+  noteAfter = false,
 }: {
   people?: Pick<Person, "id" | "display_name">[];
   personId?: string;
+  /** The person's name when `personId` is fixed (for the note offered after logging). */
+  personName?: string;
+  /** Right after logging, offer a ready-made note for the visit (components/people/WriteUp.tsx). Never saves on its own. */
+  noteAfter?: boolean;
   reasons: string[];
   /** Settings → Services. When set, one tap picks a service instead of typing a reason. */
   services?: Service[];
@@ -41,6 +48,7 @@ export function CheckInForm({
   programs?: { id: string; name: string }[];
 }) {
   const [programId, setProgramId] = useState("");
+  const [noteFor, setNoteFor] = useState<{ personId: string; name: string; checkInId: string } | null>(null);
   const [services, setServices] = useState(initialServices);
   const [serviceId, setServiceId] = useState<string | null>(null);
   // "" = nothing picked, a service id, NEW_SERVICE or OTHER.
@@ -155,6 +163,7 @@ export function CheckInForm({
       }
       setWhen(toLocalInputValue(new Date()));
       setSaved(name ? `${name} checked in.` : "Checked in.");
+      if (noteAfter) setNoteFor({ personId: id!, name: name ?? fixedPersonName ?? "this person", checkInId: result.data.id });
       router.refresh();
     });
   }
@@ -327,6 +336,9 @@ export function CheckInForm({
           {pending ? "Saving..." : "Check in"}
         </Button>
       </div>
+      {noteFor && (
+        <WriteUp open onClose={() => setNoteFor(null)} personId={noteFor.personId} personName={noteFor.name} checkInId={noteFor.checkInId} />
+      )}
     </form>
   );
 }
