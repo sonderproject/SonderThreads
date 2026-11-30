@@ -905,3 +905,6 @@ end $$;
 
 -- Workspace menu choices (lib/workspace-tools.ts): {"forms": true, "referrals": false, ...}; null = decide by use.
 alter table user_settings add column if not exists workspace_tools jsonb;
+
+-- "Write it up" default note format for the organization (lib/write-up-shared.ts); null = by organization type.
+alter table organizations add column if not exists note_format text check (note_format in ('dap', 'birp', 'girp', 'summary'));

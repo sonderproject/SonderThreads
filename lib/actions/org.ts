@@ -507,6 +507,16 @@ async function seatFree(orgId: string, alreadyMember: boolean): Promise<boolean>
 }
 
 /** Admin: the organization's time zone (reports, exports and referral appointments). */
+/** Settings → Organization: the team's default "Write it up" note format (Admins). */
+export async function saveNoteFormat(formData: FormData): Promise<void> {
+  const { orgId } = await requireAdmin();
+  const format = formData.get("note_format")?.toString() ?? "";
+  if (!["dap", "birp", "girp", "summary"].includes(format)) redirect("/settings/organization?error=note-format");
+  await query(`update organizations set note_format = $2 where id = $1`, [orgId, format]);
+  revalidatePath("/", "layout");
+  redirect("/settings/organization?saved=note-format#note-format");
+}
+
 export async function saveOrgTimeZone(formData: FormData): Promise<void> {
   const { orgId } = await requireAdmin();
   const tz = formData.get("timezone")?.toString() ?? "";

@@ -11,16 +11,22 @@ import type { Note } from "@/lib/types";
 import { PROSE_INPUT } from "@/lib/input-props";
 import { autoGrow } from "@/lib/auto-grow";
 import { openFullScreenNote } from "@/components/notes/NoteEditor";
+import { WriteUp } from "@/components/people/WriteUp";
+import type { NoteFormat } from "@/lib/write-up-shared";
 
 export function PersonNotes({
   personId,
   personName,
   notes,
+  writeUp,
 }: {
   personId: string;
   personName: string;
   notes: Note[];
+  /** "Write it up" defaults (lib/actions/write-up.ts). */
+  writeUp?: { format: NoteFormat; aiOn: boolean; org: boolean };
 }) {
+  const [writing, setWriting] = useState(false);
   const [content, setContent] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -65,7 +71,17 @@ export function PersonNotes({
             disabled={pending}
           />
         </Dictate>
-        <div className="flex justify-end gap-2">
+        <div className="flex flex-wrap justify-end gap-2">
+          {writeUp && (
+            <button
+              type="button"
+              onClick={() => setWriting(true)}
+              title="Turn a rough recap into a clear, structured note"
+              className="mr-auto rounded-full border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-hover"
+            >
+              ✎ Write it up
+            </button>
+          )}
           <button
             type="button"
             onClick={() => openFullScreenNote(router, content, personId)}
@@ -79,6 +95,21 @@ export function PersonNotes({
           </Button>
         </div>
       </form>
+      {writeUp && writing && (
+        <WriteUp
+          open={writing}
+          onClose={() => {
+            setWriting(false);
+            setContent("");
+          }}
+          personId={personId}
+          personName={personName}
+          initialText={content}
+          defaultFormat={writeUp.format}
+          aiOn={writeUp.aiOn}
+          showClinicalFormats={writeUp.org}
+        />
+      )}
 
       {notes.length === 0 ? (
         <EmptyState message="No notes yet." />

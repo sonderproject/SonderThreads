@@ -15,7 +15,8 @@ import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
 import { ManageSubscriptionCard } from "@/components/billing/ManageSubscriptionCard";
 import { CalendarSyncSettings } from "@/components/settings/CalendarSyncSettings";
-import { saveOrgTimeZone } from "@/lib/actions/org";
+import { saveNoteFormat, saveOrgTimeZone } from "@/lib/actions/org";
+import { FORMAT_DEFS, NOTE_FORMATS, defaultFormat } from "@/lib/write-up-shared";
 import { getOrgTimeZone } from "@/lib/referral-settings";
 import { US_ZONES, zoneLabel } from "@/lib/time-zones";
 import { ContactSupportCard } from "@/components/settings/ContactSupportCard";
@@ -444,6 +445,13 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
 async function OrganizationSection({ q }: { q: SettingsQuery }) {
   const [membership, invites] = await Promise.all([getMembership(), getPendingInvites()]);
   const orgTz = membership?.active ? await getOrgTimeZone(membership.orgId) : null;
+  const noteFormat =
+    membership?.active && membership.role === "admin"
+      ? defaultFormat(
+          membership.orgKind === "business" ? "business" : "nonprofit",
+          (await queryOne<{ note_format: string | null }>(`select note_format from organizations where id = $1`, [membership.orgId]))?.note_format,
+        )
+      : null;
   return (
     <>
       {invites.length > 0 && <PendingInvites invites={invites} />}
@@ -501,6 +509,31 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
           </p>
         )
       ) : null}
+      {noteFormat && (
+        <SettingsCard
+          as="form"
+          id="note-format"
+          action={saveNoteFormat}
+          title="Note format"
+          hint="The format “Write it up” starts with for everyone on your team."
+          details={<p>Anyone can still pick another format for a single note. DAP, BIRP and GIRP are common in social services; a visit summary suits most businesses.</p>}
+        >
+          <SavedNote show={q.saved === "note-format"} />
+          {q.error === "note-format" && <p className="text-sm text-danger">Choose a format.</p>}
+          <div className="flex gap-2">
+            <select name="note_format" defaultValue={noteFormat} className="input" aria-label="Note format">
+              {NOTE_FORMATS.map((f) => (
+                <option key={f} value={f}>
+                  {FORMAT_DEFS[f].label}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className={`shrink-0 ${buttonClass}`}>
+              Save
+            </button>
+          </div>
+        </SettingsCard>
+      )}
       {membership ? null : (
         <SettingsCard
           title="Set up your business"

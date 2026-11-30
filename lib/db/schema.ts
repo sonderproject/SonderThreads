@@ -1207,6 +1207,8 @@ create index if not exists invitations_batch_idx on invitations (batch_id) where
 alter table organizations add column if not exists join_token_hash text;
 create unique index if not exists organizations_join_token_idx on organizations (join_token_hash) where join_token_hash is not null;
 alter table organizations add column if not exists join_domains text[];
+-- "Write it up" default note format for the organization (lib/write-up-shared.ts); null = by organization type.
+alter table organizations add column if not exists note_format text check (note_format in ('dap', 'birp', 'girp', 'summary'));
 
 -- Custom fields (Settings → Custom fields, lib/custom-fields.ts): extra details a business tracks on
 -- each person ("Pet's name", "Membership level"). One list per organization (admins manage it) or per

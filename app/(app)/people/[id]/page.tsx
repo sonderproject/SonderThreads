@@ -26,6 +26,7 @@ import { PersonTimeline } from "@/components/people/PersonTimeline";
 import { EditableField } from "@/components/people/EditableField";
 import { DeletePersonButton } from "@/components/people/DeletePersonButton";
 import { PersonNotes } from "@/components/people/PersonNotes";
+import { writeUpDefaults } from "@/lib/actions/write-up";
 import { CheckInForm } from "@/components/check-ins/CheckInForm";
 import { CheckInRow } from "@/components/check-ins/CheckInRow";
 import { TaskRow } from "@/components/tasks/TaskRow";
@@ -111,7 +112,7 @@ export default async function PersonProfilePage({
     listOutcomes(),
     listPersonOutcomes(id),
   ]);
-  const [exitReasons, exits] = await Promise.all([listExitReasons(), listPersonExits(id)]);
+  const [exitReasons, exits, writeUpDefaultsValue] = await Promise.all([listExitReasons(), listPersonExits(id), writeUpDefaults()]);
   const customFields = await listCustomFields();
   if (!person) notFound();
   // Programs & grants: organization clients only (lib/programs.ts).
@@ -294,7 +295,7 @@ export default async function PersonProfilePage({
       <ClientComments personId={person.id} comments={comments} canComment={false} formatDate={(iso) => shortDate(iso, tz)} />
 
       <Section title="Notes">
-        <PersonNotes personId={person.id} personName={person.display_name} notes={notes} />
+        <PersonNotes personId={person.id} personName={person.display_name} notes={notes} writeUp={{ ...writeUpDefaultsValue, org: terms.audience !== "individual" }} />
       </Section>
 
       <Section title={`${terms.checkIns}${checkIns.length ? ` · ${checkIns.length}` : ""}`}>

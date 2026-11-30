@@ -256,6 +256,11 @@ export default function PrivacyPage() {
             <strong>Person summaries:</strong> when you add a note, the person&apos;s name, their five most recent notes
             and their open task titles can be sent to the AI provider to write a short summary on their profile.
           </li>
+          <li>
+            <strong>&ldquo;Write it up&rdquo; notes:</strong> when you ask Surfdesk to write up a note, the recap you typed or
+            said and the person&apos;s name are sent to the AI provider to draft a structured note. You review and edit the draft;
+            nothing is saved until you choose to save it.
+          </li>
         </ul>
         <p>
           We use OpenAI and Anthropic through their business APIs. Under their terms they don&apos;t use this data to
