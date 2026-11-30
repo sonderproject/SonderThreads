@@ -5,12 +5,13 @@ import { after } from "next/server";
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { query, queryOne } from "@/lib/db/client";
+import { query, queryOne, transaction } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { assertCanWrite } from "@/lib/billing";
 import { isValidTimeZone } from "@/lib/tz";
 import { cleanHours, minutesOf, SLOT_CHOICES, formatSlot, type WeeklyHours } from "@/lib/referral-slots";
 import { bookingPageByCode, myBookingPage, newBookingCode, openBookingSlots } from "@/lib/booking";
+import { inviteBusyFilter, lockCalendarAvailability } from "@/lib/calendar-invites";
 import { getAppSettings, inMaintenance } from "@/lib/app-settings";
 import { isEmail } from "@/lib/email-check";
 import { escapeHtml, sendEmail } from "@/lib/email";
@@ -102,11 +103,20 @@ export async function submitBooking(formData: FormData): Promise<void> {
   if (!slot) back("error=taken");
 
   // Saving the booking first claims the time (a unique index stops two people booking the same one).
-  const booking = await queryOne<{ id: string }>(
-    `insert into bookings (user_id, name, email, phone, note, starts_at, ip_hash) values ($1, $2, $3, $4, $5, $6, $7)
-     on conflict do nothing returning id`,
-    [page!.userId, name, email || null, phone || null, note || null, slot!, ipHash],
-  );
+  const booking = await transaction(async (sql) => {
+    await lockCalendarAvailability(sql, page!.userId);
+    const { rows: [saved] } = await sql(
+      `insert into bookings (user_id, name, email, phone, note, starts_at, ip_hash)
+       select $1, $2, $3, $4, $5, $6, $7
+        where not exists (
+          select 1 from calendar_invites i where i.ends_at > $6::timestamptz
+            and i.starts_at < $6::timestamptz + make_interval(mins => $8) and ${inviteBusyFilter("$1")}
+        )
+       on conflict do nothing returning id`,
+      [page!.userId, name, email || null, phone || null, note || null, slot!, ipHash, page!.slotMinutes],
+    ) as { rows: { id: string }[] };
+    return saved;
+  });
   if (!booking) back("error=taken");
 
   // The person: an existing one with this email or phone, or a new one (owned by the page's owner).

@@ -11,7 +11,7 @@ export const dynamic = "force-dynamic";
 export default async function OwnerAudiencePage() {
   await requireOwner();
   const [who, act, weeks, use, from] = await Promise.all([whoSignsUp(), activation(), cohorts(), featureUse(), whereFrom()]);
-  const useLabel = (v: string) => SOLO_USES.find((u) => u.value === v)?.label ?? v;
+  const usageLabel = (v: string) => SOLO_USES.find((u) => u.value === v)?.label ?? v;
   const users = use?.users ?? 0;
   const orgs = use?.orgs ?? 0;
   const features: { label: string; n: number; of: number; unit: string }[] = [
@@ -44,7 +44,7 @@ export default async function OwnerAudiencePage() {
         <h2 className="section-label">Who signs up (90 days)</h2>
         <div className="grid gap-3 sm:grid-cols-2">
           <Counts title="Account type" rows={who.types} />
-          <Counts title="Individuals use it for" rows={who.uses.map((r) => ({ ...r, label: useLabel(r.label) }))} />
+          <Counts title="Individuals use it for" rows={who.uses.map((r) => ({ ...r, label: usageLabel(r.label) }))} />
           <Counts title="Organization size (from set-up)" rows={who.sizes} />
           <Counts title="Device at sign-up" rows={from.devices} />
           <Counts title="Most common services" rows={who.services} />

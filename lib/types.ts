@@ -114,7 +114,8 @@ export type ActivityType =
   | "list_created"
   | "check_in"
   | "outcome"
-  | "exit";
+  | "exit"
+  | "calendar_rsvp";
 
 export type Activity = {
   id: string;

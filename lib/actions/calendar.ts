@@ -5,6 +5,8 @@ import { revalidatePath } from "next/cache";
 import { query, queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { assertCanWrite } from "@/lib/billing";
+import { calendarInvitesFor } from "@/lib/calendar-invites";
+import { RSVP_LABEL } from "@/lib/calendar-invite-types";
 import { getTimeZone } from "@/lib/timezone";
 import { dayKey, timeParts, zoneOffsetMs } from "@/lib/tz";
 import { appUrl } from "@/lib/email";
@@ -125,7 +127,7 @@ export async function getCalendarRange(
   const start = midnight(range.from, tz);
   const end = midnight(addDays(range.to, 1), tz);
 
-  const [tasks, birthdays, feeds] = await Promise.all([
+  const [tasks, birthdays, feeds, invitations] = await Promise.all([
     query<Pick<Task, "id" | "title" | "due_at" | "completed">>(
       `select id, title, due_at, completed from tasks
        where user_id = $1 and deleted_at is null and due_at >= $2 and due_at < $3
@@ -141,9 +143,24 @@ export async function getCalendarRange(
       `select id, name, url, color, last_error, last_synced_at from calendar_feeds where user_id = $1 order by created_at`,
       [userId],
     ),
+    calendarInvitesFor(userId, start, end),
   ]);
 
   const items: CalendarItem[] = [];
+
+  for (const invite of invitations) {
+    const first = dayKey(invite.startsAt, tz);
+    const last = dayKey(new Date(Date.parse(invite.endsAt) - 1), tz);
+    for (const day of daysBetween(first > range.from ? first : range.from, last < range.to ? last : range.to)) {
+      items.push({
+        key: `invite-${invite.id}-${day}`, kind: "invite", title: invite.title, day,
+        minutes: day === first ? minutesOf(invite.startsAt, tz) : 0,
+        endMinutes: day === dayKey(invite.endsAt, tz) ? minutesOf(invite.endsAt, tz) : null,
+        href: `/calendar?view=${view}&date=${day}&invite=${invite.id}`,
+        source: invite.status === "cancelled" ? "Cancelled" : invite.rsvp ? RSVP_LABEL[invite.rsvp] : "Invitation",
+      });
+    }
+  }
 
   for (const t of tasks) {
     if (!t.due_at) continue;

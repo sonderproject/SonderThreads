@@ -1,3 +1,4 @@
+import Link from "next/link";
 import type { Metadata } from "next";
 import { Faq, Features, FinalCta, Hero, OtherAudiences, Section, Trust } from "@/components/marketing/landing/Kit";
 import { LandingShell } from "@/components/marketing/landing/Shell";
@@ -171,9 +172,9 @@ export default function FeaturesPage() {
         </div>
         <p className="text-sm text-text-muted">
           Individual is $9/month. Business is $19/person/month for 1–18 people. Organization is $349/month with 20 seats included.{" "}
-          <a href="/#pricing" className="font-medium text-accent hover:underline">
+          <Link href="/#pricing" className="font-medium text-accent hover:underline">
             See pricing
-          </a>
+          </Link>
         </p>
       </Section>
 

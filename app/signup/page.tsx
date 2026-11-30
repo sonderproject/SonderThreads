@@ -68,6 +68,7 @@ export default async function SignupPage({
     utm_campaign?: string;
     utm_content?: string;
     friend?: string;
+    ref?: string;
   }>;
 }) {
   const {
@@ -81,13 +82,14 @@ export default async function SignupPage({
     utm_campaign,
     utm_content,
     friend: friendParam,
+    ref,
   } = await searchParams;
   // Friends & family link (lib/friends.ts): /signup?friend=<code> makes the new account free for life.
   const friendRaw = friendParam || (await cookies()).get(FRIEND_COOKIE)?.value;
   const friend =
     friendRaw && (await checkFriendsCode(friendRaw)) ? friendRaw : null;
   // Which ad brought them (see components/landing/CampaignLinks.tsx); recorded with the sign-up.
-  const utm = { utm_source, utm_medium, utm_campaign, utm_content };
+  const utm = { utm_source: ref === "calendar_invite" ? "calendar_invite" : utm_source, utm_medium, utm_campaign, utm_content };
   const showLegacy = await legacyDataUnclaimed();
   const loginHref = next ? `/login?next=${encodeURIComponent(next)}` : "/login";
   // Part of the guided set-up (lib/setup.ts): show where they are in it.

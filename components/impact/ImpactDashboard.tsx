@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { formatMoney } from "@/lib/money";
 import type { ExitStat, MonthRow, OutcomeStat, ServiceStat } from "@/lib/metrics-shared";
 import { EXIT_KINDS, exitKindLabel, kindShares, type ExitKind } from "@/lib/exit-kinds";
@@ -475,9 +476,9 @@ export function OutcomesSummary({ data, periodName }: { data: Metrics; periodNam
         <p className="text-text">No outcomes recorded in this period.</p>
         <p className="text-xs text-text-muted">
           When someone gets a job, finds housing or becomes a regular, record it on their profile (Outcomes). Your list is in{" "}
-          <a href="/settings/outcomes" className="text-accent hover:underline">
+          <Link href="/settings/outcomes" className="text-accent hover:underline">
             Settings → Outcomes
-          </a>
+          </Link>
           .
         </p>
       </section>
@@ -522,9 +523,9 @@ export function ExitsSummary({ data, periodName, canEditReasons = true }: { data
             <>
               {" "}
               Your reasons are in{" "}
-              <a href="/settings/outcomes" className="text-accent hover:underline">
+              <Link href="/settings/outcomes" className="text-accent hover:underline">
                 Settings → Outcomes &amp; exits
-              </a>
+              </Link>
               .
             </>
           )}

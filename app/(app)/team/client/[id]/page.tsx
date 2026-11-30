@@ -109,7 +109,7 @@ export default async function TeamClientPage({
         </p>
       </div>
 
-      {saved === "reassigned" && <p className="text-sm text-accent">Reassigned. The person it's now assigned to was notified.</p>}
+      {saved === "reassigned" && <p className="text-sm text-accent">Reassigned. The person it&apos;s now assigned to was notified.</p>}
       {error === "reassign" && <p className="flag text-sm">Choose an active staff member other than the current one.</p>}
 
       {canManage && others.length > 0 && (

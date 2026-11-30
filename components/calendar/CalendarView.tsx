@@ -8,6 +8,10 @@ import { Button } from "@/components/ui/Button";
 import { Dot, ItemList } from "@/components/calendar/CalendarItems";
 import { MonthGrid } from "@/components/calendar/MonthGrid";
 import { NewCalendarTask } from "@/components/calendar/NewCalendarTask";
+import { InviteEditor, type InviteDraft } from "@/components/calendar/InviteEditor";
+import { InviteDetails } from "@/components/calendar/InviteDetails";
+import type { InviteCandidate } from "@/lib/calendar-invite-types";
+import type { calendarInviteDetail } from "@/lib/calendar-invites";
 import { Modal } from "@/components/ui/Modal";
 import { setTaskCompleted } from "@/lib/actions/tasks";
 import {
@@ -40,6 +44,7 @@ export function CalendarView({
   items,
   feeds,
   people,
+  timezone, candidates, invite, draft,
 }: {
   view: View;
   anchor: string;
@@ -48,6 +53,10 @@ export function CalendarView({
   items: CalendarItem[];
   feeds: CalendarFeedStatus[];
   people: Pick<Person, "id" | "display_name">[];
+  timezone: string;
+  candidates: InviteCandidate[];
+  invite: Awaited<ReturnType<typeof calendarInviteDetail>>;
+  draft: InviteDraft | null;
 }) {
   const router = useRouter();
   const byDay = useMemo(() => groupByDay(items), [items]);
@@ -59,6 +68,12 @@ export function CalendarView({
   useEffect(() => setSelected(initialSelected), [initialSelected]);
 
   const [adding, setAdding] = useState<string | null>(null);
+  const [inviteDay, setInviteDay] = useState<string | null>(null);
+  const composeDay = inviteDay ?? (draft ? anchor : null);
+  function closeComposer() {
+    setInviteDay(null);
+    if (draft) router.replace(href(view, anchor), { scroll: false });
+  }
   // The day whose pop-up is open (tap a day in the month grid).
   const [dayOpen, setDayOpen] = useState<string | null>(null);
   // The phone's + button adds to the selected day.
@@ -88,7 +103,10 @@ export function CalendarView({
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">Calendar</h1>
-        <Button onClick={() => setAdding(selected)}>+ New</Button>
+        <div className="flex flex-wrap gap-2">
+          <Button variant="ghost" onClick={() => setInviteDay(selected)}>New invite</Button>
+          <Button onClick={() => setAdding(selected)}>+ New</Button>
+        </div>
       </div>
 
       {/* Toolbar: previous / today / next, the period (opens a month picker), and the view switch. */}
@@ -187,7 +205,7 @@ export function CalendarView({
       )}
 
       <Modal
-        open={dayOpen !== null && adding === null}
+        open={dayOpen !== null && adding === null && !composeDay && !invite}
         onClose={() => setDayOpen(null)}
         title={dayOpen ? (dayOpen === today ? `Today · ${longDayLabel(dayOpen).split(", ").slice(1).join(", ")}` : longDayLabel(dayOpen)) : ""}
       >
@@ -206,7 +224,19 @@ export function CalendarView({
         day={adding ?? selected}
         people={people}
         onClose={() => setAdding(null)}
+        onInvite={() => { setInviteDay(adding ?? selected); setAdding(null); }}
       />
+      <Modal open={composeDay !== null} title="New calendar invitation" onClose={closeComposer}>
+        {composeDay && <InviteEditor key={composeDay} day={composeDay} timezone={timezone} candidates={candidates}
+          draft={draft ?? undefined} onSaved={(id) => {
+            setInviteDay(null);
+            router.push(`/calendar/invites/${id}`);
+          }} />}
+      </Modal>
+      <Modal open={invite !== null && composeDay === null} title={invite?.event.title ?? "Calendar invitation"}
+        onClose={() => router.replace(href(view, anchor), { scroll: false })}>
+        {invite && <InviteDetails key={invite.event.id} {...invite} candidates={invite.organizer ? candidates : []} />}
+      </Modal>
     </div>
   );
 }
@@ -216,6 +246,7 @@ function Legend({ feeds }: { feeds: CalendarFeedStatus[] }) {
     ["Tasks", "var(--fg)"],
     ["Overdue", "var(--urgent)"],
     ["Birthdays", "var(--cal-birthday)"],
+    ["Invitations", "var(--accent)"],
     ...feeds.map((f) => [f.name, `var(--cal-ext-${f.color})`] as [string, string]),
   ];
   return (

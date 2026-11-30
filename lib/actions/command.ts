@@ -18,6 +18,10 @@ import { createCheckIn } from "./check-ins";
 import { listPeople } from "./people";
 import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
+import { calendarInviteCandidates } from "@/lib/calendar-invites";
+import { extractDate } from "@/lib/ai/date";
+import { getTimeZone } from "@/lib/timezone";
+import { dayKey } from "@/lib/tz";
 import { formatMoney } from "@/lib/money";
 
 /** "Ana - haircut" / "Marcus bought catering $200": a service to log, if the sentence is one. */
@@ -85,6 +89,38 @@ async function loadParserContext(tzOffset: number): Promise<ParserContext> {
   };
 }
 
+function calendarInviteCommand(input: string, tzOffset: number) {
+  const match = input.match(/^invite\s+(.+?)\s+to\s+(.+)$/i);
+  if (!match) return null;
+  const names = match[1].split(",").map((text) => text.trim()).filter(Boolean);
+  const { date, remaining } = extractDate(match[2], new Date(), Math.max(-840, Math.min(840, Number(tzOffset) || 0)));
+  const title = remaining.trim().replace(/^["“]|["”]$/g, "").slice(0, 160);
+  return { names, title: title || "New invitation", date };
+}
+
+async function openInviteDraft(input: ReturnType<typeof calendarInviteCommand>): Promise<CommandResult> {
+  if (!input) return { kind: "error", message: "Try: Invite @Ana, Jordan to Project planning tomorrow at 3 pm." };
+  const userId = await requireUserId();
+  const [candidates, zone] = await Promise.all([calendarInviteCandidates(userId), getTimeZone()]);
+  if (!input.names.length || input.names.length > 20) return { kind: "error", message: "Choose up to 20 attendees separated by commas." };
+  const ids: string[] = [];
+  for (const name of input.names) {
+    const type = name.startsWith("@") ? "internal_user" : "external_person";
+    const needle = name.replace(/^[@#]/, "").trim().toLowerCase();
+    const matching = candidates.filter((candidate) => candidate.type === type && candidate.name.toLowerCase() === needle);
+    const matches = matching.length ? matching : candidates.filter((candidate) =>
+      candidate.type === type && candidate.name.split(" ")[0].toLowerCase() === needle);
+    if (matches.length !== 1) return { kind: "error", message: `Couldn't choose ${name}. Use an exact name or pick them in Calendar.` };
+    ids.push(matches[0].id);
+  }
+  const params = new URLSearchParams({ compose: "invite", title: input.title, attendees: [...new Set(ids)].join(",") });
+  if (input.date) {
+    params.set("at", input.date);
+    params.set("date", dayKey(input.date, zone));
+  }
+  return { kind: "confirmation", message: "Review and send your calendar invitation.", href: `/calendar?${params}` };
+}
+
 export type CommandPreview = {
   /** What will happen, e.g. "task", "note on", "new group". */
   action: string;
@@ -103,6 +139,10 @@ export type CommandPreview = {
 export async function previewCommand(input: string, tzOffset = 0): Promise<CommandPreview[] | null> {
   const trimmed = input.trim();
   if (trimmed.length < 3) return null;
+  if (/^invite\b/i.test(trimmed)) {
+    const invitation = calendarInviteCommand(trimmed, tzOffset);
+    return invitation ? [{ action: "calendar invitation", details: [invitation.title, ...invitation.names], dueDate: invitation.date }] : null;
+  }
 
   const context = await loadParserContext(tzOffset);
   const segments = splitCommands(trimmed);
@@ -170,6 +210,7 @@ export async function executeCommand(input: string, tzOffset = 0): Promise<Comma
     return { kind: "error", message: "Type something first." };
   }
 
+  if (/^invite\b/i.test(trimmed)) return openInviteDraft(calendarInviteCommand(trimmed, tzOffset));
   const segments = splitCommands(trimmed);
   if (segments.length <= 1) return executeOne(segments[0] ?? trimmed, tzOffset);
 

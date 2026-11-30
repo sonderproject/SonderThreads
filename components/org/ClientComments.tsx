@@ -50,7 +50,7 @@ export function ClientComments({
           <button type="submit" className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg-hover">
             Add comment
           </button>
-          <p className="text-xs text-text-muted">They're notified. Only your organization can see comments.</p>
+          <p className="text-xs text-text-muted">They&apos;re notified. Only your organization can see comments.</p>
         </form>
       )}
     </section>

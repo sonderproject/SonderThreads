@@ -22,6 +22,7 @@ export const USAGE_LIMITS = {
   export: { perHour: 40, perDay: 150, label: "report exports" },
   /** Stripe payment links on visits (lib/payments.ts). */
   payment_link: { perHour: 30, perDay: 200, label: "payment links" },
+  calendar_invite: { perHour: 40, perDay: 100, label: "calendar invitations" },
 } as const;
 
 export type UsageKind = keyof typeof USAGE_LIMITS;
@@ -65,4 +66,29 @@ export async function takeQuota(userId: string, kind: UsageKind): Promise<boolea
     console.error("[usage] counter failed", kind, err);
     return true;
   }
+}
+
+/** Reserve delivery quota inside the same transaction that edits the invitation. */
+export async function reserveCalendarInviteQuota(
+  sql: (text: string, params?: unknown[]) => Promise<unknown>,
+  userId: string,
+  recipients: number,
+): Promise<boolean> {
+  if (recipients === 0) return true;
+  const kind = "calendar_invite";
+  const { perHour, perDay } = USAGE_LIMITS[kind];
+  await sql("select pg_advisory_xact_lock(hashtextextended($1, 0))", [`calendar-invite-quota:${userId}`]);
+  const { rows: [usage] } = await sql(
+    `select coalesce(sum(count) filter (where hour = date_trunc('hour', now())), 0)::int as hour,
+            coalesce(sum(count), 0)::int as day
+       from usage_counters where user_id = $1 and kind = $2 and hour > now() - interval '24 hours'`,
+    [userId, kind],
+  ) as { rows: { hour: number; day: number }[] };
+  if (usage.hour + recipients > perHour || usage.day + recipients > perDay) return false;
+  await sql(
+    `insert into usage_counters (user_id, kind, hour, count) values ($1, $2, date_trunc('hour', now()), $3)
+     on conflict (user_id, kind, hour) do update set count = usage_counters.count + excluded.count`,
+    [userId, kind, recipients],
+  );
+  return true;
 }

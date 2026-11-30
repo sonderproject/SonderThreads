@@ -49,7 +49,7 @@ export function CancelSubscriptionButton({
               <p className="font-display text-3xl font-light tabular-nums text-text">
                 $5<span className="ml-1 font-sans text-base text-text-muted">/ month for 2 months</span>
               </p>
-              <p className="text-sm text-text-muted">Less than a cup of coffee. Then it's $9 a month again, and you can still cancel any time.</p>
+              <p className="text-sm text-text-muted">Less than a cup of coffee. Then it&apos;s $9 a month again, and you can still cancel any time.</p>
             </div>
             <form action={acceptSaveOffer}>
               <Submit className={primary}>Keep Surfdesk for $5</Submit>

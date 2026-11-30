@@ -8,6 +8,7 @@ import { deliver } from "@/lib/notify";
 import { pushConfigured } from "@/lib/notify/push";
 import { smsConfigured } from "@/lib/notify/sms";
 import { validTimeZone } from "@/lib/notify/phone";
+import type { RsvpStatus } from "@/lib/calendar-invite-types";
 import type { Person, Task } from "@/lib/types";
 
 export type AppNotification = {
@@ -23,6 +24,8 @@ export type AppNotification = {
   payload: SuggestedTask | null;
   read_at: string | null;
   created_at: string;
+  calendar_invite_id?: string | null;
+  calendar_rsvp?: RsvpStatus | null;
 };
 
 export type SuggestedTask = { title: string; dueAt: string | null; personId: string | null; notes: string | null };
@@ -39,9 +42,18 @@ export async function getNotificationsFeed(): Promise<{
   const [notifications, tasks, birthdays, needsAttention] = await Promise.all([
     query<AppNotification>(
       // Pending suggestions first, so a busy activity feed never pushes them out.
-      `select id, type, title, body, href, task_id, note_id, person_id, payload, read_at, created_at
-         from notifications where user_id = $1
-        order by (type = 'task_suggestion') desc, created_at desc limit 100`,
+      `select n.id, n.type, n.title, n.body,
+              case when n.type = 'calendar_invite' and a.id is null then null else n.href end as href,
+              n.task_id, n.note_id, n.person_id, n.payload, n.read_at, n.created_at,
+              case when i.id is not null and row_number() over (partition by a.id order by n.created_at desc, n.id desc) = 1
+                   then i.id end as calendar_invite_id,
+              a.rsvp_status as calendar_rsvp
+         from notifications n
+         left join calendar_invite_attendees a on n.type = 'calendar_invite' and a.user_id = n.user_id
+              and a.invite_id::text = n.payload->>'inviteId' and a.removed_at is null
+         left join calendar_invites i on i.id = a.invite_id and i.status = 'active' and i.ends_at > now()
+        where n.user_id = $1
+        order by (n.type = 'task_suggestion') desc, n.created_at desc limit 100`,
       [userId],
     ),
     // Overdue, due today, and the next couple of days. The page sorts them

@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { saveReferralSettings } from "@/lib/actions/referrals";
 import { US_ZONES } from "@/lib/time-zones";
 import type { ReferralSettings } from "@/lib/referral-settings";
@@ -105,9 +106,9 @@ export function ReferralSettingsCard({ settings }: { settings: ReferralSettings 
         <span className="eyebrow block text-text-faint">Services</span>
         <p className="text-xs text-text-muted">
           Partners pick from your{" "}
-          <a href="/settings/services" className="text-accent hover:underline">
+          <Link href="/settings/services" className="text-accent hover:underline">
             Settings → Services
-          </a>{" "}
+          </Link>{" "}
           list, or type something else.
         </p>
       </div>

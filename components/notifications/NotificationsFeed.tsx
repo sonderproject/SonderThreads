@@ -19,6 +19,7 @@ import {
 import type { Person, Task } from "@/lib/types";
 import { useTimeZone } from "@/components/TimeZoneProvider";
 import { startOfDayIn } from "@/lib/tz";
+import { InviteRsvpButtons } from "@/components/calendar/InviteRsvpButtons";
 import { formatDue } from "@/lib/format-due";
 
 const DAY = 86_400_000;
@@ -226,6 +227,9 @@ export function NotificationsFeed({
                       </>
                     )}
                   </p>
+                  {n.calendar_invite_id && n.calendar_rsvp && <div className="mt-2">
+                    <InviteRsvpButtons id={n.calendar_invite_id} value={n.calendar_rsvp} />
+                  </div>}
                 </div>
                 <div className="flex shrink-0 gap-1">
                   {n.type === "task_from_note" && n.task_id && (

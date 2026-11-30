@@ -6,6 +6,8 @@ import { formatMinutes, type CalendarItem } from "@/lib/calendar-items";
 /** The token color that marks an item's kind (and overdue state for tasks). */
 export function itemColor(item: CalendarItem, today: string): string {
   switch (item.kind) {
+    case "invite":
+      return "var(--accent)";
     case "birthday":
       return "var(--cal-birthday)";
     case "external":
@@ -48,7 +50,7 @@ export function ItemRow({
   const done = item.kind === "task" && (completed ?? item.completed);
   const overdue = isOverdue({ ...item, completed: done }, today);
   const kindLabel =
-    item.kind === "birthday" ? "Birthday" : item.kind === "external" ? item.source : overdue ? "Overdue" : "Task";
+    item.kind === "birthday" ? "Birthday" : (item.kind === "external" || item.kind === "invite") ? item.source : overdue ? "Overdue" : "Task";
   const meta = [item.kind === "birthday" ? null : timeLabel(item), kindLabel, item.detail].filter(Boolean).join(" · ");
   const title = item.kind === "birthday" ? `${item.title}'s birthday` : item.title;
 

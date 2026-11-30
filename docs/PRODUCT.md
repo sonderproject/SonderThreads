@@ -100,6 +100,9 @@ Individuals see "Meetings" and "Insights".
 - Month view of tasks, birthdays and appointments.
 - **Link outside calendars** (Google, Apple, Outlook, Calendly, Cal.com) by private .ics link; they show alongside Surfdesk items.
 - **Subscribe to Surfdesk from your phone's calendar**: a private feed link puts your tasks into Google or Apple Calendar.
+- **Calendar invitations**: choose teammates and people with email in Calendar, or type “Invite @Ana, Jordan to Project planning tomorrow at 3 pm” in the Command Box to open a draft. Organizers can edit or cancel an invitation and see RSVP status. Teammates can Accept, Maybe or Decline in Calendar or Notifications. Accepted and organized invitations block booking and display as Busy in Team Calendar.
+- **Guest invitations**: each emailed invitation has its own private RSVP link, a calendar attachment, and a “Sign up with Surfdesk” link. The RSVP page shows both the guest’s local time and the organizer’s time zone. A signed-in guest can save a private copy to their calendar. Email attachments, email text and push notifications use generic event labels and never show other guests. Responses appear in the organizer’s Notifications and on the linked person’s timeline.
+- Calendar invitations use separate PostgreSQL tables with participant-only access. The sender can deliver up to 40 invitations per hour and 100 per day, including updates and cancellations. External delivery uses the existing Resend configuration. Apply `db/migrations/20261130_calendar_invites.sql` to the primary Neon database with a migration role that can create and grant the calendar read role.
 
 ### People
 - **Call, Text and Email buttons** beside a person's phone and email open your phone or email app. After a call, text or email, one tap logs it as a visit ("Phone call", "Text message", "Email"), so outreach shows in their history and reports.

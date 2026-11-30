@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 /**
@@ -18,7 +18,7 @@ export function LoadingIndicator() {
   const safety = useRef<ReturnType<typeof setTimeout> | null>(null);
   const observer = useRef<MutationObserver | null>(null);
 
-  const stop = () => {
+  const stop = useCallback(() => {
     setActive(false);
     if (button.current) {
       button.current.removeAttribute("data-loading");
@@ -28,18 +28,18 @@ export function LoadingIndicator() {
     if (safety.current) clearTimeout(safety.current);
     observer.current?.disconnect();
     observer.current = null;
-  };
+  }, []);
 
-  const start = () => {
+  const start = useCallback(() => {
     setActive(true);
     if (safety.current) clearTimeout(safety.current);
     safety.current = setTimeout(stop, 20_000);
-  };
+  }, [stop]);
 
   // A new page (or new search) has shown: done.
   useEffect(() => {
     stop();
-  }, [pathname, search]);
+  }, [pathname, search, stop]);
 
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -84,7 +84,7 @@ export function LoadingIndicator() {
       document.removeEventListener("click", onClick, true);
       document.removeEventListener("submit", onSubmit);
     };
-  }, []);
+  }, [start, stop]);
 
   return <div aria-hidden className={`loading-bar ${active ? "loading-bar-on" : ""}`} />;
 }

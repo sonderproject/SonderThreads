@@ -18,6 +18,12 @@ export function escapeHtml(s: string): string {
  * `fromName` shows a different sender name on the same verified address, e.g.
  * "DSDP Workforce via Surfdesk" (recipients recognize who it's from; fewer spam marks).
  */
+export class EmailDeliveryError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message);
+  }
+}
+
 export async function sendEmail(params: {
   to: string;
   subject: string;
@@ -26,12 +32,15 @@ export async function sendEmail(params: {
   replyTo?: string;
   fromName?: string;
   /** Files to attach (e.g. a scheduled report's PDF). */
-  attachments?: { filename: string; content: Buffer }[];
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
+  privateContent?: boolean;
+  idempotencyKey?: string;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
   if (!apiKey || !from) {
-    console.log(`[email] (not sent — no RESEND_API_KEY/EMAIL_FROM)\nTo: ${params.to}\nSubject: ${params.subject}\n\n${params.text}`);
+    if (params.privateContent) console.log("[email] Private email not sent (Resend is unconfigured).");
+    else console.log(`[email] (not sent — no RESEND_API_KEY/EMAIL_FROM)\nTo: ${params.to}\nSubject: ${params.subject}\n\n${params.text}`);
     return;
   }
 
@@ -40,7 +49,11 @@ export async function sendEmail(params: {
   const sender = params.fromName ? `${params.fromName.replace(/["<>\r\n]/g, "").slice(0, 70)} <${address}>` : from;
   const res = await fetch("https://api.resend.com/emails", {
     method: "POST",
-    headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
+    headers: {
+      Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json",
+      ...(params.idempotencyKey ? { "Idempotency-Key": params.idempotencyKey } : {}),
+    },
+    ...(params.privateContent ? { signal: AbortSignal.timeout(8_000) } : {}),
     body: JSON.stringify({
       from: sender,
       to: params.to,
@@ -48,11 +61,12 @@ export async function sendEmail(params: {
       text: params.text,
       ...(params.html ? { html: params.html } : {}),
       ...(params.replyTo ? { reply_to: params.replyTo } : {}),
-      ...(params.attachments?.length ? { attachments: params.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64") })) } : {}),
+      ...(params.attachments?.length ? { attachments: params.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), ...(a.contentType ? { content_type: a.contentType } : {}) })) } : {}),
     }),
   });
   if (!res.ok) {
-    throw new Error(`Resend error ${res.status}: ${await res.text().catch(() => "")}`);
+    const detail = params.privateContent ? "" : `: ${await res.text().catch(() => "")}`;
+    throw new EmailDeliveryError(res.status, `Resend error ${res.status}${detail}`);
   }
   await import("@/lib/heartbeat").then((h) => h.heartbeat("email_sent_at")).catch(() => undefined);
 }

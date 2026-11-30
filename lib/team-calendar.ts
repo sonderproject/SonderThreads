@@ -1,4 +1,5 @@
 import { query, queryOne } from "@/lib/db/client";
+import { calendarBusyIntervals } from "@/lib/calendar-invites";
 import { parseIcs } from "@/lib/ical";
 import { fetchCalendarText } from "@/lib/calendar-fetch";
 import { dayKey, timeParts, zoneOffsetMs } from "@/lib/tz";
@@ -26,7 +27,7 @@ export async function memberBusyMonth(
 
   const start = midnight(range.from, tz);
   const end = midnight(addDays(range.to, 1), tz);
-  const [tasks, birthdays, feeds] = await Promise.all([
+  const [tasks, birthdays, feeds, invites] = await Promise.all([
     query<{ id: string; due_at: string }>(
       `select id, due_at from tasks
         where user_id = $1 and deleted_at is null and not completed and due_at >= $2 and due_at < $3
@@ -39,9 +40,22 @@ export async function memberBusyMonth(
       [memberId, orgId],
     ),
     query<{ id: string; url: string }>(`select id, url from calendar_feeds where user_id = $1`, [memberId]),
+    calendarBusyIntervals(memberId, start, end),
   ]);
 
   const items: CalendarItem[] = [];
+  invites.forEach((invite, index) => {
+    const first = dayKey(invite.starts_at, tz);
+    const last = dayKey(new Date(invite.ends_at.getTime() - 1), tz);
+    const finalDay = dayKey(invite.ends_at, tz);
+    for (const day of daysBetween(first > range.from ? first : range.from, last < range.to ? last : range.to)) {
+      items.push({
+        key: `invite-busy-${index}-${day}`, kind: "invite", title: "Busy", day,
+        minutes: day === first ? minutesOf(invite.starts_at, tz) : 0,
+        endMinutes: day === finalDay ? minutesOf(invite.ends_at, tz) : null,
+      });
+    }
+  });
   for (const t of tasks) {
     items.push({ key: `t-${t.id}`, kind: "task", title: "Busy", day: dayKey(t.due_at, tz), minutes: minutesOf(t.due_at, tz) });
   }

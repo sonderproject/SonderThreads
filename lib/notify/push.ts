@@ -1,5 +1,6 @@
 import webpush from "web-push";
 import { query } from "@/lib/db/client";
+import { inQuietHoursSql } from "./quiet-hours";
 
 /**
  * Web Push (no third-party service): the browser vendor's push server
@@ -15,9 +16,17 @@ let configured = false;
 
 export type PushPayload = { title: string; body?: string | null; url?: string | null };
 
-/** Sends to every device the user turned push on in. Dead subscriptions are removed. */
-export async function sendPush(userId: string, payload: PushPayload): Promise<number> {
-  if (!pushConfigured()) return 0;
+/** Sends to every device the user turned push on in. */
+export function sendPush(userId: string, payload: PushPayload): Promise<number> {
+  return sendPushBatch([{ userId, payload }]);
+}
+
+/** Read subscriptions and, when requested, apply quiet hours in one query. */
+export async function sendPushBatch(
+  notices: { userId: string; payload: PushPayload }[],
+  respectQuietHours = false,
+): Promise<number> {
+  if (!notices.length || !pushConfigured()) return 0;
   if (!configured) {
     webpush.setVapidDetails(
       process.env.VAPID_SUBJECT || "mailto:no-reply@thesurfdesk.app",
@@ -27,28 +36,27 @@ export async function sendPush(userId: string, payload: PushPayload): Promise<nu
     configured = true;
   }
 
-  const subs = await query<{ endpoint: string; p256dh: string; auth: string }>(
-    `select endpoint, p256dh, auth from push_subscriptions where user_id = $1`,
-    [userId],
+  const payloads = new Map(notices.map((notice) => [notice.userId, JSON.stringify(notice.payload)]));
+  const subscriptions = await query<{ user_id: string; endpoint: string; p256dh: string; auth: string }>(
+    `select s.user_id, s.endpoint, s.p256dh, s.auth from push_subscriptions s
+       ${respectQuietHours ? "join users u on u.id = s.user_id left join user_settings us on us.user_id = u.id" : ""}
+      where s.user_id = any($1::uuid[]) ${respectQuietHours ? `and not ${inQuietHoursSql("u", "us")}` : ""}`,
+    [[...payloads.keys()]],
   );
-  let sent = 0;
-  await Promise.all(
-    subs.map(async (s) => {
-      try {
-        await webpush.sendNotification(
-          { endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } },
-          JSON.stringify(payload),
-        );
-        sent++;
-      } catch (err) {
-        const status = (err as { statusCode?: number }).statusCode;
-        if (status === 404 || status === 410) {
-          await query(`delete from push_subscriptions where endpoint = $1`, [s.endpoint]);
-        } else {
-          console.error("[push] send failed", status, err);
-        }
-      }
-    }),
-  );
-  return sent;
+  const expired: string[] = [];
+  const outcomes = await Promise.all(subscriptions.map(async (subscription) => {
+    try {
+      await webpush.sendNotification({
+        endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth },
+      }, payloads.get(subscription.user_id));
+      return true;
+    } catch (err) {
+      const status = (err as { statusCode?: number }).statusCode;
+      if (status === 404 || status === 410) expired.push(subscription.endpoint);
+      else console.error("[push] send failed", status);
+      return false;
+    }
+  }));
+  if (expired.length) await query("delete from push_subscriptions where endpoint = any($1::text[])", [expired]);
+  return outcomes.filter(Boolean).length;
 }

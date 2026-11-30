@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { query } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { AUTOMATIONS, DAILY_CAP } from "@/lib/automations";
@@ -19,9 +20,9 @@ export async function AutomationsSection({ q, back }: { q: { saved?: string }; b
         {!back && (
           <p className="text-xs text-text-muted">
             Custom automations (when this happens, if that&apos;s true, then do this) come with a{" "}
-            <a href="/settings" className="text-accent hover:underline">
+            <Link href="/settings" className="text-accent hover:underline">
               Business account
-            </a>
+            </Link>
             .
           </p>
         )}

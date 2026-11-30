@@ -69,7 +69,7 @@ export async function ManageSubscriptionCard({ message }: { message?: string }) 
     return (
       <div className="card space-y-1 p-4">
         <p className="text-sm font-semibold text-text">Free for life</p>
-        <p className="text-sm text-text-muted">Your account was here before billing started, so there's nothing to pay or cancel.</p>
+        <p className="text-sm text-text-muted">Your account was here before billing started, so there&apos;s nothing to pay or cancel.</p>
       </div>
     );
   }

@@ -1,5 +1,6 @@
 import { randomBytes } from "crypto";
 import { query, queryOne } from "@/lib/db/client";
+import { calendarBusyIntervals } from "@/lib/calendar-invites";
 import { isValidTimeZone } from "@/lib/tz";
 import { DEFAULT_HOURS, DEFAULT_SLOT_MINUTES, cleanHours, generateSlots, planSlots, type WeeklyHours } from "@/lib/referral-slots";
 import { FALLBACK_TZ } from "@/lib/referral-settings";
@@ -84,10 +85,10 @@ export async function bookingPageByCode(code: string): Promise<(BookingPage & { 
   return r ? { ...toPage(r), ownerEmail: r.owner_email } : null;
 }
 
-/** Bookable times now (next 14 days), skipping booked times and the owner's timed tasks. */
+/** Bookable times now (next 14 days), skipping booked times, timed tasks, and accepted or organized invitations. */
 export async function openBookingSlots(page: BookingPage, now = new Date()): Promise<Date[]> {
   const slots = generateSlots({ hours: page.hours, slotMinutes: page.slotMinutes, tz: page.tz, now });
-  const [booked, busy] = await Promise.all([
+  const [booked, busy, invites] = await Promise.all([
     query<{ starts_at: Date }>(
       `select starts_at from bookings where user_id = $1 and canceled_at is null and starts_at > now() - interval '1 day' and starts_at < now() + interval '20 days'`,
       [page.userId],
@@ -100,10 +101,16 @@ export async function openBookingSlots(page: BookingPage, now = new Date()): Pro
           and (t.due_at at time zone coalesce(u.timezone, 'UTC'))::time <> '00:00'`,
       [page.userId],
     ),
+    calendarBusyIntervals(page.userId, now, new Date(now.getTime() + 20 * 86_400_000)),
   ]);
   const len = page.slotMinutes * 60_000;
   const busyTimes = busy.map((b) => new Date(b.due_at).getTime());
-  const free = slots.filter((s) => !busyTimes.some((t) => t >= s.getTime() && t < s.getTime() + len));
+  const free = slots.filter((slot) => {
+    const start = slot.getTime();
+    const end = start + len;
+    return !busyTimes.some((t) => t >= start && t < end)
+      && !invites.some((invite) => invite.starts_at.getTime() < end && invite.ends_at.getTime() > start);
+  });
   const plan = planSlots({
     slots: free,
     booked: booked.map((b) => new Date(b.starts_at)),

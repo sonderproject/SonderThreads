@@ -420,6 +420,7 @@ export async function signup(formData: FormData): Promise<void> {
       // Email confirmation is off in Supabase: they're signed in already.
       await createUserRow(userId, email, phone, smsOptIn, timeZone, marketing);
       await makeFriendFree(userId);
+      await recordSignupAttribution(formData, email, next);
       redirect(next);
     }
   }
@@ -428,6 +429,11 @@ export async function signup(formData: FormData): Promise<void> {
   await makeFriendFree(userId);
   // Guided set-up: keep the answers on the account too, for a confirmation link opened on another device.
   if (setupFlowFor(next)) await saveDraftToAccount(userId).catch((err) => console.error("[setup] saving answers failed", err));
+  await recordSignupAttribution(formData, email, next);
+  redirect(`/signup/check-email?${new URLSearchParams({ email, next })}`);
+}
+
+async function recordSignupAttribution(formData: FormData, email: string, next: string): Promise<void> {
   const source = Object.fromEntries(
     ["utm_source", "utm_medium", "utm_campaign", "utm_content"]
       .map((k) => [k, formData.get(k)?.toString().trim().slice(0, 80) || null])
@@ -441,7 +447,6 @@ export async function signup(formData: FormData): Promise<void> {
     path: "/signup",
     meta: { ...source, ...(flow ? { flow, fid: fid ?? null } : {}), device: await deviceKind() },
   });
-  redirect(`/signup/check-email?${new URLSearchParams({ email, next })}`);
 }
 
 /** Sign-up always requires ticking "I agree", so every new row records that agreement. */
