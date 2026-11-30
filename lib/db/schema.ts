@@ -1294,8 +1294,32 @@ alter table bookings enable row level security;
 -- optional autocorrect of common typos (off by default; components/TypingAssist.tsx).
 alter table user_settings add column if not exists spellcheck boolean not null default true;
 alter table user_settings add column if not exists autocorrect boolean not null default false;
--- Owner command center passcode (scrypt hash; lib/owner-passcode.ts). Only the owner's row ever has one.
-alter table user_settings add column if not exists owner_passcode_hash text;
+-- Keep the command-center passcode outside client-accessible settings.
+create schema if not exists app_private;
+create table if not exists app_private.owner_passcodes (
+  user_id uuid primary key references public.users(id) on delete cascade,
+  passcode_hash text not null
+);
+alter table app_private.owner_passcodes enable row level security;
+revoke all on app_private.owner_passcodes from public;
+do $$
+begin
+  if exists (select 1 from pg_roles where rolname = 'anon') then
+    revoke all on app_private.owner_passcodes from anon;
+  end if;
+  if exists (select 1 from pg_roles where rolname = 'authenticated') then
+    revoke all on app_private.owner_passcodes from authenticated;
+  end if;
+  if exists (
+    select 1 from information_schema.columns
+     where table_schema = 'public' and table_name = 'user_settings' and column_name = 'owner_passcode_hash'
+  ) then
+    insert into app_private.owner_passcodes (user_id, passcode_hash)
+    select user_id, owner_passcode_hash from user_settings where owner_passcode_hash is not null
+    on conflict (user_id) do nothing;
+    alter table user_settings drop column owner_passcode_hash;
+  end if;
+end $$;
 
 -- Team messages (lib/messages.ts): chats between members of the same organization.
 -- Channels are open to every active member; direct and group chats only to the
@@ -1930,6 +1954,8 @@ create table if not exists referral_webhook_events (
   last_error text,
   created_at timestamptz not null default now()
 );
+alter table referral_webhook_events add column if not exists claim_token uuid;
+alter table referral_webhook_events add column if not exists available_at timestamptz not null default now();
 create index if not exists referral_webhook_events_todo_idx on referral_webhook_events (created_at) where sent_at is null and failed_at is null;
 create index if not exists referral_webhook_events_org_idx on referral_webhook_events (org_id);
 create index if not exists referral_webhook_events_referral_idx on referral_webhook_events (referral_id);
@@ -2011,5 +2037,49 @@ begin
   if not exists (select 1 from pg_policies where tablename = 'referral_advocates' and policyname = 'org read') then
     create policy "org read" on referral_advocates for select to authenticated using (app_private.app_org_viewer(org_id));
   end if;
+exception when undefined_function or invalid_schema_name or undefined_object then
+  null;
+end $$;
+
+-- Apply the same MFA requirement to direct Data API access as to app requests.
+-- A restrictive policy is ANDed with the table's existing access policies.
+do $$
+declare
+  target record;
+begin
+  if not exists (select 1 from pg_roles where rolname = 'authenticated') or to_regprocedure('auth.uid()') is null then
+    return;
+  end if;
+
+  create or replace function app_private.session_passed_mfa() returns boolean
+    language sql stable security definer set search_path = '' as $mfa$
+      select exists (
+        select 1 from public.users u where u.id = auth.uid()
+          and (not u.mfa_enabled or nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'aal' = 'aal2')
+      );
+    $mfa$;
+  revoke all on function app_private.session_passed_mfa() from public;
+  grant execute on function app_private.session_passed_mfa() to authenticated;
+
+  drop policy if exists "owner" on list_items;
+  create policy "owner" on list_items for all to authenticated
+    using (user_id = (select auth.uid()))
+    with check (
+      user_id = (select auth.uid())
+      and exists (select 1 from lists l where l.id = list_id and l.user_id = (select auth.uid()) and l.deleted_at is null)
+      and (person_id is null or exists (select 1 from people p where p.id = person_id and p.deleted_at is null))
+    );
+
+  for target in
+    select distinct tablename from pg_policies
+     where schemaname = 'public' and ('authenticated' = any(roles) or 'public' = any(roles))
+  loop
+    execute format('drop policy if exists "require mfa" on public.%I', target.tablename);
+    execute format(
+      'create policy "require mfa" on public.%I as restrictive for all to authenticated
+       using ((select app_private.session_passed_mfa())) with check ((select app_private.session_passed_mfa()))',
+      target.tablename
+    );
+  end loop;
 end $$;
 `;

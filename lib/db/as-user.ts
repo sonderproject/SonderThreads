@@ -10,13 +10,13 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
  * just the app's own filters. Used for everything that crosses between
  * people: organization members, supervisors, admins, invites, reassigning.
  *
- * Pass the id from requireUserId(). Inside, the connection acts as Supabase's
- * "authenticated" role with auth.uid() = userId, for this transaction only.
+ * Pass an id from an app session that has already passed its MFA check.
+ * The connection acts as the authenticated user for this transaction only.
  */
 export async function asUser<T>(userId: string, fn: (q: UserQuery) => Promise<T>): Promise<T> {
   if (!UUID_RE.test(userId)) throw new Error("asUser needs a user id.");
   return transaction(async (raw) => {
-    await raw(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: userId, role: "authenticated" })]);
+    await raw(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: userId, role: "authenticated", aal: "aal2" })]);
     await raw(`set local role authenticated`);
     // One connection runs one query at a time; queue them so callers can still use Promise.all.
     let chain: Promise<unknown> = Promise.resolve();

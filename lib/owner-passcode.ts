@@ -5,7 +5,7 @@ import { OWNER_UNLOCK_COOKIE } from "@/lib/auth";
 
 /**
  * The owner's command-center passcode (owner's decision, Nov 29, 2026; replaces the 2FA
- * requirement). Stored as a scrypt hash in user_settings.owner_passcode_hash. Entering it
+ * requirement). Stored as a server-only scrypt hash. Entering it
  * sets a signed cookie for this device for UNLOCK_HOURS. Every token is tied to the current
  * hash, so changing or resetting the passcode locks every device again.
  */
@@ -33,8 +33,8 @@ function check(kind: string, userId: string, token: string | undefined, hash: st
 }
 
 export async function ownerPasscodeHash(userId: string): Promise<string | null> {
-  const row = await queryOne<{ owner_passcode_hash: string | null }>(`select owner_passcode_hash from user_settings where user_id = $1`, [userId]);
-  return row?.owner_passcode_hash ?? null;
+  const row = await queryOne<{ passcode_hash: string }>(`select passcode_hash from app_private.owner_passcodes where user_id = $1`, [userId]);
+  return row?.passcode_hash ?? null;
 }
 
 export function unlockToken(userId: string, hash: string): string {

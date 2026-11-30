@@ -5,7 +5,9 @@
  *   2. POSTGRES_URL=postgresql://postgres@localhost:54329/st npx tsx --tsconfig tsconfig.json scripts/db-tests/member-policy.test.ts
  * Prints PASS/FAIL per check.
  */
-import { query, queryOne } from "@/lib/db/client";
+import { query, queryOne, transaction } from "@/lib/db/client";
+import { asUser } from "@/lib/db/as-user";
+import { SCHEMA_SQL } from "@/lib/db/schema";
 import { memberPolicyFor } from "@/lib/member-policy-core";
 
 let failures = 0;
@@ -51,11 +53,47 @@ async function main() {
   check("the client stays with the organization", still?.org_id === org.id, still);
 
   // An Admin's own private contact still works.
-  const [adminPrivate] = await query<{ org_id: string | null; personal: boolean }>(
-    `insert into people (user_id, first_name, display_name, personal) values ($1, 'Mom', 'Mom', true) returning org_id, personal`,
+  const [adminPrivate] = await query<{ id: string; org_id: string | null; personal: boolean }>(
+    `insert into people (user_id, first_name, display_name, personal) values ($1, 'Mom', 'Mom', true) returning id, org_id, personal`,
     [ADMIN],
   );
   check("an Admin can still keep a private contact", adminPrivate.org_id === null && adminPrivate.personal, adminPrivate);
+
+  const [list] = await query<{ id: string }>(`insert into lists (user_id, name) values ($1, 'Clients') returning id`, [MEMBER]);
+  const [otherList] = await query<{ id: string }>(`insert into lists (user_id, name) values ($1, 'Private') returning id`, [ADMIN]);
+  const link = (listId: string, personId: string) => asUser(MEMBER, (q) => q(
+    `insert into list_items (user_id, list_id, person_id, label) values ($1, $2, $3, 'Contact') returning id`,
+    [MEMBER, listId, personId],
+  ));
+  check("a Member can link a visible contact to their own list", (await link(list.id, kept.id)).length === 1);
+  check("a Member cannot link a private contact they cannot read", await link(list.id, adminPrivate.id).then(() => false, () => true));
+  check("a Member cannot link a contact into another account's list", await link(otherList.id, kept.id).then(() => false, () => true));
+
+  await query(`update users set mfa_enabled = true where id = $1`, [MEMBER]);
+  const apiRead = (userId: string, aal: "aal1" | "aal2") => transaction(async (sql) => {
+    await sql(`select set_config('request.jwt.claims', $1, true)`, [JSON.stringify({ sub: userId, role: "authenticated", aal })]);
+    await sql(`set local role authenticated`);
+    return (await sql(`select id from people where id = $1`, [kept.id])) as { rows: { id: string }[] };
+  });
+  check("an enrolled account needs MFA to read through the Data API", (await apiRead(MEMBER, "aal1")).rows.length === 0);
+  check("MFA restores authorized Data API access", (await apiRead(MEMBER, "aal2")).rows.length === 1);
+  check("MFA does not grant another tenant's contacts", (await apiRead(SOLO, "aal2")).rows.length === 0);
+  check("an account without MFA can still read its shared caseload", (await apiRead(ADMIN, "aal1")).rows.length === 1);
+
+  await transaction(async (sql) => {
+    await sql(`alter table user_settings add column owner_passcode_hash text`);
+    await sql(`insert into user_settings (user_id, owner_passcode_hash) values ($1, 'test hash')`, [ADMIN]);
+    await sql(SCHEMA_SQL);
+  });
+  check("an existing owner passcode migrates", (await queryOne<{ passcode_hash: string }>(
+    `select passcode_hash from app_private.owner_passcodes where user_id = $1`, [ADMIN],
+  ))?.passcode_hash === "test hash");
+  const privileges = await queryOne<{ accessible: boolean; legacy_column: boolean }>(
+    `select has_table_privilege('authenticated', 'app_private.owner_passcodes', 'SELECT, INSERT, UPDATE, DELETE') as accessible,
+            exists (select 1 from information_schema.columns where table_schema = 'public'
+              and table_name = 'user_settings' and column_name = 'owner_passcode_hash') as legacy_column`,
+  );
+  check("the Data API cannot read or change the migrated passcode", privileges?.accessible === false && privileges.legacy_column === false);
 
   // The organization deleting itself still clears org_id without tripping the rule.
   // (FK "on delete set null" leaves personal false, so the guard doesn't fire.)

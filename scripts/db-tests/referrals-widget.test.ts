@@ -21,8 +21,11 @@ import {
   referralStamp,
   submitReferral,
 } from "@/lib/referrals-program";
-import { deliver, normalizeWebhookUrl, signature } from "@/lib/referral-webhook";
+import { deliver, normalizeWebhookUrl, sendReferralWebhooks, signature } from "@/lib/referral-webhook";
 import { createHmac } from "node:crypto";
+import { EventEmitter } from "node:events";
+import https from "node:https";
+import { mock } from "node:test";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -100,14 +103,23 @@ async function main() {
   let lastIp: Awaited<ReturnType<typeof send>> | null = null;
   for (let i = 0; i <= REFERRAL_LIMITS.perNetworkPerHour; i++) lastIp = await send(salonP.orgCode, salonP.id, { ...good, email: `n${i}@x.dev` }, { ipHash: sameIp });
   check(`one network is limited to ${REFERRAL_LIMITS.perNetworkPerHour} an hour`, lastIp !== null && !lastIp.ok && lastIp.reason === "busy", lastIp);
+  const networkBurst = await Promise.all(Array.from({ length: 8 }, (_, i) => {
+    const p = i % 2 ? salonP : otherP;
+    return send(p.orgCode, p.id, good, { ipHash: "shared-network-burst" });
+  }));
+  check("concurrent requests across programs share the network quota",
+    networkBurst.filter((r) => r.ok).length === REFERRAL_LIMITS.perNetworkPerHour);
 
   // ---- Free tier: 10 a month ----
   let freeLast: Awaited<ReturnType<typeof send>> | null = null;
-  for (let i = 0; i < REFERRAL_LIMITS.freePerMonth; i++) {
+  for (let i = 0; i < REFERRAL_LIMITS.freePerMonth - 1; i++) {
     freeLast = await send(freeP.orgCode, freeP.id, { first_name: `F${i}`, email: `f${i}@x.dev` });
     if (!freeLast.ok) break;
   }
-  check(`a free organization takes ${REFERRAL_LIMITS.freePerMonth} referrals a month`, freeLast?.ok === true, freeLast);
+  const monthlyBurst = await Promise.all(Array.from({ length: 6 }, () => send(freeP.orgCode, freeP.id, good)));
+  check(`a free program accepts only ${REFERRAL_LIMITS.freePerMonth} referrals during a burst`,
+    freeLast?.ok === true && monthlyBurst.filter((r) => r.ok).length === 1
+      && monthlyBurst.filter((r) => !r.ok && r.reason === "full").length === 5);
   let told = 0;
   const over = await submitReferral({
     code: freeP.orgCode,
@@ -186,6 +198,39 @@ async function main() {
   check("a public name that resolves to a private address is refused at connect time", dnsTrick !== null, dnsTrick);
   const sig = signature("whsec_x", '{"a":1}', 1_700_000_000);
   check("signatures are HMAC-SHA256 of timestamp.body", sig === `t=1700000000,v1=${createHmac("sha256", "whsec_x").update('1700000000.{"a":1}').digest("hex")}`);
+
+  await query(`update referral_programs set webhook_url = 'https://hooks.example.com/test', webhook_secret = 'test-secret' where id = $1`, [otherP.id]);
+  await query(`insert into referral_webhook_events (org_id, event) values ($1, 'referral.test')`, [other.id]);
+  let requests = 0;
+  let started!: () => void;
+  let release!: () => void;
+  const sending = new Promise<void>((resolve) => { started = resolve; });
+  const firstResponse = new Promise<void>((resolve) => { release = resolve; });
+  const httpsRequest = mock.method(https, "request", ((_url: unknown, _options: unknown, onResponse: (response: unknown) => void) => {
+    const request = Object.assign(new EventEmitter(), {
+      end() {
+        const respond = () => onResponse({ statusCode: 200, resume() {} });
+        if (++requests === 1) {
+          started();
+          void firstResponse.then(respond);
+        } else {
+          respond();
+        }
+      },
+    });
+    return request;
+  }) as typeof https.request);
+  try {
+    const first = sendReferralWebhooks({ orgId: other.id, limit: 1 });
+    const actuallySending = await Promise.race([sending.then(() => true), first.then(() => false)]);
+    const overlapping = await sendReferralWebhooks({ orgId: other.id, limit: 1 });
+    release();
+    check("overlapping workers deliver a claimed webhook once",
+      actuallySending && (await first) === 1 && overlapping === 0 && requests === 1);
+  } finally {
+    release();
+    httpsRequest.mock.restore();
+  }
 
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");
   process.exit(failures ? 1 : 0);

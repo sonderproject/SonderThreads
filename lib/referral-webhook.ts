@@ -47,7 +47,7 @@ function postOnce(url: string, body: string, sig: string): Promise<number> {
       {
         method: "POST",
         lookup: safeLookup,
-        timeout: TIMEOUT_MS,
+        signal: AbortSignal.timeout(TIMEOUT_MS),
         headers: {
           "content-type": "application/json",
           "content-length": Buffer.byteLength(body),
@@ -60,7 +60,6 @@ function postOnce(url: string, body: string, sig: string): Promise<number> {
         resolve(res.statusCode ?? 0);
       },
     );
-    req.on("timeout", () => req.destroy(new Error("timed out")));
     req.on("error", reject);
     req.end(body);
   });
@@ -88,7 +87,7 @@ export async function deliver(rawUrl: string, secret: string, payload: unknown):
   return last;
 }
 
-type EventRow = { id: string; org_id: string; referral_id: string | null; event: string; attempts: number };
+type EventRow = { id: string; org_id: string; referral_id: string | null; event: string; attempts: number; claim_token: string };
 
 /** The JSON for one event. Contact details only when the Admin chose to send them. */
 async function payloadFor(ev: EventRow, includeContacts: boolean) {
@@ -131,31 +130,55 @@ async function payloadFor(ev: EventRow, includeContacts: boolean) {
 export async function sendReferralWebhooks(opts: { orgId?: string; limit?: number } = {}): Promise<number> {
   let sent = 0;
   try {
-    const events = await query<EventRow>(
-      `update referral_webhook_events set attempts = attempts + 1
-        where id in (select id from referral_webhook_events
-                      where sent_at is null and failed_at is null and attempts < 2 ${opts.orgId ? "and org_id = $2" : ""}
-                      order by created_at limit $1 for update skip locked)
-        returning id, org_id, referral_id, event, attempts`,
-      opts.orgId ? [opts.limit ?? 50, opts.orgId] : [opts.limit ?? 50],
+    await query(
+      `update referral_webhook_events
+          set failed_at = now(), claim_token = null, last_error = coalesce(last_error, 'Delivery lease expired')
+        where sent_at is null and failed_at is null and attempts >= 2 and available_at <= now()`,
     );
-    for (const ev of events) {
+    for (let i = 0; i < (opts.limit ?? 50); i++) {
+      // Claim immediately before sending so time spent on other events cannot
+      // expire this lease. The token fences off writes from an expired worker.
+      const ev = await queryOne<EventRow>(
+        `update referral_webhook_events
+            set attempts = attempts + 1, claim_token = gen_random_uuid(), available_at = now() + interval '2 minutes'
+          where id = (select id from referral_webhook_events
+                       where sent_at is null and failed_at is null and attempts < 2 and available_at <= now()
+                         ${opts.orgId ? "and org_id = $1" : ""}
+                       order by created_at, id limit 1 for update skip locked)
+          returning id, org_id, referral_id, event, attempts, claim_token`,
+        opts.orgId ? [opts.orgId] : [],
+      );
+      if (!ev) break;
       const p = await queryOne<{ webhook_url: string | null; webhook_secret: string | null; webhook_contacts: boolean }>(
         `select webhook_url, webhook_secret, webhook_contacts from referral_programs where org_id = $1`,
         [ev.org_id],
       );
       // Webhooks are a Business feature; a lapsed plan or a removed address drops the event.
       if (!p?.webhook_url || !p.webhook_secret || (await orgPlan(ev.org_id)) !== "business") {
-        await query(`update referral_webhook_events set failed_at = now(), last_error = 'webhook off' where id = $1`, [ev.id]);
+        await query(
+          `update referral_webhook_events set failed_at = now(), claim_token = null, last_error = 'webhook off'
+            where id = $1 and claim_token = $2`,
+          [ev.id, ev.claim_token],
+        );
         continue;
       }
       const error = await deliver(p.webhook_url, p.webhook_secret, await payloadFor(ev, p.webhook_contacts));
       if (!error) {
-        await query(`update referral_webhook_events set sent_at = now(), last_error = null where id = $1`, [ev.id]);
-        sent++;
+        const completed = await queryOne(
+          `update referral_webhook_events set sent_at = now(), claim_token = null, last_error = null
+            where id = $1 and claim_token = $2 returning id`,
+          [ev.id, ev.claim_token],
+        );
+        if (completed) sent++;
       } else {
-        await query(`update referral_webhook_events set last_error = $2, failed_at = case when attempts >= 2 then now() end where id = $1`, [ev.id, error]);
-        if (ev.attempts >= 2) await logEvent("referrals.webhook_failed", "A referral webhook couldn't be delivered", { level: "warn", meta: { org: ev.org_id, error } });
+        const completed = await queryOne(
+          `update referral_webhook_events
+              set last_error = $3, claim_token = null, available_at = now() + interval '1 minute',
+                  failed_at = case when attempts >= 2 then now() end
+            where id = $1 and claim_token = $2 returning id`,
+          [ev.id, ev.claim_token, error],
+        );
+        if (completed && ev.attempts >= 2) await logEvent("referrals.webhook_failed", "A referral webhook couldn't be delivered", { level: "warn", meta: { org: ev.org_id, error } });
       }
     }
     // Keep the outbox small.

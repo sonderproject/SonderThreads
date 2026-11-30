@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { checkServerIdentity, type ConnectionOptions } from "node:tls";
 import { createHash } from "crypto";
 import { Pool, type QueryResultRow } from "pg";
 import { SCHEMA_SQL } from "./schema";
@@ -50,31 +52,60 @@ function getPool(): Pool {
     );
   }
 
-  const isLocal = /localhost|127\.0\.0\.1/.test(connectionString);
-
-  // node-postgres has a sharp edge here: when both `connectionString` and an
-  // explicit `ssl` option are passed to Pool, it internally does
-  // `Object.assign({}, config, parse(connectionString))` — the *parsed*
-  // connection string is applied LAST, so if the URL has `sslmode=require`,
-  // pg-connection-string sets `ssl: {}` (full certificate verification) and
-  // that silently overwrites our explicit `ssl: { rejectUnauthorized: false }`
-  // below. Neon's pooler cert then fails full verification with exactly
-  // "self-signed certificate in certificate chain". Stripping `sslmode` (and
-  // `channel_binding`, which node-postgres doesn't use) keeps the parser from
-  // touching `ssl` at all, so our explicit option is the only one applied.
   let cleanedConnectionString = connectionString;
-  try {
-    const url = new URL(connectionString);
-    url.searchParams.delete("sslmode");
-    url.searchParams.delete("channel_binding");
+  let isLocal = connectionString.startsWith("/");
+  let explicitTls = false;
+  let directTls = false;
+  let tlsHost: string | undefined;
+  let ca = process.env.POSTGRES_CA_CERT?.replace(/\\n/g, "\n");
+  let cert: Buffer | undefined;
+  let key: Buffer | undefined;
+  if (!isLocal) {
+    let url: URL;
+    try {
+      url = new URL(connectionString);
+    } catch {
+      throw new Error("POSTGRES_URL must be a PostgreSQL connection URL or a local socket path.");
+    }
+    if (!["postgres:", "postgresql:", "socket:"].includes(url.protocol)) {
+      throw new Error("POSTGRES_URL uses an unsupported protocol.");
+    }
+
+    // pg lets the last host query parameter override the URL hostname.
+    const option = (name: string) => url.searchParams.getAll(name).at(-1);
+    const configuredHost = option("host") || decodeURIComponent(url.hostname) || process.env.PGHOST || "localhost";
+    const host = configuredHost.replace(/^\[(.*)\]$/, "$1");
+    const socket = url.protocol === "socket:" || host.startsWith("/");
+    if (!socket) tlsHost = host;
+    if (host !== configuredHost) url.searchParams.set("host", host);
+    isLocal = socket || ["localhost", "127.0.0.1", "::1"].includes(host.toLowerCase());
+    const sslMode = option("sslmode");
+    directTls = option("sslnegotiation") === "direct";
+    explicitTls = directTls || Boolean(sslMode && sslMode !== "disable") || ["true", "1"].includes(option("ssl") ?? "");
+    const rootCertPath = option("sslrootcert");
+    const certPath = option("sslcert");
+    const keyPath = option("sslkey");
+    if (!ca && rootCertPath) ca = readFileSync(rootCertPath, "utf8");
+    if (certPath) cert = readFileSync(certPath);
+    if (keyPath) key = readFileSync(keyPath);
+
+    // node-postgres gives TLS options in the URL precedence over Pool options.
+    for (const name of ["ssl", "sslmode", "sslcert", "sslkey", "sslrootcert", "sslnegotiation", "uselibpqcompat"]) {
+      url.searchParams.delete(name);
+    }
     cleanedConnectionString = url.toString();
-  } catch {
-    // Not a parseable URL (e.g. a keyword/value DSN) — use as-is.
   }
 
+  const ssl: ConnectionOptions = { rejectUnauthorized: true, ca, cert, key };
+  if (tlsHost) {
+    // pg omits SNI for IPs. Check the configured identity even in that case.
+    const hostname = tlsHost;
+    ssl.checkServerIdentity = (_host, certificate) => checkServerIdentity(hostname, certificate);
+  }
   pool = new Pool({
     connectionString: cleanedConnectionString,
-    ssl: isLocal ? undefined : { rejectUnauthorized: false },
+    ssl: isLocal && !explicitTls && !ca && !cert && !key ? false : ssl,
+    ...(directTls ? { sslnegotiation: "direct" } : {}),
     max: 10,
     // Keep a warm connection for a minute between requests (the default 10s
     // meant almost every visit paid for a fresh TLS handshake to the database),

@@ -3,6 +3,7 @@
 import { assertCanWrite } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { query, queryOne } from "@/lib/db/client";
+import { mineOrOrg } from "@/lib/db/scope";
 import { requireUserId } from "@/lib/current-user";
 import { logActivity } from "./activity";
 import { createPersonRecord, findPersonByName, findOrCreatePersonByName, touchPersonActivity } from "./people";
@@ -44,9 +45,10 @@ export async function getListWithItems(id: string): Promise<{ list: List; items:
   if (!list) return null;
 
   const items = await query<ListItem>(
-    // An item whose person was deleted shows as plain text, not a dead link.
-    `select li.*, case when p.deleted_at is null then li.person_id end as person_id
-       from list_items li left join people p on p.id = li.person_id
+    // Keep the label when a linked contact is deleted or no longer shared.
+    `select li.*, p.id as person_id
+       from list_items li
+       left join people p on p.id = li.person_id and p.deleted_at is null and ${mineOrOrg("$1", "p.")}
       where li.user_id = $1 and li.list_id = $2
       order by li.position asc`,
     [userId, id],
@@ -181,17 +183,17 @@ export async function addListItem(params: {
   const userId = await requireUserId();
   await assertCanWrite();
   params = validate(addListItemSchema, params);
-  const last = await queryOne<{ position: number }>(
-    `select position from list_items where user_id = $1 and list_id = $2 order by position desc limit 1`,
-    [userId, params.listId],
-  );
-  const nextPosition = (last?.position ?? -1) + 1;
-
   const item = await queryOne<ListItem>(
     `insert into list_items (user_id, list_id, person_id, label, position)
-     values ($1, $2, $3, $4, $5)
+     select $1, l.id, $3, $4,
+            coalesce((select max(position) from list_items where user_id = $1 and list_id = l.id), -1) + 1
+       from lists l
+      where l.id = $2 and l.user_id = $1 and l.deleted_at is null
+        and ($3::uuid is null or exists (
+          select 1 from people p where p.id = $3 and p.deleted_at is null and ${mineOrOrg("$1", "p.")}
+        ))
      returning *`,
-    [userId, params.listId, params.personId ?? null, params.label.trim(), nextPosition],
+    [userId, params.listId, params.personId ?? null, params.label.trim()],
   );
 
   if (!item) throw new Error("Failed to add list item");
@@ -381,7 +383,10 @@ export async function restoreListItem(item: ListItem): Promise<void> {
   await assertCanWrite();
   await query(
     `insert into list_items (id, user_id, list_id, person_id, label, checked, position, created_at, note)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+     select $1, $2, l.id, p.id, $5, $6, $7, $8, $9
+       from lists l
+       left join people p on p.id = $4 and p.deleted_at is null and ${mineOrOrg("$2", "p.")}
+      where l.id = $3 and l.user_id = $2 and l.deleted_at is null
      on conflict (id) do nothing`,
     [item.id, userId, item.list_id, item.person_id, item.label, item.checked, item.position, item.created_at, item.note ?? null],
   );

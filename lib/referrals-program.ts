@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from "node:crypto";
-import { query, queryOne } from "@/lib/db/client";
+import { query, queryOne, transaction } from "@/lib/db/client";
 import { orgPlan, type OrgPlan } from "@/lib/org-plan";
 import { secondsSince, startStamp } from "@/lib/forms-intake";
 
@@ -242,7 +242,7 @@ export function validateReferral(raw: Record<string, unknown>) {
 
 /**
  * A public referral: open check, bot trap, timing, rate limits, the free tier's monthly cap,
- * then the row. The free cap and the insert run in one statement, so a burst can't go far past it.
+ * then the row. The limit checks and insert are serialized per network and program.
  * Bots get the normal thank-you and nothing is saved.
  */
 export async function submitReferral(input: SubmitInput): Promise<SubmitResult> {
@@ -255,50 +255,61 @@ export async function submitReferral(input: SubmitInput): Promise<SubmitResult> 
   const { errors, values } = validateReferral(input.raw);
   if (Object.keys(errors).length) return { ok: false, reason: "invalid", errors };
 
-  const counts = await queryOne<{ ip: number; day: number }>(
-    `select (select count(*) from customer_referrals where ip_hash = $1 and created_at > now() - interval '1 hour')::int as ip,
-            (select count(*) from customer_referrals where org_id = $2 and created_at > now() - interval '1 day')::int as day`,
-    [input.ipHash, program.orgId],
-  );
-  if ((counts?.ip ?? 0) >= REFERRAL_LIMITS.perNetworkPerHour || (counts?.day ?? 0) >= REFERRAL_LIMITS.perOrgPerDay) return { ok: false, reason: "busy" };
-
   const free = program.plan === "free";
-  const row = await queryOne<{ id: string }>(
-    `insert into customer_referrals (org_id, program_id, advocate_person_id, referrer_name, referrer_contact, first_name, last_name, email, phone, note, source, ip_hash)
-     select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
-      where not $13 or (select count(*) from customer_referrals where org_id = $1 and created_at >= date_trunc('month', now())) < $14
-     returning id`,
-    [
-      program.orgId,
-      program.id,
-      program.advocate?.personId ?? null,
-      values.referrer,
-      values.referrerContact,
-      values.first,
-      values.last,
-      values.email,
-      values.phone,
-      values.note,
-      program.advocate ? "advocate" : "link",
-      input.ipHash,
-      free,
-      REFERRAL_LIMITS.freePerMonth,
-    ],
-  );
-  if (!row) {
-    // The free tier's 10 a month are used: tell the organization once this month, and the friend politely.
-    await input.notify?.(program.orgId).catch(() => undefined);
-    return { ok: false, reason: "full" };
-  }
-  // Business webhooks: queued here, sent by the job (and right after this request when possible).
-  if (!free) {
-    await query(
-      `insert into referral_webhook_events (org_id, referral_id, event)
-       select $1, $2, 'referral.submitted' where exists (select 1 from referral_programs where org_id = $1 and webhook_url is not null)`,
-      [program.orgId, row.id],
-    );
-  }
-  return { ok: true, referralId: row.id };
+  const result = await transaction<SubmitResult>(async (sql) => {
+    // Acquire locks in the same order so submissions sharing either quota see
+    // earlier committed rows before counting.
+    await sql(`select pg_advisory_xact_lock(hashtextextended($1, 0))`, [`referral-network:${input.ipHash}`]);
+    const locked = (await sql(
+      `select id from referral_programs where id = $1 and enabled for update`,
+      [program.id],
+    )) as { rows: { id: string }[] };
+    if (!locked.rows.length) return { ok: false, reason: "gone" };
+
+    const counts = (await sql(
+      `select (select count(*) from customer_referrals where ip_hash = $1 and created_at > now() - interval '1 hour')::int as ip,
+              (select count(*) from customer_referrals where org_id = $2 and created_at > now() - interval '1 day')::int as day`,
+      [input.ipHash, program.orgId],
+    )) as { rows: { ip: number; day: number }[] };
+    const [{ ip, day }] = counts.rows;
+    if (ip >= REFERRAL_LIMITS.perNetworkPerHour || day >= REFERRAL_LIMITS.perOrgPerDay) return { ok: false, reason: "busy" };
+
+    const inserted = (await sql(
+      `insert into customer_referrals (org_id, program_id, advocate_person_id, referrer_name, referrer_contact, first_name, last_name, email, phone, note, source, ip_hash)
+       select $1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12
+        where not $13 or (select count(*) from customer_referrals where org_id = $1 and created_at >= date_trunc('month', now())) < $14
+       returning id`,
+      [
+        program.orgId,
+        program.id,
+        program.advocate?.personId ?? null,
+        values.referrer,
+        values.referrerContact,
+        values.first,
+        values.last,
+        values.email,
+        values.phone,
+        values.note,
+        program.advocate ? "advocate" : "link",
+        input.ipHash,
+        free,
+        REFERRAL_LIMITS.freePerMonth,
+      ],
+    )) as { rows: { id: string }[] };
+    const [row] = inserted.rows;
+    if (!row) return { ok: false, reason: "full" };
+    if (!free) {
+      await sql(
+        `insert into referral_webhook_events (org_id, referral_id, event)
+         select $1, $2, 'referral.submitted' where exists (select 1 from referral_programs where org_id = $1 and webhook_url is not null)`,
+        [program.orgId, row.id],
+      );
+    }
+    return { ok: true, referralId: row.id };
+  });
+
+  if (!result.ok && result.reason === "full") await input.notify?.(program.orgId).catch(() => undefined);
+  return result;
 }
 
 /** The signed start time for a referral page (same scheme as smart forms). */

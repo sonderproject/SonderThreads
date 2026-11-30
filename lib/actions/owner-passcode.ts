@@ -36,8 +36,8 @@ async function unlockDevice(userId: string, hash: string): Promise<void> {
 async function savePasscode(userId: string, code: string): Promise<string> {
   const hash = await hashPassword(code);
   await query(
-    `insert into user_settings (user_id, owner_passcode_hash) values ($1, $2)
-     on conflict (user_id) do update set owner_passcode_hash = excluded.owner_passcode_hash, updated_at = now()`,
+    `insert into app_private.owner_passcodes (user_id, passcode_hash) values ($1, $2)
+     on conflict (user_id) do update set passcode_hash = excluded.passcode_hash`,
     [userId, hash],
   );
   return hash;

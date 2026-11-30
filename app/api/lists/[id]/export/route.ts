@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { MANAGED_DATA_MESSAGE, memberPolicyFor } from "@/lib/member-policy";
 import { takeQuota } from "@/lib/usage";
 import { query, queryOne } from "@/lib/db/client";
+import { exportFilter } from "@/lib/db/scope";
 import { getSessionUser } from "@/lib/session";
 import { CONTENT_TYPES, fileStem, renderTable, type ExportFormat } from "@/lib/export/table";
 import type { List } from "@/lib/types";
@@ -62,6 +63,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ id: 
             coalesce(p.current_status, p.status) as status, p.next_action
        from list_items li
        left join people p on p.id = li.person_id and p.deleted_at is null
+                         and ${await exportFilter(userId, "$1", "p.")}
       where li.user_id = $1 and li.list_id = $2
       order by li.position asc`,
     [userId, id],
