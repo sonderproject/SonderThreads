@@ -33,11 +33,11 @@ export function Modal({ open, onClose, title, children }: ModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-start sm:px-4 sm:pt-32"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-sm sm:items-start sm:px-4 sm:pt-[8vh]"
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
       <div
-        className="sheet-in max-h-[88dvh] w-full overflow-y-auto rounded-t-3xl border border-border bg-bg-raised p-5 pb-safe-5 shadow-2xl sm:max-w-md sm:rounded-2xl sm:pb-5"
+        className="sheet-in max-h-[88dvh] w-full overflow-y-auto overscroll-contain sm:max-h-[84dvh] rounded-t-3xl border border-border bg-bg-raised p-5 pb-safe-5 shadow-2xl sm:max-w-md sm:rounded-2xl sm:pb-5"
         role="dialog"
         aria-modal="true"
         aria-label={title}

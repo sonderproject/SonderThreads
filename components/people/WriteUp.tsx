@@ -255,7 +255,8 @@ export function WriteUp({
             )}
 
             {error && <p className="text-sm text-danger">{error}</p>}
-            <div className="flex flex-wrap items-center justify-end gap-2">
+            {/* Pinned to the bottom of the box so Save is always in reach, however long the note. */}
+            <div className="sticky -bottom-5 -mx-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-bg-raised px-5 py-3">
               {ctx.aiOn && (
                 <button type="button" onClick={polish} disabled={pending} className="mr-auto text-sm text-accent hover:underline disabled:opacity-50">
                   {pending ? "Working…" : "✨ Polish the wording"}
