@@ -169,7 +169,7 @@ export function ImpactDashboard({ orgName, programs = [] }: { orgName: string | 
                   type="button"
                   onClick={() => setScope(s)}
                   aria-pressed={scope === s}
-                  className={`rounded-full px-3 py-1 text-xs font-medium ${scope === s ? "bg-accent text-bg" : "text-text-muted hover:text-text"}`}
+                  className={`rounded-full px-3 py-2 text-xs font-medium sm:py-1 ${scope === s ? "bg-accent text-bg" : "text-text-muted hover:text-text"}`}
                 >
                   {s === "org" ? "Organization" : "Just me"}
                 </button>
@@ -179,7 +179,7 @@ export function ImpactDashboard({ orgName, programs = [] }: { orgName: string | 
           {orgName && scope === "org" && programs.length > 0 && (
             <label className="mr-2 inline-flex items-center gap-1.5 text-xs text-text-muted">
               <span className="sr-only">{terms.program}</span>
-              <select value={programId} onChange={(e) => setProgramId(e.target.value)} className="input w-auto py-1 text-xs" aria-label={terms.programs}>
+              <select value={programId} onChange={(e) => setProgramId(e.target.value)} className="input w-auto py-2 text-xs sm:py-1" aria-label={terms.programs}>
                 <option value="">All programs</option>
                 {programs.map((g) => (
                   <option key={g.id} value={g.id}>
@@ -194,7 +194,7 @@ export function ImpactDashboard({ orgName, programs = [] }: { orgName: string | 
               key={key}
               type="button"
               onClick={() => setPreset(key)}
-              className={`rounded-full border px-2.5 py-1 text-xs ${
+              className={`rounded-full border px-3 py-2 text-xs sm:px-2.5 sm:py-1 ${
                 preset === key
                   ? "border-accent bg-accent-soft text-accent"
                   : "border-border bg-bg-raised text-text-muted hover:border-accent hover:text-accent"
@@ -208,7 +208,7 @@ export function ImpactDashboard({ orgName, programs = [] }: { orgName: string | 
             onClick={toggleFollowUps}
             aria-pressed={followUps}
             title="Include follow-ups (tasks with due dates) in the report"
-            className={`rounded-full border px-2.5 py-1 text-xs ${
+            className={`rounded-full border px-3 py-2 text-xs sm:px-2.5 sm:py-1 ${
               followUps ? "border-accent bg-accent-soft text-accent" : "border-border bg-bg-raised text-text-muted hover:text-text"
             }`}
           >

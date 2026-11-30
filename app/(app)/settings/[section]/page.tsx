@@ -27,7 +27,7 @@ export default async function SettingsSectionPage({
   return (
     <div className="max-w-xl space-y-6">
       <div className="space-y-1">
-        <Link href="/settings" className="text-sm text-accent hover:underline">
+        <Link href="/settings" className="-my-2 inline-block py-2 pr-3 text-sm text-accent hover:underline">
           ‹ Settings
         </Link>
         <h1 className="page-title">{meta.title}</h1>

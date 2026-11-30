@@ -50,7 +50,7 @@ export function NoteCard({
           )}
           {note.pinned_at && <Badge tone="attention">pinned</Badge>}
           {isNew(note.created_at) && <Badge tone="new">new</Badge>}
-          {note.category && <Badge>{note.category}</Badge>}
+          {note.category && <Badge>{categoryLabel(note.category, note.ai_metadata)}</Badge>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {/* Its dialog sits inside the card: keep taps there from opening the note. */}
@@ -84,4 +84,13 @@ export function NoteCard({
       </div>
     </Card>
   );
+}
+
+/** A note's tag in plain words: "DAP note" for written-up notes, "follow up" instead of "follow_up". */
+function categoryLabel(category: string, meta: unknown): string {
+  if (category === "case_note") {
+    const f = (meta as { writeUp?: { format?: string } } | null)?.writeUp?.format;
+    return f === "dap" ? "DAP note" : f === "birp" ? "BIRP note" : f === "girp" ? "GIRP note" : "Visit summary";
+  }
+  return category.replace(/_/g, " ");
 }

@@ -133,10 +133,10 @@ export function NotificationsFeed({
           action={
             suggestions.length > 1 && (
               <div className="flex gap-3 text-xs">
-                <button onClick={() => actAll(() => acceptSuggestions())} className="text-text-muted hover:text-accent">
+                <button onClick={() => actAll(() => acceptSuggestions())} className="-my-2 py-2 text-text-muted hover:text-accent">
                   Add all
                 </button>
-                <button onClick={() => actAll(dismissAllSuggestions)} className="text-text-muted hover:text-danger">
+                <button onClick={() => actAll(dismissAllSuggestions)} className="-my-2 py-2 text-text-muted hover:text-danger">
                   Dismiss all
                 </button>
               </div>

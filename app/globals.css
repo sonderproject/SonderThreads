@@ -366,8 +366,9 @@ textarea:focus-visible {
   .bottom-above-tabbar {
     bottom: calc(4.75rem + env(safe-area-inset-bottom));
   }
+  /* Clears the bottom bar and the round + button, so the last item on a page is never hidden under it. */
   .pb-tabbar {
-    padding-bottom: calc(7rem + env(safe-area-inset-bottom));
+    padding-bottom: calc(9.5rem + env(safe-area-inset-bottom));
   }
 }
 
