@@ -54,6 +54,9 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   }
   for (const b of birthdays) eventDays.add(b.day);
   const weeks = buildWeeks(year, month, todayKey);
+  // New accounts (welcome checklist still open) get a short Home: command box, Today and the checklist.
+  // Calendar and the reports teaser join once they're set up; empty sections never show.
+  const starting = Boolean(welcome);
 
   return (
     <div className="space-y-8">
@@ -67,12 +70,14 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />
       </section>
 
-      <Section title="Calendar" href="/calendar">
-        <div className="grid gap-3 sm:grid-cols-2">
-          <MiniCalendar year={year} month={month} weeks={weeks} eventDays={eventDays} />
-          <SkyCard />
-        </div>
-      </Section>
+      {!starting && (
+        <Section title="Calendar" href="/calendar">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <MiniCalendar year={year} month={month} weeks={weeks} eventDays={eventDays} />
+            <SkyCard />
+          </div>
+        </Section>
+      )}
 
 
       <Section title="Today">
@@ -91,38 +96,34 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         )}
       </Section>
 
-      <Section title="Needs Attention">
-        {needsAttention.length === 0 ? (
-          <EmptyState message="Everyone's up to date." />
-        ) : (
+      {needsAttention.length > 0 && (
+        <Section title="Needs Attention">
           <div className="grid gap-2 sm:grid-cols-2">
             {needsAttention.map((person) => (
               <PersonCard key={person.id} person={person} />
             ))}
           </div>
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <Section title={`${terms.impact} · last 30 days`} href="/impact">
-        <ImpactTeaser />
-      </Section>
+      {!starting && (
+        <Section title={`${terms.impact} · last 30 days`} href="/impact">
+          <ImpactTeaser />
+        </Section>
+      )}
 
-      <Section title="Recent People" href="/people">
-        {recentPeople.length === 0 ? (
-          <EmptyState message="No people yet. Try: Add Marcus Johnson to Group 7" />
-        ) : (
+      {recentPeople.length > 0 && (
+        <Section title="Recent People" href="/people">
           <div className="grid gap-2 sm:grid-cols-2">
             {recentPeople.map((person) => (
               <PersonCard key={person.id} person={person} />
             ))}
           </div>
-        )}
-      </Section>
+        </Section>
+      )}
 
-      <Section title="Recent Notes" href="/notes">
-        {notes.length === 0 ? (
-          <EmptyState message="No notes yet." />
-        ) : (
+      {notes.length > 0 && (
+        <Section title="Recent Notes" href="/notes">
           <div className="grid gap-2 sm:grid-cols-2">
             {notes.map((note) => (
               <NoteCard
@@ -132,8 +133,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
               />
             ))}
           </div>
-        )}
-      </Section>
+        </Section>
+      )}
     </div>
   );
 }
