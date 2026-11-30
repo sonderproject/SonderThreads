@@ -75,7 +75,9 @@ Individuals see "Meetings" and "Insights".
 - **Quick-add buttons** for a person, note, list or task, and `/` jumps to search from anywhere.
 - **Outcome suggestions**: "Marcus got the job at Amazon" suggests the "Got a job" outcome; the person confirms with one tap, and nothing is recorded automatically.
 - **AI is optional.** With OpenAI or Anthropic configured it reads messier sentences. If the AI is down or not set up, a built-in parser takes over silently, so the product works with zero AI.
-- **Voice**: dictate into the box (phone and computer). iPhone voice goes through OpenAI transcription, with per-user caps.
+- **Voice**: tap the mic and talk; the command runs by itself when you stop (no Enter needed) and shows what it did with a link. iPhone, iPad and Safari record and transcribe through OpenAI (Apple's built-in recognition was unreliable); Chrome, Edge and Android use the browser's own recognition. Per-user caps.
+- **Calendar events by voice or typing** (Nov 30, 2026): "Schedule a meeting at 5 tomorrow", "Set up a call with Thomas Friday at 3", "Book an appointment with the landlord tomorrow at 10" → a 1-hour event on your Calendar ("Call with Thomas Reed"). Nobody is invited or emailed. Without a day or time it stays a task.
+- **Meeting recaps** (Nov 30, 2026): "I met with Thomas today and he wants to go through with the proposal" (also "talked to…", "spoke with…", "had a call with…") → the recap as a note on Thomas, the meeting logged as a visit/check-in (counts in Insights; "yesterday" logs it yesterday), and a task "Follow up with Thomas: wants to go through with the proposal" due tomorrow 9 AM (or the day you say: "follow up Friday"). A new name is added to People. (`lib/ai/meeting-intents.ts`, test `scripts/meeting-intents.test.mts`)
 - **Android share sheet**: share text from any app into Surfdesk and it lands in the command box.
 - Forgiving search everywhere: partial words, typos and word starts all match.
 

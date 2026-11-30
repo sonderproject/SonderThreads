@@ -30,9 +30,13 @@ function detectMode(): VoiceMode {
   const standalone =
     (navigator as unknown as { standalone?: boolean }).standalone === true ||
     window.matchMedia("(display-mode: standalone)").matches;
-  // Apple doesn't allow speech recognition inside home-screen web apps, so
-  // there we record audio and transcribe it on the server instead.
-  if ((w.SpeechRecognition || w.webkitSpeechRecognition) && !(ios && standalone)) return "speech";
+  // Apple's built-in recognition is unreliable (often silent, blocked in home-screen apps and when
+  // Siri is off), so iPhone, iPad and Safari record audio and transcribe it on the server instead.
+  // Chrome, Edge and Android keep the browser's own recognition (free, words appear live).
+  const safari = /^((?!chrome|chromium|crios|fxios|edg|android).)*safari/i.test(navigator.userAgent);
+  const canRecord = typeof navigator.mediaDevices !== "undefined" && typeof MediaRecorder !== "undefined";
+  if ((ios || safari || standalone) && canRecord) return "record";
+  if (w.SpeechRecognition || w.webkitSpeechRecognition) return "speech";
   if (typeof navigator.mediaDevices !== "undefined" && typeof MediaRecorder !== "undefined") return "record";
   return "none";
 }
@@ -108,11 +112,24 @@ export function useVoiceInput(opts: {
   }, [setState]);
 
   const startRecording = useCallback(async (hold: boolean) => {
+    // The audio meter (for "stop when I stop talking") must start inside the tap itself, or
+    // iPhone keeps it paused and every recording looks silent.
+    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+    let ctx: AudioContext | null = null;
+    try {
+      ctx = new AudioCtx();
+      void ctx.resume().catch(() => {});
+    } catch {
+      ctx = null;
+    }
+    setState("listening");
     let stream: MediaStream;
     try {
       stream = await navigator.mediaDevices.getUserMedia({ audio: true });
     } catch {
-      cb.current.onError("Microphone access is blocked — allow it in Settings for this app.");
+      ctx?.close().catch(() => {});
+      setState("idle");
+      cb.current.onError("Microphone access is blocked — allow it for this site in your phone's settings.");
       return;
     }
     const mimeType = ["audio/webm", "audio/mp4", "audio/aac"].find((t) => MediaRecorder.isTypeSupported?.(t));
@@ -120,26 +137,38 @@ export function useVoiceInput(opts: {
     const chunks: Blob[] = [];
     rec.ondataavailable = (e) => e.data.size && chunks.push(e.data);
 
-    // Silence detection so a tap-to-talk recording ends on its own.
-    const AudioCtx = window.AudioContext ?? (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-    const ctx = new AudioCtx();
-    const analyser = ctx.createAnalyser();
-    ctx.createMediaStreamSource(stream).connect(analyser);
-    const buf = new Uint8Array(analyser.fftSize);
+    // Silence detection so a tap-to-talk recording ends on its own. If the meter can't run (some
+    // phones keep it paused), recording still works: tap the mic to stop, or it stops after 20 seconds.
+    let analyser: AnalyserNode | null = null;
+    try {
+      if (ctx) {
+        analyser = ctx.createAnalyser();
+        ctx.createMediaStreamSource(stream).connect(analyser);
+      }
+    } catch {
+      analyser = null;
+    }
+    const buf = new Uint8Array(analyser?.fftSize ?? 32);
     const startedAt = Date.now();
     let heardSpeech = false;
+    let meterWorks = false;
     let lastLoud = Date.now();
     const timer = setInterval(() => {
-      analyser.getByteTimeDomainData(buf);
-      let sum = 0;
-      for (const v of buf) sum += (v - 128) ** 2;
-      const rms = Math.sqrt(sum / buf.length);
-      if (rms > 6) {
-        heardSpeech = true;
-        lastLoud = Date.now();
+      const elapsed = Date.now() - startedAt;
+      if (analyser && ctx?.state === "running") {
+        analyser.getByteTimeDomainData(buf);
+        let sum = 0;
+        for (const v of buf) sum += (v - 128) ** 2;
+        const rms = Math.sqrt(sum / buf.length);
+        if (rms > 0.5) meterWorks = true;
+        if (rms > 6) {
+          heardSpeech = true;
+          lastLoud = Date.now();
+        }
       }
       const quietFor = Date.now() - lastLoud;
-      if ((!hold && heardSpeech && quietFor > 1500) || Date.now() - startedAt > 60_000 || (!hold && !heardSpeech && quietFor > 6000)) {
+      const limit = hold ? 60_000 : meterWorks ? 60_000 : 20_000;
+      if (elapsed > limit || (meterWorks && !hold && heardSpeech && quietFor > 1500) || (meterWorks && !hold && !heardSpeech && quietFor > 6000)) {
         stop();
       }
     }, 100);
@@ -152,9 +181,10 @@ export function useVoiceInput(opts: {
     rec.onstop = async () => {
       clearInterval(timer);
       stream.getTracks().forEach((t) => t.stop());
-      ctx.close().catch(() => {});
+      ctx?.close().catch(() => {});
       recorder.current = null;
-      if (!heardSpeech || chunks.length === 0) {
+      // Only trust "nothing was said" when the meter actually worked.
+      if (chunks.length === 0 || (meterWorks && !heardSpeech)) {
         setState("idle");
         cb.current.onError("Didn't catch that — try again.");
         return;
@@ -177,7 +207,6 @@ export function useVoiceInput(opts: {
 
     recorder.current = { stop };
     rec.start();
-    setState("listening");
   }, [setState]);
 
   const start = useCallback(

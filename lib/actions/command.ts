@@ -18,7 +18,8 @@ import { createCheckIn } from "./check-ins";
 import { listPeople } from "./people";
 import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
-import { calendarInviteCandidates } from "@/lib/calendar-invites";
+import { calendarInviteCandidates, saveCalendarInvite } from "@/lib/calendar-invites";
+import { detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
 import { extractDate } from "@/lib/ai/date";
 import { getTimeZone } from "@/lib/timezone";
 import { dayKey } from "@/lib/tz";
@@ -151,6 +152,13 @@ export async function previewCommand(input: string, tzOffset = 0): Promise<Comma
 }
 
 async function previewOne(input: string, context: ParserContext): Promise<CommandPreview> {
+  const event = detectEvent(input, context.people, context.now, context.tzOffset);
+  if (event) return { action: "calendar event", details: [event.title], dueDate: event.startsAt };
+  const recap = detectRecap(input, context.people, context.now, context.tzOffset);
+  if (recap) {
+    const who = context.people.find((p) => p.id === recap.personId)?.displayName ?? recap.name ?? "";
+    return { action: "note, meeting & follow-up", details: [who, `"${recap.taskTitle.slice(0, 40)}"`], dueDate: recap.taskDueAt };
+  }
   const svc = await serviceCommand(input);
   if (svc) {
     const amount = svc.match.amountCents ?? svc.service.priceCents;
@@ -232,6 +240,8 @@ async function executeOne(trimmed: string, tzOffset: number): Promise<CommandRes
     };
   }
   const context = await loadParserContext(tzOffset);
+  const special = await runMeetingIntent(trimmed, context, tzOffset);
+  if (special) return special;
   // AI costs per call: within the user's cap it reads the sentence; past it, the free built-in parser does.
   const usesAi = process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic";
   const parsed =
@@ -361,5 +371,63 @@ async function executeOne(trimmed: string, tzOffset: number): Promise<CommandRes
     console.error("[command] execution failed", err);
     const message = err instanceof Error ? err.message : "Something went wrong running that command.";
     return { kind: "error", message };
+  }
+}
+
+/**
+ * "Schedule a meeting at 5 tomorrow" → a calendar event; "I met with Thomas today and he wants…" →
+ * a note on Thomas, a logged meeting/visit and a follow-up task (lib/ai/meeting-intents.ts).
+ */
+async function runMeetingIntent(input: string, context: ParserContext, tzOffset: number): Promise<CommandResult | null> {
+  const event = detectEvent(input, context.people, context.now, context.tzOffset);
+  if (event) {
+    try {
+      const [userId, timezone] = await Promise.all([requireUserId(), getTimeZone()]);
+      // Just the user's own event: nobody is invited or emailed.
+      await saveCalendarInvite(userId, {
+        title: event.title,
+        description: null,
+        location: null,
+        startsAt: event.startsAt,
+        endsAt: event.endsAt,
+        timezone,
+        internalIds: [],
+        personIds: [],
+      });
+      const when = new Date(event.startsAt).toLocaleString("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+      return { kind: "confirmation", message: `✓ Added to your calendar: ${event.title}, ${when}`, href: `/calendar?date=${dayKey(event.startsAt, timezone)}` };
+    } catch (err) {
+      unstable_rethrow(err);
+      console.error("[command] calendar event failed", err);
+      return { kind: "error", message: err instanceof Error ? err.message : "Couldn't add that to your calendar." };
+    }
+  }
+
+  const recap = detectRecap(input, context.people, context.now, tzOffset);
+  if (!recap) return null;
+  try {
+    const personId = recap.personId ?? (await findOrCreatePersonByName(recap.name!)).person.id;
+    const name = context.people.find((p) => p.id === personId)?.displayName ?? recap.name ?? "them";
+    await createNote({ content: recap.note, personId, tzOffset });
+    await createTask({ title: recap.taskTitle, personId, dueAt: recap.taskDueAt });
+    // The meeting itself counts as a visit/check-in, so it shows in Insights.
+    let logged = true;
+    try {
+      await createCheckIn({ personId, checkedInAt: new Date(Date.now() - recap.daysAgo * 86_400_000).toISOString() });
+    } catch (err) {
+      unstable_rethrow(err);
+      logged = false;
+    }
+    const match = matchOutcome(recap.note, await listOutcomes().catch(() => []));
+    return {
+      kind: "confirmation",
+      message: `✓ Note on ${name}${logged ? ", meeting logged" : ""}, follow-up task for ${formatDateShort(recap.taskDueAt)}`,
+      href: `/people/${personId}`,
+      ...(match ? { outcome: { personId, outcomeId: match.id, name: match.name } } : {}),
+    };
+  } catch (err) {
+    unstable_rethrow(err);
+    console.error("[command] meeting recap failed", err);
+    return { kind: "error", message: err instanceof Error ? err.message : "Something went wrong saving that." };
   }
 }

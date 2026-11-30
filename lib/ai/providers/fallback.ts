@@ -1,11 +1,5 @@
-import { extractDate, extractRecurrence } from "@/lib/ai/date";
-import {
-  CommandProvider,
-  KnownPerson,
-  ParsedCommand,
-  ParserContext,
-  emptyParsedCommand,
-} from "./types";
+import { extractDate, extractRecurrence } from "../date.ts";
+import { emptyParsedCommand, type CommandProvider, type KnownPerson, type ParsedCommand, type ParserContext } from "./types.ts";
 
 function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");

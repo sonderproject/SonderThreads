@@ -47,6 +47,7 @@ export function CommandBar({
   const previewSeq = useRef(0);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const lastWasVoice = useRef(false);
+  const submitRef = useRef<(e?: React.FormEvent, spoken?: string) => void>(() => {});
   const router = useRouter();
   const { people, lists } = useDirectory();
 
@@ -65,6 +66,9 @@ export function CommandBar({
         setValue("");
       } else if (!followUp && detectBareCommand(text)) {
         beginFollowUp(detectBareCommand(text)!, true);
+      } else {
+        // Spoken commands run as soon as you stop talking; the result shows what was done, with a link.
+        requestAnimationFrame(() => submitRef.current(undefined, text));
       }
     },
     onError: setVoiceError,
@@ -148,9 +152,9 @@ export function CommandBar({
     else requestAnimationFrame(() => inputRef.current?.focus());
   }
 
-  function submit(e?: React.FormEvent) {
+  function submit(e?: React.FormEvent, spoken?: string) {
     e?.preventDefault();
-    const input = value.trim().replace(/(^|\s)[@#](?=\S)/g, "$1");
+    const input = (spoken ?? value).trim().replace(/(^|\s)[@#](?=\S)/g, "$1");
     const viaVoice = lastWasVoice.current;
     lastWasVoice.current = false;
     if (!input || pending) return;
@@ -199,6 +203,7 @@ export function CommandBar({
     });
   }
 
+  submitRef.current = submit;
   const listening = voice.state === "listening";
   const transcribing = voice.state === "transcribing";
   const placeholder = listening
