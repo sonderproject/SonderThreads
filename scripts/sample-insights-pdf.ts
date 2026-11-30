@@ -62,6 +62,8 @@ const m: Metrics = {
   prevExitKinds: { positive: 2, neutral: 2, unplanned: 3 },
   outcomePeople: 31,
   prevOutcomePeople: 24,
+  programs: [],
+  programFiltered: false,
   extra: { servicesProvided: 214, valueCents: 1284000, referrals: 37, bookings: 12 },
   prevExtra: { servicesProvided: 190, valueCents: 1102000, referrals: 29, bookings: 8 },
   allTime: { since: "2026-03-02", people: 412, checkIns: 2380, outcomes: 96, valueCents: 4312000 },

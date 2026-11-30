@@ -33,7 +33,7 @@ export async function dashboardTiles(a: ReportAccess): Promise<TileKey[]> {
 export async function filterChoices(a: ReportAccess) {
   const where = a.scope.orgId ? "org_id = $1" : "org_id is null and user_id = $1";
   const param = a.scope.orgId ?? a.userId;
-  const [members, services, programs] = await Promise.all([
+  const [members, services, programs, programList] = await Promise.all([
     a.scope.orgId
       ? query<{ id: string; name: string }>(
           `select u.id, coalesce(nullif(trim(u.name), ''), u.email) as name from memberships m join users u on u.id = m.user_id
@@ -46,8 +46,12 @@ export async function filterChoices(a: ReportAccess) {
       `select id, label, coalesce(options, '{}') as options from custom_fields where ${where} and archived_at is null and kind = 'choice' order by position, lower(label)`,
       [param],
     ),
+    // Programs & grants (lib/programs.ts), organizations only.
+    a.scope.orgId
+      ? query<{ id: string; name: string }>(`select id, name from programs where org_id = $1 and archived_at is null order by position, lower(name)`, [a.scope.orgId])
+      : Promise.resolve([]),
   ]);
-  return { members, services, programs };
+  return { members, services, programs, programList };
 }
 
 export type ScheduleView = {
@@ -62,6 +66,8 @@ export type ScheduleView = {
   tiles: TileKey[];
   enabled: boolean;
   ownerName: string | null;
+  programId: string | null;
+  programName: string | null;
   lastSent: string | null;
   lastStatus: string | null;
 };
@@ -79,10 +85,13 @@ export async function listSchedules(a: ReportAccess): Promise<ScheduleView[]> {
     tiles: TileKey[];
     enabled: boolean;
     owner: string | null;
+    program_id: string | null;
+    program_name: string | null;
     last_sent: string | null;
     last_status: string | null;
   }>(
-    `select s.id, s.name, s.frequency, s.weekday, s.month_day, s.hour, s.recipients, s.attach_pdf, s.tiles, s.enabled,
+    `select s.id, s.name, s.frequency, s.weekday, s.month_day, s.hour, s.recipients, s.attach_pdf, s.tiles, s.enabled, s.program_id,
+            (select g.name from programs g where g.id = s.program_id) as program_name,
             coalesce(nullif(trim(u.name), ''), u.email) as owner,
             (select max(updated_at) from report_deliveries d where d.schedule_id = s.id and d.status = 'sent') as last_sent,
             (select d.status from report_deliveries d where d.schedule_id = s.id order by d.updated_at desc limit 1) as last_status
@@ -101,6 +110,8 @@ export async function listSchedules(a: ReportAccess): Promise<ScheduleView[]> {
     recipients: r.recipients,
     attachPdf: r.attach_pdf,
     tiles: r.tiles,
+    programId: r.program_id,
+    programName: r.program_name,
     enabled: r.enabled,
     ownerName: r.owner,
     lastSent: r.last_sent,

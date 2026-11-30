@@ -106,6 +106,7 @@ export const createCheckInSchema = z.object({
   reason: optionalText(500),
   serviceId: uuid.nullable().optional(),
   amountCents: z.number().int().min(0).max(100000000).nullable().optional(),
+  programId: uuid.nullable().optional(),
 });
 
 export const updateCheckInSchema = z.object({

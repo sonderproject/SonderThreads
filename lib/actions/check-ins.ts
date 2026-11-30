@@ -32,6 +32,8 @@ export async function createCheckIn(params: {
   /** A service from Settings → Services: becomes the reason, and its price the amount unless one is given. */
   serviceId?: string | null;
   amountCents?: number | null;
+  /** One of the organization's programs (lib/programs.ts); left empty, the database uses the person's only program. */
+  programId?: string | null;
 }): Promise<CheckIn> {
   const userId = await requireUserId();
   await assertCanWrite();
@@ -44,11 +46,14 @@ export async function createCheckIn(params: {
   // The service name is the reason, so services and plain reasons count together in reports.
   const reason = service?.name ?? (params.reason?.trim() || null);
   const amount = params.amountCents ?? service?.priceCents ?? null;
+  if (params.programId && !(await queryOne(`select 1 from programs where id = $1 and org_id = $2 and archived_at is null`, [params.programId, person.org_id]))) {
+    throw new Error("That program isn't available for this person.");
+  }
   const checkIn = await queryOne<CheckIn>(
-    `insert into check_ins (user_id, person_id, checked_in_at, reason, service_id, amount_cents)
-     values ($1, $2, coalesce($3::timestamptz, now()), $4, $5, $6)
+    `insert into check_ins (user_id, person_id, checked_in_at, reason, service_id, amount_cents, program_id)
+     values ($1, $2, coalesce($3::timestamptz, now()), $4, $5, $6, $7)
      returning *`,
-    [userId, person.id, params.checkedInAt ?? null, reason, service?.id ?? null, amount],
+    [userId, person.id, params.checkedInAt ?? null, reason, service?.id ?? null, amount, params.programId ?? null],
   );
   if (!checkIn) throw new Error("Failed to save check-in");
 

@@ -24,6 +24,8 @@ export type ScheduleRow = {
   recipients: "me" | "managers";
   attach_pdf: boolean;
   tiles: TileKey[];
+  /** Programs & grants: the report covers this program only (lib/programs.ts). */
+  program_id?: string | null;
 };
 
 type Send = typeof sendEmail;
@@ -80,9 +82,10 @@ async function audienceOf(s: Pick<ScheduleRow, "org_id">): Promise<Audience> {
 const money = (cents: number) => `$${(cents / 100).toLocaleString("en-US", { maximumFractionDigits: 0 })}`;
 
 /** The email: numbers, change from the period before, and a link into the app. No names, notes or free text. */
-export function reportEmail(opts: { name: string; audience: Audience; orgName: string | null; from: string; to: string; tiles: Tile[]; link: string }) {
+export function reportEmail(opts: { name: string; audience: Audience; orgName: string | null; from: string; to: string; tiles: Tile[]; link: string; programName?: string | null }) {
   const terms = termsFor(opts.audience);
-  const label = rangeLabel(opts.from, opts.to);
+  // A program's name is the organization's own label, never client data.
+  const label = `${rangeLabel(opts.from, opts.to)}${opts.programName ? ` · ${opts.programName}` : ""}`;
   const rows = opts.tiles.map((t) => {
     const def = TILES.find((x) => x.key === t.key)!;
     const title = def.label(terms);
@@ -136,15 +139,17 @@ export async function sendReport(s: ScheduleRow, range: { from: string; to: stri
   const tz = await scheduleTz(s);
   const audience = await audienceOf(s);
   const org = s.org_id ? await queryOne<{ name: string }>(`select name from organizations where id = $1`, [s.org_id]) : null;
-  const tiles = await computeTiles({ orgId: s.org_id, userId: s.user_id }, tz, range.from, range.to, s.tiles);
-  const link = `${appUrl()}/reports?range=custom&from=${range.from}&to=${range.to}`;
-  const mail = reportEmail({ name: s.name, audience, orgName: org?.name ?? null, from: range.from, to: range.to, tiles, link });
+  // Programs & grants: only the organization's own program (archived ones still report their history).
+  const program = s.org_id && s.program_id ? await queryOne<{ id: string; name: string }>(`select id, name from programs where id = $1 and org_id = $2`, [s.program_id, s.org_id]) : null;
+  const tiles = await computeTiles({ orgId: s.org_id, userId: s.user_id }, tz, range.from, range.to, s.tiles, { programId: program?.id ?? null });
+  const link = `${appUrl()}/reports?range=custom&from=${range.from}&to=${range.to}${program ? `&pg=${program.id}` : ""}`;
+  const mail = reportEmail({ name: s.name, audience, orgName: org?.name ?? null, from: range.from, to: range.to, tiles, link, programName: program?.name ?? null });
 
   let attachments: { filename: string; content: Buffer }[] | undefined;
   if (s.attach_pdf && s.org_id) {
     const { computeMetrics } = await import("@/lib/metrics");
     const { impactPdf } = await import("@/lib/export/impact-pdf");
-    const m = await computeMetrics(s.user_id, tz, range.from, range.to, { id: s.org_id, name: org?.name ?? "" });
+    const m = await computeMetrics(s.user_id, tz, range.from, range.to, { id: s.org_id, name: org?.name ?? "" }, { programId: program?.id ?? null });
     // Emailed copies leave out anything that could name someone: top visitors and free-text visit reasons.
     m.topVisitors = [];
     m.byReason = [];
@@ -153,7 +158,7 @@ export async function sendReport(s: ScheduleRow, range: { from: string; to: stri
       [s.org_id],
     );
     const owner = await queryOne<{ name: string | null; email: string }>(`select name, email from users where id = $1`, [s.user_id]);
-    const pdf = await impactPdf(m, { preparedFor: owner?.name || owner?.email || "", org: info, audience: audience === "business" ? "business" : "nonprofit" });
+    const pdf = await impactPdf(m, { preparedFor: owner?.name || owner?.email || "", org: info, audience: audience === "business" ? "business" : "nonprofit", programName: program?.name ?? null });
     attachments = [{ filename: `${audience === "business" ? "insights" : "impact"}-report-${range.from}-to-${range.to}.pdf`, content: Buffer.from(pdf) }];
   }
 
@@ -173,7 +178,7 @@ export async function runScheduledReports(opts: { send?: Send; notify?: Notify; 
   let schedules: ScheduleRow[] = [];
   try {
     schedules = await query<ScheduleRow>(
-      `select s.id, s.user_id, s.org_id, s.name, s.frequency, s.weekday, s.month_day, s.hour, s.recipients, s.attach_pdf, s.tiles
+      `select s.id, s.user_id, s.org_id, s.name, s.frequency, s.weekday, s.month_day, s.hour, s.recipients, s.attach_pdf, s.tiles, s.program_id
          from report_schedules s join users u on u.id = s.user_id and u.suspended_at is null
          left join organizations o on o.id = s.org_id
         where s.enabled and s.deleted_at is null and s.org_id is not null and o.suspended_at is null`,

@@ -42,7 +42,9 @@ export function CheckInsBrowser({
   range,
   hasParams,
   canExport = true,
+  programs = [],
 }: {
+  programs?: { id: string; name: string }[];
   /** Organization Members download only if an Admin allows it (lib/member-policy.ts). */
   canExport?: boolean;
   services?: Service[];
@@ -143,7 +145,7 @@ export function CheckInsBrowser({
   return (
     <div className="space-y-6">
       <div id="new-check-in" className="scroll-mt-24">
-      <CheckInForm people={people} reasons={reasons} services={services} canAddService={canAddService} />
+      <CheckInForm people={people} reasons={reasons} services={services} canAddService={canAddService} programs={programs} />
       </div>
 
       <section className="space-y-3">

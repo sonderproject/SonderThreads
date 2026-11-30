@@ -478,7 +478,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
                     href={`/api/org/export?format=csv&table=${t.table}`}
                     className="inline-block rounded-full border border-border px-3 py-1 text-xs font-medium text-text hover:bg-bg-hover"
                   >
-                    {t.table === "visits" ? terms.checkIns : t.label}
+                    {t.table === "visits" ? terms.checkIns : t.table === "programs" ? terms.programs : t.label}
                   </a>
                 </li>
               ))}

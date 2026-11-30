@@ -8,7 +8,14 @@ import { addDays, previousRange, type TileKey } from "@/lib/dashboard-shared";
  */
 
 export type DashScope = { orgId: string | null; userId: string };
-export type DashFilters = { memberId?: string | null; serviceId?: string | null; program?: { fieldId: string; value: string } | null };
+export type DashFilters = {
+  memberId?: string | null;
+  serviceId?: string | null;
+  /** A "Program" custom field value (older way to group people). */
+  program?: { fieldId: string; value: string } | null;
+  /** Programs & grants (lib/programs.ts): visits tagged with it, and everything else by people in it. */
+  programId?: string | null;
+};
 
 export type Tile = {
   key: TileKey;
@@ -42,6 +49,11 @@ function build(scope: DashScope, f: DashFilters, opts: { alias: string; date: st
   if (f.serviceId && UUID.test(f.serviceId) && opts.service) {
     params.push(f.serviceId);
     conds.push(`${a}.service_id = $${params.length}`);
+  }
+  if (f.programId && UUID.test(f.programId) && scope.orgId) {
+    params.push(f.programId);
+    if (opts.service) conds.push(`${a}.program_id = $${params.length}`);
+    else if (opts.person) conds.push(`exists (select 1 from person_programs fpp where fpp.person_id = ${opts.person} and fpp.program_id = $${params.length})`);
   }
   if (f.program && UUID.test(f.program.fieldId) && f.program.value && opts.person) {
     params.push(f.program.fieldId, f.program.value.slice(0, 200));
@@ -211,7 +223,7 @@ export async function computeTiles(scope: DashScope, tz: string, from: string, t
     }
   }
   // Say plainly when a filter can't apply to a tile, instead of showing unfiltered numbers as filtered.
-  const anyFilter = Boolean(f.memberId || f.serviceId || f.program);
+  const anyFilter = Boolean(f.memberId || f.serviceId || f.program || f.programId);
   for (const tile of out) {
     const skip =
       (tile.key === "automation_runs" && anyFilter) ||

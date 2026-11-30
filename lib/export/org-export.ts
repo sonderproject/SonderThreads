@@ -17,6 +17,8 @@ export const ORG_EXPORT_TABLES = [
   { table: "services", label: "Services" },
   { table: "custom_fields", label: "Custom fields" },
   { table: "form_responses", label: "Form responses" },
+  { table: "programs", label: "Programs" }, // shown as the account's own word ("Programs / Grants" or "Programs / Service lines")
+  { table: "program_members", label: "Program members" },
 ] as const;
 export type OrgExportTable = (typeof ORG_EXPORT_TABLES)[number]["table"];
 
@@ -24,15 +26,15 @@ const STAFF = `(select coalesce(u.name, u.email) from users u where u.id = %s)`;
 const staff = (col: string) => STAFF.replace("%s", col);
 
 export async function buildOrgExport(orgId: string): Promise<Record<OrgExportTable, Record<string, unknown>[]>> {
-  const [clients, visits, notes, outcomes, exits, services, customFields, formResponses] = await Promise.all([
+  const [clients, visits, notes, outcomes, exits, services, customFields, formResponses, programs, programMembers] = await Promise.all([
     query(
       `select ${BACKUP_COLUMNS.people.split(", ").map((c) => `p.${c}`).join(", ")}, ${staff("p.user_id")} as assigned_to
          from people p where p.org_id = $1 and p.deleted_at is null order by p.display_name`,
       [orgId],
     ),
     query(
-      `select c.id, c.person_id, p.display_name as client, c.checked_in_at, c.reason, c.amount_cents, ${staff("c.user_id")} as logged_by, c.created_at
-         from check_ins c left join people p on p.id = c.person_id
+      `select c.id, c.person_id, p.display_name as client, c.checked_in_at, c.reason, c.amount_cents, g.name as program, ${staff("c.user_id")} as logged_by, c.created_at
+         from check_ins c left join people p on p.id = c.person_id left join programs g on g.id = c.program_id
         where c.org_id = $1 and c.deleted_at is null order by c.checked_in_at`,
       [orgId],
     ),
@@ -64,6 +66,17 @@ export async function buildOrgExport(orgId: string): Promise<Record<OrgExportTab
         where s.org_id = $1 and s.deleted_at is null order by s.created_at`,
       [orgId],
     ),
+    // Programs & grants (lib/programs.ts): the list, and who is in each one.
+    query(
+      `select id, name, label, archived_at, ${staff("user_id")} as created_by, created_at from programs where org_id = $1 order by position, lower(name)`,
+      [orgId],
+    ),
+    query(
+      `select pp.person_id, p.display_name as client, g.name as program, ${staff("pp.user_id")} as added_by, pp.created_at
+         from person_programs pp join programs g on g.id = pp.program_id join people p on p.id = pp.person_id and p.deleted_at is null
+        where pp.org_id = $1 order by lower(g.name), lower(p.display_name)`,
+      [orgId],
+    ),
   ]);
   return {
     clients,
@@ -74,5 +87,7 @@ export async function buildOrgExport(orgId: string): Promise<Record<OrgExportTab
     services,
     custom_fields: customFields,
     form_responses: formResponses,
+    programs,
+    program_members: programMembers,
   };
 }

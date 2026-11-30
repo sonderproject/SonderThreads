@@ -1,5 +1,5 @@
 /** Settings is a menu of sections, each on its own page (/settings/<slug>). */
-export type SettingsSlug = "account" | "subscription" | "notifications" | "services" | "outcomes" | "fields" | "automations" | "booking" | "calendar" | "security" | "organization" | "data" | "about";
+export type SettingsSlug = "account" | "subscription" | "notifications" | "services" | "outcomes" | "programs" | "fields" | "automations" | "booking" | "calendar" | "security" | "organization" | "data" | "about";
 
 export const SETTINGS_SECTIONS: { slug: SettingsSlug; title: string; hint: string }[] = [
   { slug: "account", title: "Account", hint: "Your name, mobile number, email, spell check and autocorrect" },
@@ -7,6 +7,7 @@ export const SETTINGS_SECTIONS: { slug: SettingsSlug; title: string; hint: strin
   { slug: "notifications", title: "Notifications", hint: "When and how Surfdesk reminds you" },
   { slug: "services", title: "Services", hint: "What you offer, for quick logging and reports" },
   { slug: "outcomes", title: "Outcomes & exits", hint: "Results people reach and why they leave, counted in your reports" },
+  { slug: "programs", title: "Programs", hint: "Programs, grants or service lines that people and visits belong to, for reports" },
   { slug: "fields", title: "Custom fields", hint: "Extra details you track on each person" },
   { slug: "automations", title: "Automations", hint: "Follow-up tasks Surfdesk makes for you" },
   { slug: "booking", title: "Booking link", hint: "Let people book a time with you" },
@@ -38,6 +39,7 @@ export const HASH_TO_SECTION: Record<string, SettingsSlug> = {
   services: "services",
   outcomes: "outcomes",
   fields: "fields",
+  programs: "programs",
   automations: "automations",
   booking: "booking",
   about: "about",

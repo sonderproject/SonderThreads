@@ -65,6 +65,12 @@ const m: Metrics = {
   prevExitKinds: { positive: 14, neutral: 5, unplanned: 5 },
   outcomePeople: 41,
   prevOutcomePeople: 32,
+  programs: [
+    { id: "p1", name: "Housing First", label: "City of San Diego grant", archived: false, checkIns: 412, people: 138, valueCents: 0, members: 120 },
+    { id: "p2", name: "Workforce Ready", label: "Federal WIOA", archived: false, checkIns: 296, people: 91, valueCents: 0, members: 84 },
+    { id: null, name: "No program", label: null, archived: false, checkIns: 37, people: 22, valueCents: 0, members: 0 },
+  ],
+  programFiltered: false,
   extra: { servicesProvided: 214, valueCents: 1284000, referrals: 37, bookings: 12 },
   prevExtra: { servicesProvided: 190, valueCents: 1102000, referrals: 29, bookings: 8 },
   allTime: { since: "2026-03-02", people: 412, checkIns: 2380, outcomes: 96, valueCents: 4312000 },

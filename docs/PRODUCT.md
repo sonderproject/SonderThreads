@@ -200,6 +200,12 @@ Individuals see "Meetings" and "Insights".
 - **Dashboard**: each Admin or Manager picks their own tiles, filtered by member, service or program and date range.
 - **Scheduled report emails**: weekly or monthly at a chosen hour, only to the schedule's owner or the organization's Admins and Managers (there's no field for an outside address). Emails contain counts only, never names or notes. A failed send retries once, then alerts the owner.
 
+### Programs & grants (Nov 30, 2026)
+- Called "Programs / Grants" for nonprofits and "Programs / Service lines" for businesses. Admins and Managers set them up in Settings → Programs: a name, an optional funder/grant (nonprofits) or location/team (businesses) label, archive and bring back.
+- **People** can be in several programs (tap to tag on their profile; Members tag their own clients, Admins and Managers anyone). **Visits** carry one: picked when logging, or automatically the person's program when they're in exactly one.
+- **Reports**: Impact/Insights has a program picker (the whole report for one program) and a "Programs" chapter with people served, visits, enrollment and value per program (tap one to drill in). The PDF follows the picker (program name on the cover) or shows a "Results by program" table. The reports dashboard filters by program, and a scheduled report email can cover one program.
+- **Safeguards**: the database refuses any link across organizations (a person, visit or program from another organization, or a private contact), a client who leaves the organization leaves its programs, every change is in the activity log, and the program filter is checked before it reaches a query. Included in Admin "Export everything" (programs, who is in each, and each visit's program). Individuals don't have programs.
+
 ### Outcomes and custom fields
 - Outcomes: results people reach (e.g. "Found housing", "Got a job"), recorded per person and counted in reports.
 - Custom fields: extra details tracked on every profile, set up by Admins.
@@ -327,7 +333,6 @@ Private to the owner (see Security). Counts only, never client records.
 - **Day-3 tip email**: needs a mailing address set.
 
 **Planned / recommended next:**
-- **Programs & grants** (recommended next Business feature): tag clients and visits to funders or programs; Impact, dashboard and scheduled reports split by program; businesses use it as service lines or locations.
 - Other Business ideas: goals and service plans, HMIS-ready export, intake forms with signatures, text appointment reminders.
 - Trial emails based on what each user did.
 - A real 15-second homepage demo recording.

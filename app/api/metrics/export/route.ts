@@ -1,3 +1,4 @@
+import { findProgram } from "@/lib/programs";
 import { NextResponse } from "next/server";
 import { query } from "@/lib/db/client";
 import { takeQuota } from "@/lib/usage";
@@ -39,7 +40,9 @@ export async function GET(request: Request) {
   // Same days as on screen: the organization's time zone for organization reports.
   const tz = org?.timeZone ?? (await getTimeZone());
   const { from, to } = normalizeRange(params.get("from"), params.get("to"), dayKey(new Date(), tz));
-  const metrics = await computeMetrics(user.id, tz, from, to, org);
+  // Programs & grants: one program's report (organization reports only; lib/programs.ts).
+  const program = org && params.get("program") ? await findProgram(params.get("program")!, org.id) : null;
+  const metrics = await computeMetrics(user.id, tz, from, to, org, { programId: program?.id ?? null });
   // Ticks "Download your first report" on the Team page checklist.
   if (m?.active) await query(`update organizations set first_report_at = now() where id = $1 and first_report_at is null`, [m.orgId]).catch(() => undefined);
   const disposition = `attachment; filename="${format === "pdf" ? (m?.orgKind === "business" ? "insights-report" : "impact-report") : "metrics"}-${from}-to-${to}.${format}"`;
@@ -59,7 +62,7 @@ export async function GET(request: Request) {
       : null;
   const file =
     format === "pdf"
-      ? await metricsPdf(metrics, { preparedFor: user.name || user.email, org: orgInfo, followUps, audience: m?.orgKind ?? "nonprofit" })
+      ? await metricsPdf(metrics, { preparedFor: user.name || user.email, org: orgInfo, followUps, audience: m?.orgKind ?? "nonprofit", programName: program?.name ?? null })
       : await metricsXlsx(metrics, { followUps });
   return new NextResponse(new Uint8Array(file), {
     headers: { "Content-Type": CONTENT_TYPES[format], "Content-Disposition": disposition },

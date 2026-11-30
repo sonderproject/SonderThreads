@@ -592,3 +592,120 @@ begin
 end $$;
 drop trigger if exists form_submissions_trial_cap on form_submissions;
 create trigger form_submissions_trial_cap before insert on form_submissions for each row execute function form_submissions_trial_cap();
+
+-- Programs & grants (Nov 30, 2026; lib/programs.ts). An organization's programs, grants or service
+-- lines ("Programs / Grants" for nonprofits, "Programs / Service lines" for businesses; lib/terms.ts).
+-- Admins and Managers create and archive them; people can be in several; a visit can carry one.
+-- Every link stays inside one organization (triggers below), and changes go to the activity log.
+create table if not exists programs (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references organizations(id) on delete cascade,
+  user_id uuid references users(id) on delete set null,
+  name text not null check (length(name) between 1 and 80),
+  label text check (label is null or length(label) between 1 and 80),
+  position int not null default 0,
+  archived_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create unique index if not exists programs_name_idx on programs (org_id, lower(name)) where archived_at is null;
+create index if not exists programs_org_idx on programs (org_id, position);
+create index if not exists programs_user_id_idx on programs (user_id);
+alter table programs enable row level security;
+
+create table if not exists person_programs (
+  id uuid primary key default gen_random_uuid(),
+  person_id uuid not null references people(id) on delete cascade,
+  program_id uuid not null references programs(id) on delete cascade,
+  org_id uuid not null references organizations(id) on delete cascade,
+  user_id uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  unique (person_id, program_id)
+);
+create index if not exists person_programs_program_idx on person_programs (program_id);
+create index if not exists person_programs_org_idx on person_programs (org_id);
+create index if not exists person_programs_user_id_idx on person_programs (user_id);
+alter table person_programs enable row level security;
+
+alter table check_ins add column if not exists program_id uuid references programs(id) on delete set null;
+create index if not exists check_ins_program_idx on check_ins (program_id) where program_id is not null;
+
+-- A person can only be tagged with a program of their own organization (never a private contact).
+create or replace function person_programs_same_org() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  porg uuid;
+  gorg uuid;
+begin
+  select p.org_id into porg from people p where p.id = new.person_id;
+  select g.org_id into gorg from programs g where g.id = new.program_id;
+  if porg is null or gorg is null or porg <> gorg then
+    raise exception 'That program belongs to another organization.' using errcode = 'P0001';
+  end if;
+  new.org_id := gorg;
+  return new;
+end $$;
+drop trigger if exists person_programs_same_org on person_programs;
+create trigger person_programs_same_org before insert or update on person_programs for each row execute function person_programs_same_org();
+
+-- A visit's program must be its own organization's. Left empty, it takes the person's program when they have exactly one.
+create or replace function check_ins_program() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  only_one uuid;
+begin
+  if new.program_id is not null then
+    if new.org_id is null or not exists (select 1 from programs g where g.id = new.program_id and g.org_id = new.org_id) then
+      raise exception 'That program belongs to another organization.' using errcode = 'P0001';
+    end if;
+  elsif tg_op = 'INSERT' and new.org_id is not null then
+    select min(pp.program_id::text)::uuid into only_one
+      from person_programs pp join programs g on g.id = pp.program_id and g.archived_at is null
+     where pp.person_id = new.person_id
+    having count(*) = 1;
+    new.program_id := only_one;
+  end if;
+  return new;
+end $$;
+drop trigger if exists check_ins_program on check_ins;
+create trigger check_ins_program before insert or update of program_id, person_id on check_ins for each row execute function check_ins_program();
+
+-- A person who leaves the organization (made private, or moved) leaves its programs.
+create or replace function people_leave_programs() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.org_id is distinct from old.org_id then
+    delete from person_programs where person_id = new.id and org_id is distinct from new.org_id;
+  end if;
+  return new;
+end $$;
+drop trigger if exists people_leave_programs on people;
+create trigger people_leave_programs after update of org_id on people for each row execute function people_leave_programs();
+
+drop trigger if exists programs_audit on programs;
+create trigger programs_audit after insert or update or delete on programs for each row execute function audit_client_change();
+drop trigger if exists person_programs_audit on person_programs;
+create trigger person_programs_audit after insert or delete on person_programs for each row execute function audit_client_change();
+
+do $$
+begin
+  create or replace function app_private.app_org_manager(o uuid) returns boolean
+    language sql stable security definer set search_path = public as
+    'select o is not null and exists (select 1 from memberships m
+       where m.org_id = o and m.user_id = auth.uid() and m.active and m.role in (''admin'', ''supervisor''))';
+  if not exists (select 1 from pg_policies where tablename = 'programs' and policyname = 'org read') then
+    create policy "org read" on programs for select to authenticated using (app_private.app_org_viewer(org_id));
+  end if;
+  if not exists (select 1 from pg_policies where tablename = 'programs' and policyname = 'managers') then
+    create policy "managers" on programs for all to authenticated
+      using (app_private.app_org_manager(org_id)) with check (app_private.app_org_manager(org_id));
+  end if;
+  if not exists (select 1 from pg_policies where tablename = 'person_programs' and policyname = 'org read') then
+    create policy "org read" on person_programs for select to authenticated using (app_private.app_org_viewer(org_id));
+  end if;
+  -- Admins and Managers tag anyone in the organization; Members tag the clients they own.
+  if not exists (select 1 from pg_policies where tablename = 'person_programs' and policyname = 'tag') then
+    create policy "tag" on person_programs for all to authenticated
+      using (app_private.app_org_manager(org_id) or (app_private.app_org_member(org_id) and exists (select 1 from people p where p.id = person_id and p.user_id = (select auth.uid()))))
+      with check (app_private.app_org_manager(org_id) or (app_private.app_org_member(org_id) and exists (select 1 from people p where p.id = person_id and p.user_id = (select auth.uid()))));
+  end if;
+end $$;
+
+-- A scheduled report can cover one program (Programs & grants, Nov 30, 2026).
+alter table report_schedules add column if not exists program_id uuid references programs(id) on delete set null;

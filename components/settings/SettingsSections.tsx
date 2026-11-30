@@ -1,3 +1,5 @@
+import { listPrograms, programScope } from "@/lib/programs";
+import { ProgramsSettings } from "@/components/settings/ProgramsSettings";
 import Link from "next/link";
 import { MANAGED_DATA_MESSAGE, getMemberPolicy } from "@/lib/member-policy";
 import { TwoFactorCard } from "@/components/settings/TwoFactorCard";
@@ -87,6 +89,8 @@ export async function SettingsSection({ slug, q }: { slug: SettingsSlug; q: Sett
       return <ServicesSection />;
     case "outcomes":
       return <OutcomesSection />;
+    case "programs":
+      return <ProgramsSection />;
     case "fields":
       return <FieldsSection />;
     case "automations":
@@ -125,6 +129,11 @@ async function OutcomesSection() {
       <ExitReasonsSettings reasons={reasons} canManage={scope.canManage} orgName={orgName} />
     </>
   );
+}
+
+async function ProgramsSection() {
+  const [programs, scope] = await Promise.all([listPrograms({ includeArchived: true }), programScope()]);
+  return <ProgramsSettings programs={programs} canManage={Boolean(scope?.canManage)} />;
 }
 
 async function FieldsSection() {

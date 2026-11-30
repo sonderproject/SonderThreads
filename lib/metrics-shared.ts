@@ -46,6 +46,7 @@ export type MetricsScope = "me" | "org";
 /** One service's numbers for the period (Settings → Services). */
 /** One outcome in the period: how many people reached it (each person once), and in the previous period. */
 export type OutcomeStat = { name: string; people: number; prevPeople: number };
+export type ProgramStat = { id: string | null; name: string; label: string | null; archived: boolean; checkIns: number; people: number; valueCents: number; members: number };
 
 export type ServiceStat = {
   /** Service id (links to /services/<id>). */
@@ -104,6 +105,10 @@ export type Metrics = {
   /** Exits in the period and the previous period, by group. */
   exitKinds: Record<ExitKind, number>;
   prevExitKinds: Record<ExitKind, number>;
+  /** By program (organization reports without a program filter; empty when the organization has none). id null = visits with no program. */
+  programs: ProgramStat[];
+  /** True when this report is for one program only (Impact's program filter). */
+  programFiltered: boolean;
   extra: ExtraTotals;
   prevExtra: ExtraTotals;
   allTime: AllTime;

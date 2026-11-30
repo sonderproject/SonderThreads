@@ -8,6 +8,7 @@ import { computeMetrics, normalizeRange, type Metrics } from "@/lib/metrics";
 import type { MetricsScope } from "@/lib/metrics-shared";
 import { toActionResult, type ActionResult } from "@/lib/validation";
 import { getOrgTimeZone } from "@/lib/referral-settings";
+import { findProgram } from "@/lib/programs";
 
 /** The organization to report on, if the signed-in person may see it (active admin or supervisor), with its time zone. */
 export async function reportableOrg(): Promise<{ id: string; name: string; timeZone: string } | null> {
@@ -20,7 +21,7 @@ export async function reportableOrg(): Promise<{ id: string; name: string; timeZ
  * Metrics over local days `from`..`to` (inclusive, YYYY-MM-DD): the signed-in
  * user's own, or their organization's (admins and supervisors only).
  */
-export async function getMetricsSafe(from: string, to: string, scope: MetricsScope = "me"): Promise<ActionResult<Metrics>> {
+export async function getMetricsSafe(from: string, to: string, scope: MetricsScope = "me", programId: string | null = null): Promise<ActionResult<Metrics>> {
   return toActionResult(async () => {
     const [userId, viewerTz] = await Promise.all([requireUserId(), getTimeZone()]);
     const org = scope === "org" ? await reportableOrg() : null;
@@ -28,6 +29,8 @@ export async function getMetricsSafe(from: string, to: string, scope: MetricsSco
     // Organization reports count days in the organization's time zone, so every admin sees the same numbers.
     const tz = org?.timeZone ?? viewerTz;
     const range = normalizeRange(from, to, dayKey(new Date(), tz));
-    return computeMetrics(userId, tz, range.from, range.to, org);
+    // A program filter is checked against the organization's own programs (lib/programs.ts).
+    const program = org && programId ? await findProgram(programId, org.id) : null;
+    return computeMetrics(userId, tz, range.from, range.to, org, { programId: program?.id ?? null });
   });
 }

@@ -24,7 +24,7 @@ export const BUSINESS_FEATURES = [
 
 /** Settings sections each kind of account sees. Business accounts find follow-ups on the Automations page. */
 export function settingsSectionVisible(slug: SettingsSlug, business: boolean): boolean {
-  if (!business && (slug === "outcomes" || slug === "fields")) return false;
+  if (!business && (slug === "outcomes" || slug === "fields" || slug === "programs")) return false;
   if (business && slug === "automations") return false;
   return true;
 }

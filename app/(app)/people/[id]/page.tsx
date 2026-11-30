@@ -41,6 +41,8 @@ import { listExitReasons, listPersonExits } from "@/lib/exits";
 import { PersonExit } from "@/components/people/PersonExit";
 import { ContactActions } from "@/components/people/ContactActions";
 import { PersonCustomFields } from "@/components/people/PersonCustomFields";
+import { PersonPrograms } from "@/components/people/PersonPrograms";
+import { listPrograms, programsForPerson } from "@/lib/programs";
 import { listCustomFields } from "@/lib/custom-fields";
 import { dayKey } from "@/lib/tz";
 
@@ -106,6 +108,9 @@ export default async function PersonProfilePage({
   const [exitReasons, exits] = await Promise.all([listExitReasons(), listPersonExits(id)]);
   const customFields = await listCustomFields();
   if (!person) notFound();
+  // Programs & grants: organization clients only (lib/programs.ts).
+  const [programs, personPrograms] = person.org_id && membership?.active ? await Promise.all([listPrograms(), programsForPerson(person.id)]) : [[], []];
+  const canTagPrograms = Boolean(membership?.active && (membership.role !== "case_manager" || person.user_id === me));
 
   const openTasks = tasks.filter((t) => !t.completed);
   const birthday = toDateString(person.birthday as string | Date | null);
@@ -224,6 +229,9 @@ export default async function PersonProfilePage({
           </Detail>
             </>
           )}
+          {programs.length > 0 && (
+            <PersonPrograms personId={person.id} programs={programs} selected={personPrograms.map((p) => p.id)} canEdit={canTagPrograms} />
+          )}
           {customFields.length > 0 && (
             <PersonCustomFields personId={person.id} fields={customFields} values={(person.custom_fields as Record<string, string> | null) ?? {}} />
           )}
@@ -242,7 +250,7 @@ export default async function PersonProfilePage({
 
       <Section title={`${terms.checkIns}${checkIns.length ? ` · ${checkIns.length}` : ""}`}>
         <div className="space-y-3">
-          <CheckInForm personId={person.id} reasons={reasons} services={services} canAddService={scope.canManage} />
+          <CheckInForm personId={person.id} reasons={reasons} services={services} canAddService={scope.canManage} programs={programs} />
           <ServiceUsage checkIns={checkIns} formatDate={(iso) => shortDate(iso, tz)} />
           {checkIns.length === 0 ? (
             <EmptyState message={`No ${terms.checkInsLower} yet.`} />

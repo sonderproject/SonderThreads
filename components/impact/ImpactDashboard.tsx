@@ -84,7 +84,7 @@ function Chapter({ n, title, lead, children }: { n: string; title: string; lead?
  * follow-through), with a date range, a Me / Organization switch for admins
  * and supervisors, and PDF / Excel / CSV export of exactly what's shown.
  */
-export function ImpactDashboard({ orgName }: { orgName: string | null }) {
+export function ImpactDashboard({ orgName, programs = [] }: { orgName: string | null; programs?: { id: string; name: string }[] }) {
   const terms = useTerms();
   const timeZone = useTimeZone();
   const [today, setToday] = useState<string | null>(null);
@@ -92,6 +92,9 @@ export function ImpactDashboard({ orgName }: { orgName: string | null }) {
   const [custom, setCustom] = useState({ from: "", to: "" });
   const [month, setMonth] = useState("");
   const [scope, setScope] = useState<MetricsScope>(orgName ? "org" : "me");
+  // Programs & grants filter: the whole report for one program (organization numbers only).
+  const [programId, setProgramId] = useState("");
+  const program = scope === "org" ? programs.find((g) => g.id === programId) ?? null : null;
   // Follow-ups are optional (tracking them is extra work): off unless turned on, remembered on this device.
   const [followUps, setFollowUps] = useState(false);
   useEffect(() => {
@@ -119,37 +122,40 @@ export function ImpactDashboard({ orgName }: { orgName: string | null }) {
 
   const range = today && month ? rangeFor(preset, today, custom, month) : null;
 
-  const load = useCallback(async (from: string, to: string, s: MetricsScope) => {
+  const load = useCallback(async (from: string, to: string, s: MetricsScope, programId: string | null) => {
     setLoading(true);
     setError(null);
-    const result = await getMetricsSafe(from, to, s);
+    const result = await getMetricsSafe(from, to, s, programId);
     setLoading(false);
     if (result.ok) setData(result.data);
     else setError(result.error);
   }, []);
 
   useEffect(() => {
-    if (range?.from && range.to) load(range.from, range.to, scope);
-  }, [range?.from, range?.to, scope, load]);
+    if (range?.from && range.to) load(range.from, range.to, scope, program?.id ?? null);
+  }, [range?.from, range?.to, scope, program?.id, load]);
 
   const periodName = range ? `the previous ${daysBetween(range.from, range.to)} days` : "";
   const showChange = preset !== "all";
   const exportHref = (format: string) =>
     range
-      ? `/api/metrics/export?${new URLSearchParams({ format, from: range.from, to: range.to, scope, ...(followUps ? { followups: "1" } : {}) })}`
+      ? `/api/metrics/export?${new URLSearchParams({ format, from: range.from, to: range.to, scope, ...(followUps ? { followups: "1" } : {}), ...(program ? { program: program.id } : {}) })}`
       : "#";
   const bucketWord = data?.bucket === "day" ? "day" : data?.bucket === "week" ? "week" : "month";
   const story = data ? buildStory(data, { followUps, audience: terms.audience }).map((line) => line.replace(/check-ins/g, terms.checkInsLower)) : [];
 
   // Chapter numbers follow what's shown (individuals skip demographics; follow-ups and month-by-month are optional).
   const individual = terms.audience === "individual";
-  const chapters = ["reach", "exits", "when", "needs", ...(individual ? [] : ["who"]), ...(followUps ? ["follow"] : []), ...(data && data.monthly.length > 1 ? ["monthly"] : []), "regulars"];
+  const chapters = ["reach", ...(data && data.programs.length ? ["programs"] : []), "exits", "when", "needs", ...(individual ? [] : ["who"]), ...(followUps ? ["follow"] : []), ...(data && data.monthly.length > 1 ? ["monthly"] : []), "regulars"];
   const no = (k: string) => String(chapters.indexOf(k) + 1).padStart(2, "0");
   return (
     <div className="space-y-10">
       <div className="space-y-4">
         <div className="space-y-1">
-          <p className="eyebrow text-text-muted">{scope === "org" && orgName ? orgName : "Your work"}</p>
+          <p className="eyebrow text-text-muted">
+            {scope === "org" && orgName ? orgName : "Your work"}
+            {program ? ` · ${program.name}` : ""}
+          </p>
           <h1 className="page-title">{terms.impact}</h1>
         </div>
 
@@ -168,6 +174,19 @@ export function ImpactDashboard({ orgName }: { orgName: string | null }) {
                 </button>
               ))}
             </div>
+          )}
+          {orgName && scope === "org" && programs.length > 0 && (
+            <label className="mr-2 inline-flex items-center gap-1.5 text-xs text-text-muted">
+              <span className="sr-only">{terms.program}</span>
+              <select value={programId} onChange={(e) => setProgramId(e.target.value)} className="input w-auto py-1 text-xs" aria-label={terms.programs}>
+                <option value="">All programs</option>
+                {programs.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
           )}
           {PRESETS.map(([key, label]) => (
             <button
@@ -286,6 +305,12 @@ export function ImpactDashboard({ orgName }: { orgName: string | null }) {
               </ChartCard>
             </div>
           </Chapter>
+
+          {data.programs.length > 0 && (
+            <Chapter n={no("programs")} title={terms.programs} lead={`People and ${terms.checkInsLower} in each program this period. Someone in two programs counts in both.`}>
+              <ProgramsTable rows={data.programs} money={terms.audience !== "nonprofit"} events={terms.checkIns} onPick={(id) => setProgramId(id)} />
+            </Chapter>
+          )}
 
           {terms.audience === "individual" ? (
             // Outcomes are a Business feature (lib/plan.ts); individuals see their exits only.
@@ -803,6 +828,57 @@ function MonthlyTable({ rows, checkInsWord, showValue, showOutcomes = true }: { 
         </tfoot>
       </table>
       <p className="px-4 pb-3 text-xs text-text-faint">* Someone who came in during several months is counted once in each month.</p>
+    </div>
+  );
+}
+
+/** Impact → Programs: one row per program, tap one to see its own report. */
+function ProgramsTable({
+  rows,
+  money,
+  events,
+  onPick,
+}: {
+  rows: Metrics["programs"];
+  money: boolean;
+  events: string;
+  onPick: (id: string) => void;
+}) {
+  const showValue = money && rows.some((r) => r.valueCents > 0);
+  return (
+    <div className="card overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="border-b border-border-subtle text-left text-xs text-text-muted">
+            <th className="px-4 py-2 font-medium">Program</th>
+            <th className="px-4 py-2 text-right font-medium">People served</th>
+            <th className="px-4 py-2 text-right font-medium">{events}</th>
+            <th className="px-4 py-2 text-right font-medium">Enrolled now</th>
+            {showValue && <th className="px-4 py-2 text-right font-medium">Value</th>}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.id ?? "none"} className="border-b border-border-subtle last:border-0">
+              <td className="px-4 py-2">
+                {r.id ? (
+                  <button type="button" onClick={() => onPick(r.id!)} className="text-left text-text hover:text-accent hover:underline">
+                    {r.name}
+                  </button>
+                ) : (
+                  <span className="text-text-muted">{r.name}</span>
+                )}
+                {r.label && <span className="block text-xs text-text-muted">{r.label}</span>}
+                {r.archived && <span className="tag ml-2">archived</span>}
+              </td>
+              <td className="px-4 py-2 text-right tabular-nums">{r.people.toLocaleString()}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{r.checkIns.toLocaleString()}</td>
+              <td className="px-4 py-2 text-right tabular-nums">{r.id ? r.members.toLocaleString() : "–"}</td>
+              {showValue && <td className="px-4 py-2 text-right tabular-nums">${(r.valueCents / 100).toLocaleString(undefined, { maximumFractionDigits: 0 })}</td>}
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

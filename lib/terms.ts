@@ -19,16 +19,20 @@ export type Terms = {
   exitedLabel: string; // "Exited" | "Former customer" | "Former client"
   reopenAction: string; // "Re-enroll" | "Mark as active again"
   exitWhy: string; // "Where did they exit to?" | "Why did they leave?"
+  /** Programs & grants (Business only; lib/programs.ts). */
+  programs: string; // "Programs / Grants" | "Programs / Service lines"
+  program: string; // "Program" (one of them)
+  programLabel: string; // the optional second label: "Funder or grant" | "Location or team"
 };
 
 /** `true`/`false` are the older "is an organization member" form (an organization counts as a nonprofit). */
 export function termsFor(audience: Audience | boolean): Terms {
   const a: Audience = audience === true ? "nonprofit" : audience === false ? "individual" : audience;
   if (a === "nonprofit")
-    return { audience: a, checkIns: "Check-ins", checkIn: "Check-in", checkInsLower: "check-ins", checkInLower: "check-in", logCheckIn: "Log a check-in", impact: "Impact", exitAction: "Exit from program", exitedLabel: "Exited", reopenAction: "Re-enroll", exitWhy: "Where did they exit to?" };
+    return { audience: a, checkIns: "Check-ins", checkIn: "Check-in", checkInsLower: "check-ins", checkInLower: "check-in", logCheckIn: "Log a check-in", impact: "Impact", exitAction: "Exit from program", exitedLabel: "Exited", reopenAction: "Re-enroll", exitWhy: "Where did they exit to?", programs: "Programs / Grants", program: "Program", programLabel: "Funder or grant" };
   if (a === "business")
-    return { audience: a, checkIns: "Visits", checkIn: "Visit", checkInsLower: "visits", checkInLower: "visit", logCheckIn: "Log a visit", impact: "Insights", exitAction: "Mark as former customer", exitedLabel: "Former customer", reopenAction: "Mark as active again", exitWhy: "Why did they leave?" };
-  return { audience: a, checkIns: "Meetings", checkIn: "Meeting", checkInsLower: "meetings", checkInLower: "meeting", logCheckIn: "Log a meeting", impact: "Insights", exitAction: "Mark as former client", exitedLabel: "Former client", reopenAction: "Mark as active again", exitWhy: "Why did they leave?" };
+    return { audience: a, checkIns: "Visits", checkIn: "Visit", checkInsLower: "visits", checkInLower: "visit", logCheckIn: "Log a visit", impact: "Insights", exitAction: "Mark as former customer", exitedLabel: "Former customer", reopenAction: "Mark as active again", exitWhy: "Why did they leave?", programs: "Programs / Service lines", program: "Program", programLabel: "Location or team" };
+  return { audience: a, checkIns: "Meetings", checkIn: "Meeting", checkInsLower: "meetings", checkInLower: "meeting", logCheckIn: "Log a meeting", impact: "Insights", exitAction: "Mark as former client", exitedLabel: "Former client", reopenAction: "Mark as active again", exitWhy: "Why did they leave?", programs: "Programs", program: "Program", programLabel: "Label" };
 }
 
 export type OrgKind = "nonprofit" | "business";

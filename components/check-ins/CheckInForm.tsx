@@ -28,6 +28,7 @@ export function CheckInForm({
   reasons,
   services: initialServices = [],
   canAddService = false,
+  programs = [],
 }: {
   people?: Pick<Person, "id" | "display_name">[];
   personId?: string;
@@ -36,7 +37,10 @@ export function CheckInForm({
   services?: Service[];
   /** Can add to the services list (solo accounts, organization admins). */
   canAddService?: boolean;
+  /** The organization's programs (lib/programs.ts). Optional: left on "Automatic", the person's only program is used. */
+  programs?: { id: string; name: string }[];
 }) {
+  const [programId, setProgramId] = useState("");
   const [services, setServices] = useState(initialServices);
   const [serviceId, setServiceId] = useState<string | null>(null);
   // "" = nothing picked, a service id, NEW_SERVICE or OTHER.
@@ -122,6 +126,7 @@ export function CheckInForm({
         reason: service ? null : reason || null,
         serviceId: service?.id ?? null,
         amountCents: cents,
+        programId: programId || null,
       });
       if (!result.ok) return setError(result.error);
       let current = service;
@@ -189,6 +194,20 @@ export function CheckInForm({
             />
           )}
         </div>
+      )}
+
+      {programs.length > 0 && (
+        <label className="block">
+          <span className="eyebrow mb-1 block text-text-faint">{terms.program}</span>
+          <select value={programId} onChange={(e) => setProgramId(e.target.value)} className="input">
+            <option value="">Automatic (their program)</option>
+            {programs.map((g) => (
+              <option key={g.id} value={g.id}>
+                {g.name}
+              </option>
+            ))}
+          </select>
+        </label>
       )}
 
       <div className="grid gap-2 sm:grid-cols-[auto_1fr]">

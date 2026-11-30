@@ -1,3 +1,4 @@
+import { listPrograms } from "@/lib/programs";
 import { InsightsTabs } from "@/components/reports/InsightsTabs";
 import { notFound } from "next/navigation";
 import { reportableOrg } from "@/lib/actions/metrics";
@@ -10,6 +11,7 @@ export default async function ImpactPage() {
   const m = await getMembership();
   if (m?.active && m.role === "case_manager") notFound();
   const org = await reportableOrg();
+  const programs = org ? (await listPrograms()).map((g) => ({ id: g.id, name: g.name })) : [];
   return (
     <>
       {m?.active && (
@@ -17,7 +19,7 @@ export default async function ImpactPage() {
           <InsightsTabs current="overview" />
         </div>
       )}
-      <ImpactDashboard orgName={org?.name ?? null} />
+      <ImpactDashboard orgName={org?.name ?? null} programs={programs} />
     </>
   );
 }

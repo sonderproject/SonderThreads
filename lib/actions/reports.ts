@@ -52,22 +52,28 @@ export async function saveSchedule(formData: FormData): Promise<string> {
   const s = cleanSchedule(fields(formData), a.audience, Boolean(a.scope.orgId));
   const where = a.scope.orgId ? "org_id = $1" : "org_id is null and user_id = $1";
   const param = a.scope.orgId ?? a.userId;
+  // Programs & grants: only one of this organization's active programs, else the whole organization.
+  const rawProgram = formData.get("program_id");
+  const programId =
+    a.scope.orgId && isId(rawProgram)
+      ? ((await queryOne<{ id: string }>(`select id from programs where id = $1 and org_id = $2 and archived_at is null`, [rawProgram, a.scope.orgId]))?.id ?? null)
+      : null;
   const id = formData.get("id");
   if (isId(id)) {
     const row = await queryOne(
       `update report_schedules set user_id = $3, name = $4, frequency = $5, weekday = $6, month_day = $7, hour = $8, recipients = $9,
-              attach_pdf = $10, tiles = $11, updated_at = now()
+              attach_pdf = $10, tiles = $11, program_id = $12, updated_at = now()
         where ${where} and id = $2 and deleted_at is null returning id`,
-      [param, id, a.userId, s.name, s.frequency, s.weekday, s.monthDay, s.hour, s.recipients, s.attachPdf, s.tiles],
+      [param, id, a.userId, s.name, s.frequency, s.weekday, s.monthDay, s.hour, s.recipients, s.attachPdf, s.tiles, programId],
     );
     if (!row) return back("error=gone");
   } else {
     const n = await queryOne<{ n: number }>(`select count(*)::int as n from report_schedules where ${where} and deleted_at is null`, [param]);
     if ((n?.n ?? 0) >= REPORT_LIMITS.schedulesPerAccount) return back("error=limit");
     await query(
-      `insert into report_schedules (user_id, org_id, name, frequency, weekday, month_day, hour, recipients, attach_pdf, tiles)
-       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`,
-      [a.userId, a.scope.orgId, s.name, s.frequency, s.weekday, s.monthDay, s.hour, s.recipients, s.attachPdf, s.tiles],
+      `insert into report_schedules (user_id, org_id, name, frequency, weekday, month_day, hour, recipients, attach_pdf, tiles, program_id)
+       values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+      [a.userId, a.scope.orgId, s.name, s.frequency, s.weekday, s.monthDay, s.hour, s.recipients, s.attachPdf, s.tiles, programId],
     );
   }
   revalidatePath("/reports");
@@ -106,7 +112,7 @@ export async function sendScheduleNow(formData: FormData): Promise<string> {
   const id = formData.get("id");
   const s = isId(id)
     ? await queryOne<ScheduleRow>(
-        `select id, user_id, org_id, name, frequency, weekday, month_day, hour, recipients, attach_pdf, tiles from report_schedules
+        `select id, user_id, org_id, name, frequency, weekday, month_day, hour, recipients, attach_pdf, tiles, program_id from report_schedules
           where ${a.scope.orgId ? "org_id = $1" : "org_id is null and user_id = $1"} and id = $2 and deleted_at is null`,
         [a.scope.orgId ?? a.userId, id],
       )

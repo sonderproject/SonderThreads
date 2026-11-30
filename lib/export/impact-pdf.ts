@@ -124,6 +124,8 @@ export function impactPdf(
     followUps?: boolean;
     /** Nonprofit (Impact report, demographics) or business (Insights report, revenue, no demographics). */
     audience?: "nonprofit" | "business";
+    /** The program or grant this report covers (Impact's program filter), shown on the cover. */
+    programName?: string | null;
   },
 ): Promise<Buffer> {
   return new Promise((resolve, reject) => {
@@ -178,7 +180,7 @@ export function impactPdf(
     doc.font("body-medium").fontSize(9).fillColor("#62b4e6").text(W.report.toUpperCase(), PAGE.m, 300, { characterSpacing: 3 });
     doc.font("display").fontSize(46).fillColor(C.warmWhite).text(who, PAGE.m, 322, { width: CONTENT_W, lineGap: -4 });
     doc.moveDown(0.5);
-    doc.font("display").fontSize(18).fillColor(C.faint).text(period, { width: CONTENT_W });
+    doc.font("display").fontSize(18).fillColor(C.faint).text(opts.programName ? `${opts.programName}  ·  ${period}` : period, { width: CONTENT_W });
     if (opts.org?.about) {
       doc.moveDown(1.2);
       doc.font("body").fontSize(10.5).fillColor(C.faint).text(opts.org.about, { width: CONTENT_W * 0.78, lineGap: 3 });
@@ -668,6 +670,42 @@ export function impactPdf(
       y = hbars(PAGE.m, y, CONTENT_W, pts, C.blue, 190) + 18;
     }
     y += 16;
+    }
+
+    // ── By program (organizations with programs, when the report covers all of them) ──
+    if (m.programs.length) {
+      ensure(110 + m.programs.length * 18);
+      marker(num(), audience === "nonprofit" ? "Programs and grants" : "Programs");
+      heading(
+        audience === "nonprofit" ? "Results by program and grant" : "Results by program and service line",
+        `${W.people} each counted once per program. Someone in two programs counts in both.`,
+      );
+      const showValue = m.programs.some((r) => r.valueCents > 0);
+      const pcols: [string, number, "left" | "right"][] = [
+        ["Program", CONTENT_W * (showValue ? 0.36 : 0.46), "left"],
+        ["People served", CONTENT_W * 0.18, "right"],
+        [W.events.charAt(0).toUpperCase() + W.events.slice(1), CONTENT_W * 0.16, "right"],
+        ["Enrolled now", CONTENT_W * 0.16, "right"],
+        ...(showValue ? ([["Value", CONTENT_W * 0.14, "right"]] as [string, number, "left" | "right"][]) : []),
+      ];
+      const prow = (cells: string[], bold: boolean) => {
+        ensure(18);
+        let x = PAGE.m;
+        cells.forEach((cell, i) => {
+          const [, w, align] = pcols[i];
+          doc.font(bold ? "body-bold" : "body").fontSize(9).fillColor(C.ink).text(cell, i ? x + 10 : x, y, { width: w - 10, align, lineBreak: false, ellipsis: true });
+          x += w;
+        });
+        y += 14;
+        doc.moveTo(PAGE.m, y).lineTo(PAGE.m + CONTENT_W, y).lineWidth(0.5).strokeColor(C.lineSubtle).stroke();
+        y += 4;
+      };
+      prow(pcols.map(([h]) => h), true);
+      for (const r of m.programs) {
+        const name = r.label ? `${r.name} (${r.label})` : r.name;
+        prow([name, r.people.toLocaleString("en-US"), r.checkIns.toLocaleString("en-US"), r.id ? r.members.toLocaleString("en-US") : "–", ...(showValue ? [pdfMoney(r.valueCents)] : [])], false);
+      }
+      y += 22;
     }
 
     // ── Month by month (periods longer than a month) ───────────────────

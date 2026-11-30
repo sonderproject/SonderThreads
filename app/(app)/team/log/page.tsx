@@ -23,6 +23,9 @@ const WHAT: Record<string, string> = {
   client_comments: "comment",
   messages: "client in a team message",
   organization: "the organization's data",
+  programs: "program",
+  person_programs: "client's program",
+  person_outcomes: "outcome",
 };
 const VERB: Record<string, string> = {
   create: "added a",

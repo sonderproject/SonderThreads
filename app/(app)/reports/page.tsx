@@ -31,7 +31,7 @@ const btn = "rounded-full border border-border px-4 py-2 text-sm font-medium tex
 const primary = "rounded-full bg-accent px-4 py-2 text-sm font-semibold text-bg hover:bg-accent-dim";
 const hourLabel = (h: number) => `${h % 12 || 12}${h < 12 ? " a.m." : " p.m."}`;
 
-type SP = { tab?: string; range?: string; from?: string; to?: string; member?: string; service?: string; program?: string; compare?: string; saved?: string; error?: string };
+type SP = { tab?: string; range?: string; from?: string; to?: string; member?: string; service?: string; program?: string; pg?: string; compare?: string; saved?: string; error?: string };
 
 /** Reports: a dashboard you set up, and reports emailed on a schedule. Counts only. */
 export default async function ReportsPage({ searchParams }: { searchParams: Promise<SP> }) {
@@ -66,8 +66,9 @@ async function Dashboard({ a, sp, options, checkIns }: { a: NonNullable<Awaited<
   const [tiles, choices] = await Promise.all([dashboardTiles(a), filterChoices(a)]);
   const [fieldId, ...valueParts] = (sp.program ?? "").split(":");
   const program = fieldId && valueParts.length ? { fieldId, value: valueParts.join(":") } : null;
-  const data = await computeTiles(a.scope, a.tz, range.from, range.to, tiles, { memberId: sp.member || null, serviceId: sp.service || null, program });
-  const filtered = Boolean(sp.member || sp.service || sp.program);
+  const terms = termsFor(a.audience);
+  const data = await computeTiles(a.scope, a.tz, range.from, range.to, tiles, { memberId: sp.member || null, serviceId: sp.service || null, program, programId: sp.pg || null });
+  const filtered = Boolean(sp.member || sp.service || sp.program || sp.pg);
 
   return (
     <div className="space-y-4">
@@ -120,6 +121,19 @@ async function Dashboard({ a, sp, options, checkIns }: { a: NonNullable<Awaited<
             </select>
           </label>
         )}
+        {choices.programList.length > 0 && (
+          <label className="space-y-1 text-sm">
+            <span className="text-text-muted">{terms.programs}</span>
+            <select name="pg" defaultValue={sp.pg ?? ""} className="input">
+              <option value="">All</option>
+              {choices.programList.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
         {choices.programs.length > 0 && (
           <label className="space-y-1 text-sm">
             <span className="text-text-muted">Program</span>
@@ -163,7 +177,7 @@ async function Dashboard({ a, sp, options, checkIns }: { a: NonNullable<Awaited<
             </>
           )}
         </p>
-        <TilePicker key={tiles.join(",")} options={options} selected={tiles} back={`/reports?${new URLSearchParams(Object.entries({ range: range.key, from: range.key === "custom" ? range.from : "", to: range.key === "custom" ? range.to : "", member: sp.member ?? "", service: sp.service ?? "", program: sp.program ?? "", compare: sp.compare ?? "" }).filter(([, v]) => v) as [string, string][])}`} />
+        <TilePicker key={tiles.join(",")} options={options} selected={tiles} back={`/reports?${new URLSearchParams(Object.entries({ range: range.key, from: range.key === "custom" ? range.from : "", to: range.key === "custom" ? range.to : "", member: sp.member ?? "", service: sp.service ?? "", program: sp.program ?? "", pg: sp.pg ?? "", compare: sp.compare ?? "" }).filter(([, v]) => v) as [string, string][])}`} />
       </div>
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {data.map((t) => (
@@ -176,8 +190,9 @@ async function Dashboard({ a, sp, options, checkIns }: { a: NonNullable<Awaited<
 }
 
 async function Scheduled({ a, options }: { a: NonNullable<Awaited<ReturnType<typeof reportAccess>>>; options: { key: string; label: string; hint: string }[] }) {
-  const schedules = await listSchedules(a);
+  const [schedules, choices] = await Promise.all([listSchedules(a), filterChoices(a)]);
   const isOrg = Boolean(a.scope.orgId);
+  const terms = termsFor(a.audience);
   const form = (s?: ScheduleView) => (
     <ActionForm action={saveSchedule} className="space-y-3">
       {s && <input type="hidden" name="id" value={s.id} />}
@@ -235,6 +250,19 @@ async function Scheduled({ a, options }: { a: NonNullable<Awaited<ReturnType<typ
               <option value="managers">All Admins and Managers</option>
             </select>
           </label>
+          {choices.programList.length > 0 && (
+            <label className="space-y-1 text-sm">
+              <span className="text-text-muted">{terms.programs}</span>
+              <select name="program_id" defaultValue={s?.programId ?? ""} className="input">
+                <option value="">All programs</option>
+                {choices.programList.map((g) => (
+                  <option key={g.id} value={g.id}>
+                    {g.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="flex items-center gap-2 self-end pb-2 text-sm">
             <input type="checkbox" name="attach_pdf" value="1" defaultChecked={s?.attachPdf ?? false} className="accent-[var(--color-accent)]" />
             Attach the PDF report
@@ -273,6 +301,7 @@ async function Scheduled({ a, options }: { a: NonNullable<Awaited<ReturnType<typ
                 {s.frequency === "weekly" ? `Every ${WEEKDAYS[s.weekday]}` : `Monthly on day ${s.monthDay}`} at {hourLabel(s.hour)} ·{" "}
                 {s.recipients === "managers" ? "to all Admins and Managers" : `to ${s.ownerName ?? "the owner"}`}
                 {s.attachPdf ? " · with PDF" : ""}
+                {s.programName ? ` · ${s.programName}` : ""}
               </p>
               <p className="text-xs text-text-faint">
                 {s.lastSent ? `Last sent ${new Date(s.lastSent).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: a.tz })}` : "Not sent yet"}
