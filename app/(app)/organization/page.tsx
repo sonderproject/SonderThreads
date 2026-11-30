@@ -30,7 +30,7 @@ import { saveTeamLink } from "@/lib/actions/team-invites";
 import { emailDomain, PUBLIC_EMAIL_DOMAINS } from "@/lib/bulk-invite";
 import { newReferralLink, setReferralLink } from "@/lib/actions/referrals";
 import { appUrl } from "@/lib/email";
-import { seatUsage } from "@/lib/billing";
+import { orgTrialLimited, seatUsage } from "@/lib/billing";
 import { loadReferralSettings } from "@/lib/referral-settings";
 import { ReferralSettingsCard } from "@/components/org/ReferralSettingsCard";
 
@@ -101,7 +101,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
   if (!m.active || m.role !== "admin") redirect("/settings#organization");
   const { error, saved, link: newTeamLink } = await searchParams;
   const terms = await getTerms();
-  const [seats, referralSettings, memberRules] = await Promise.all([
+  const [seats, referralSettings, memberRules, trialLimited] = await Promise.all([
     seatUsage(m.orgId),
     loadReferralSettings(m.orgId),
     // Read by the server (after the admin check above): Member data rules and how many private contacts Members already keep.
@@ -112,6 +112,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
          from organizations o where o.id = $1`,
       [m.orgId],
     ),
+    orgTrialLimited(m.orgId),
   ]);
 
   const [members, invites, info] = await asUser(userId, async (q) => [
@@ -455,6 +456,16 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
             Download every client, {terms.checkInLower}, note, outcome, exit and form response that belongs to {m.orgName}, with who on staff it&apos;s assigned
             to. Members&apos; private contacts, tasks and team chats are never included. Each download is recorded in the activity log.
           </p>
+          {trialLimited ? (
+            <p className="flag text-sm">
+              Exporting everything needs a card on file during the free trial.{" "}
+              <Link href="/billing" className="underline">
+                Add a card
+              </Link>{" "}
+              (you won&apos;t be charged before your trial ends). Single lists and reports can still be downloaded.
+            </p>
+          ) : (
+          <>
           <a href="/api/org/export" className="inline-block rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim">
             Download everything (JSON)
           </a>
@@ -473,6 +484,8 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
               ))}
             </ul>
           </div>
+          </>
+          )}
         </div>
       </section>
 

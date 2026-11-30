@@ -14,7 +14,7 @@ import { talkHref } from "@/lib/talk";
 const PAGE = "business" as const;
 const TITLE = "Surfdesk for Business | Clients, Teams & Insights";
 const DESCRIPTION =
-  "Customers, visits, bookings, follow-ups, your team and revenue in one connected workspace for small businesses and growing teams. 14-day free team trial.";
+  "Customers, visits, bookings, follow-ups, your team and revenue in one connected workspace for small businesses and growing teams. 14 days free, no card needed.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -47,7 +47,7 @@ const FAQS = [
   },
   {
     q: "How much does a team plan cost?",
-    a: "Business is $19 per person per month, from 1 to 18 people (a business of one included). Organization is $349 a month with 20 seats included and $15 for each extra seat. Both start with a 14-day free trial.",
+    a: "Business is $19 per person per month, from 1 to 18 people (a business of one included). Organization is $349 a month with 20 seats included and $15 for each extra seat. Both start with a 14-day free trial, no card needed.",
   },
 ];
 
@@ -69,7 +69,7 @@ export default function BusinessPage() {
         sub="Your customers, bookings, tasks, follow-ups, team, and revenue in one connected workspace."
         primary={{ href: TEAM, label: "Get Started Free", cta: "hero_primary" }}
         secondary={{ href: "#demo", label: "Watch the Demo", cta: "hero_secondary" }}
-        fine="14-day free team trial · Set up in an afternoon · Cancel any time"
+        fine="14 days, no card needed · Set up in an afternoon · Cancel any time"
         extra={
           <p className="text-sm text-text-muted">
             Working on your own?{" "}
@@ -357,7 +357,7 @@ export default function BusinessPage() {
         accent="Keep them together."
         body={["Customers, visits, follow-ups, your team and your numbers, in one place."]}
         primary={{ href: ANY, label: "Get Started Free", cta: "final_primary" }}
-        fine="14-day free team trial · 7 days free for individuals · Cancel any time"
+        fine="14 days, no card needed · 7 days free for individuals · Cancel any time"
       />
 
       <OtherAudiences links={LANDING_LINKS.filter((l) => l.key !== PAGE)} />

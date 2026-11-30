@@ -163,6 +163,8 @@ export async function toActionResult<T>(fn: () => Promise<T>): Promise<ActionRes
 function isSystemError(err: unknown): boolean {
   if (!(err instanceof Error)) return true;
   const code = (err as { code?: unknown }).code;
+  // P0001: a rule in the database raised a message written for people (lib/db/schema.ts), e.g. a free-trial limit.
+  if (code === "P0001") return false;
   if (typeof code === "string" && /^[0-9A-Z]{5}$/.test(code)) return true;
   return err instanceof TypeError || err instanceof ReferenceError || err instanceof RangeError || err instanceof SyntaxError;
 }

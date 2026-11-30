@@ -48,8 +48,8 @@ const JSON_LD = {
       publisher: { "@id": "https://www.sonderproject.co/#organization" },
       offers: [
         { name: "Individual", price: INDIVIDUAL_CENTS / 100, description: "Per month. 7-day free trial, no card needed." },
-        { name: "Business", price: SEAT_CENTS / 100, description: "Per user per month, 1-18 people. 14-day free trial." },
-        { name: "Organization", price: ORG_BASE_CENTS / 100, description: "Per month, 20 seats included. 14-day free trial." },
+        { name: "Business", price: SEAT_CENTS / 100, description: "Per user per month, 1-18 people. 14-day free trial, no card needed." },
+        { name: "Organization", price: ORG_BASE_CENTS / 100, description: "Per month, 20 seats included. 14-day free trial, no card needed." },
       ].map((o) => ({ "@type": "Offer", priceCurrency: "USD", url: SITE_URL, ...o })),
     },
     {
@@ -136,7 +136,7 @@ export default function WelcomePage() {
                 Try it right now ↓
               </TrackedLink>
             </div>
-            <p className="text-sm text-text-muted">7-day free trial · No card needed · Works on any phone or computer</p>
+            <p className="text-sm text-text-muted">Free trial · No card needed · Works on any phone or computer</p>
             <p className="text-sm text-text-muted">
               Bringing Surfdesk to your organization?{" "}
               <TrackedLink page={PAGE} cta="hero_talk" href={SALES} className="font-medium text-accent hover:underline">
@@ -303,7 +303,7 @@ export default function WelcomePage() {
               Start Your Free Trial
             </TrackedLink>
           </div>
-          <p className="cta-muted text-sm">7-day free trial · No card needed · Cancel any time</p>
+          <p className="cta-muted text-sm">Free trial · No card needed · Cancel any time</p>
           <p className="cta-muted pt-6 font-display text-sm font-light uppercase tracking-[0.25em]">Surfdesk. Keep everything moving.</p>
         </div>
       </section>

@@ -23,7 +23,7 @@ import { isValidTimeZone } from "@/lib/tz";
 export const DRAFT_COOKIE = "setup_draft";
 const DRAFT_MAX_AGE = 60 * 60 * 24 * 3; // three days: long enough to come back to the email code
 
-export const ORG_STEPS = ["Organization", "Account", "Verify email", "Start", "Team", "Clients"] as const;
+export const ORG_STEPS = ["Organization", "Account", "Verify email", "Team", "Clients"] as const;
 export const SOLO_STEPS = ["Account", "Verify email", "First person"] as const;
 
 /** Team-size choices and the seats each suggests on the Start step. */

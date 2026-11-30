@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { query } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { getMembership } from "@/lib/org";
-import { billingEnabled, getFreshAccess } from "@/lib/billing";
+import { billingEnabled, getFreshAccess, ORG_TRIAL_DAYS, SKIP_TRIAL_OFFER } from "@/lib/billing";
 import { confirmCheckout } from "@/lib/actions/billing";
 import { inviteTeamFromSetup, skipTeamStep } from "@/lib/actions/setup";
 import { ORG_ROLES, ROLE_HELP, ROLE_LABELS } from "@/lib/org-roles";
@@ -17,12 +17,12 @@ export const dynamic = "force-dynamic";
 export default async function SetupTeamPage({
   searchParams,
 }: {
-  searchParams: Promise<{ checkout?: string; sent?: string; failed?: string }>;
+  searchParams: Promise<{ checkout?: string; sent?: string; failed?: string; offer?: string }>;
 }) {
   const userId = await requireUserId();
   const m = await getMembership();
   if (!m?.active || m.role !== "admin") redirect("/");
-  const { checkout, sent, failed } = await searchParams;
+  const { checkout, sent, failed, offer } = await searchParams;
   // Back from Stripe: save the subscription now, so invites (which need an active trial) work straight away.
   if (checkout) await confirmCheckout(checkout).catch((err) => console.error("[setup] confirm checkout failed", err));
   const access = await getFreshAccess();
@@ -34,11 +34,26 @@ export default async function SetupTeamPage({
   return (
     <SetupFrame
       flow="org"
-      step={5}
+      step={4}
       signedIn
       title="Invite your team"
       intro="Each person gets an email to join. You can invite more people any time from the Organization page."
     >
+      {!checkout && access.state === "trial" && (
+        <p className="text-sm text-text-muted">
+          Your {ORG_TRIAL_DAYS}-day free trial has started. No card needed.
+          {offer === "skip" && (
+            <>
+              {" "}
+              Want {SKIP_TRIAL_OFFER.percentOff}% off your first month instead?{" "}
+              <a href="/billing" className="underline hover:text-text">
+                Start your plan in Billing
+              </a>
+              .
+            </>
+          )}
+        </p>
+      )}
       {checkout && <p className="text-sm text-accent">You&apos;re all set: {access.state === "trial" ? "your free trial has started." : "your plan is active."}</p>}
       {failed && (
         <div role="alert" className="flag space-y-1 text-sm">

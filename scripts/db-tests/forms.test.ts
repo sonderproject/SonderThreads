@@ -49,6 +49,9 @@ async function main() {
   for (const [i, id] of [A1, S1, M1, A2, SOLO].entries()) await query(`insert into users (id, email, name) values ($1, $2, $3)`, [id, `f${i}@t.dev`, `Tester ${i}`]);
   const [o1] = await query<{ id: string }>(`insert into organizations (name) values ('Harbor House') returning id`);
   const [o2] = await query<{ id: string }>(`insert into organizations (name) values ('Elsewhere') returning id`);
+  // Both have a card on file, so the no-card trial limits (scripts/db-tests/org-trial.test.ts) don't apply here.
+  for (const [i, o] of [o1, o2].entries())
+    await query(`insert into billing_accounts (org_id, plan, status, stripe_customer_id, stripe_subscription_id) values ($1, 'org', 'active', $2, $3)`, [o.id, `cus_f${i}`, `sub_f${i}`]);
   for (const [id, org, role] of [[A1, o1.id, "admin"], [S1, o1.id, "supervisor"], [M1, o1.id, "case_manager"], [A2, o2.id, "admin"]])
     await query(`insert into memberships (org_id, user_id, role) values ($1, $2, $3)`, [org, id, role]);
   const [cf] = await query<{ id: string }>(

@@ -3,7 +3,7 @@ import { query, queryOne } from "@/lib/db/client";
 import { appUrl, escapeHtml, sendEmail } from "@/lib/email";
 import { isLikelyBot, logEvent } from "@/lib/events";
 import { ownerEmails } from "@/lib/owner";
-import { INDIVIDUAL_NO_CARD_FROM, INDIVIDUAL_TRIAL_DAYS, SKIP_TRIAL_OFFER } from "@/lib/billing";
+import { INDIVIDUAL_NO_CARD_FROM, INDIVIDUAL_TRIAL_DAYS, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS, SKIP_TRIAL_OFFER } from "@/lib/billing";
 import { calculateMonthlyPriceCents, formatCents } from "@/lib/pricing";
 import { SUPPORT_EMAIL } from "@/lib/settings-options";
 
@@ -274,6 +274,51 @@ export async function runLifecycleEmails(since: Date = LIFECYCLE_FROM): Promise<
       cta: { label: "Pick up where you left off", path: "/billing" },
     });
     if (await send(r, "trial_ended", "", mail)) sent++;
+  }
+
+  // No-card Business trials (Nov 30, 2026): the organization's admins hear 2 days before the end, and after it.
+  const orgEnd = `(greatest(o.created_at, $1::timestamptz) + make_interval(days => ${ORG_TRIAL_DAYS} + o.trial_extra_days))`;
+  const orgNoCard = `m.role = 'admin' and org_trial_limited(o.id)`;
+  const orgEnding = await query<Who & { ends: string | Date; org_id: string }>(
+    `${WHO.replace("select u.id", `select ${orgEnd} as ends, o.id as org_id, u.id`)}
+      where ${orgNoCard} and ${orgEnd} between now() and now() + interval '2 days'
+        and not exists (select 1 from lifecycle_emails l where l.user_id = u.id and l.kind = 'trial_ending' and l.ref = o.id::text)
+      limit ${PER_RUN}`,
+    [ORG_NO_CARD_FROM],
+  );
+  for (const r of orgEnding) {
+    if (skip(r)) continue;
+    const mail = compose({
+      to: r,
+      subject: `${r.org_name}'s Surfdesk trial ends in 2 days`,
+      lines: [
+        `${r.org_name}'s free trial ends on ${fmtDay(new Date(r.ends))}. Add a card to keep your team working without a break: $19 a seat each month, and you can cancel any time in Billing.`,
+        `Or start today with ${SKIP_TRIAL_OFFER.percentOff}% off your first month.`,
+        "If you don't add one, nothing is deleted: Surfdesk becomes view-only for your team, and you can still export everything.",
+      ],
+      cta: { label: "Add a card", path: "/billing" },
+    });
+    if (await send(r, "trial_ending", r.org_id, mail)) sent++;
+  }
+  const orgEnded = await query<Who & { org_id: string }>(
+    `${WHO.replace("select u.id", "select o.id as org_id, u.id")}
+      where ${orgNoCard} and ${orgEnd} between greatest(now() - interval '3 days', $2::timestamptz) and now()
+        and not exists (select 1 from lifecycle_emails l where l.user_id = u.id and l.kind = 'trial_ended' and l.ref = o.id::text)
+      limit ${PER_RUN}`,
+    [ORG_NO_CARD_FROM, since],
+  );
+  for (const r of orgEnded) {
+    if (skip(r)) continue;
+    const mail = compose({
+      to: r,
+      subject: `${r.org_name}'s Surfdesk trial ended (your data is still here)`,
+      lines: [
+        "The free trial has ended, so Surfdesk is view-only for your team for now. Everything is still there, and you can export it any time.",
+        "Add a card to pick up right where you left off.",
+      ],
+      cta: { label: "Pick up where you left off", path: "/billing" },
+    });
+    if (await send(r, "trial_ended", r.org_id, mail)) sent++;
   }
 
   // Card trials (organizations, and individuals who started with a card): 2 days before the first charge.

@@ -5,6 +5,7 @@ import { logEvent } from "@/lib/events";
 import { ORG_EXPORT_TABLES, buildOrgExport, type OrgExportTable } from "@/lib/export/org-export";
 import { getSessionUser } from "@/lib/session";
 import { takeQuota } from "@/lib/usage";
+import { ORG_TRIAL_EXPORT_MESSAGE, orgTrialLimited } from "@/lib/billing";
 
 function toCsv(rows: Record<string, unknown>[]): string {
   if (rows.length === 0) return "";
@@ -25,6 +26,8 @@ export async function GET(request: Request) {
     [user.id],
   );
   if (!m) return NextResponse.json({ error: "Only your organization's Admins can export everything." }, { status: 403 });
+  // During a no-card Business trial, the full export waits for a card (single lists and reports stay open).
+  if (await orgTrialLimited(m.org_id)) return NextResponse.json({ error: ORG_TRIAL_EXPORT_MESSAGE }, { status: 402 });
   if (!(await takeQuota(user.id, "export"))) {
     return NextResponse.json({ error: "Too many exports in a short time. Try again in a little while." }, { status: 429 });
   }

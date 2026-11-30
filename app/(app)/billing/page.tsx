@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { LEGACY_ORG_PLANS, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
+import { LEGACY_ORG_PLANS, ORG_TRIAL_FORM_LIMIT, ORG_TRIAL_PEOPLE_LIMIT, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
 import { MIN_ORG_SEATS, calculateMonthlyPriceCents, formatCents, orgTier } from "@/lib/pricing";
 import { SeatCalculator } from "@/components/billing/SeatCalculator";
 import { SeatManager } from "@/components/billing/SeatManager";
@@ -253,7 +253,7 @@ export default async function BillingPage({
                   >
                     Create an organization
                   </Link>{" "}
-                  instead: 14 days free for your whole team.
+                  instead: 14 days free for your whole team, no card needed.
                 </p>
               )}
             </>
@@ -266,6 +266,13 @@ export default async function BillingPage({
                     <p className="mt-1 text-sm text-text">
                       $0 today. Your 14-day free trial starts now, and you&apos;re only charged for your seats after it ends.
                       Cancel any time before then and you won&apos;t be charged. One free trial per card.
+                    </p>
+                  )}
+                  {a.state === "trial" && !a.row?.stripe_subscription_id && a.endsAt && (
+                    <p className="mt-1 text-sm text-text">
+                      Your free trial runs until {fmt(a.endsAt)}, no card needed. Until a card is on file, your organization can have up to{" "}
+                      {ORG_TRIAL_PEOPLE_LIMIT} people and {ORG_TRIAL_FORM_LIMIT} form responses, and backup restore and &quot;Export everything&quot; are
+                      off. Adding a card lifts these limits right away; you won&apos;t be charged before your trial ends.
                     </p>
                   )}
                   <p className="mt-1 text-sm text-text-muted">
@@ -285,7 +292,7 @@ export default async function BillingPage({
                   </button>
                 )}
                 <button type="submit" className={leadWithOffer && (a.state === "setup" || a.state === "trial") ? secondary : primary} disabled={!billingEnabled()}>
-                  {a.state === "setup" ? "Start the free trial" : "Continue to payment"}
+                  {a.state === "setup" ? "Start the free trial" : a.state === "trial" && !a.row?.stripe_subscription_id ? "Add a card" : "Continue to payment"}
                 </button>
                 {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && !leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={secondary} disabled={!billingEnabled()}>

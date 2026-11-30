@@ -4,7 +4,7 @@ import { randomUUID } from "crypto";
 import { redirect, unstable_rethrow } from "next/navigation";
 import { isOwnerAccount, logOwnerAction, requireOwner } from "@/lib/owner";
 import { query, queryOne } from "@/lib/db/client";
-import { ORG_CARD_TRIALS_FROM, saveSubscription, stripe } from "@/lib/billing";
+import { saveSubscription, stripe } from "@/lib/billing";
 import { clearAppSettingsCache } from "@/lib/app-settings";
 import { isEmail } from "@/lib/email-check";
 import { logEvent } from "@/lib/events";
@@ -130,9 +130,7 @@ export async function ownerExtendTrial(formData: FormData): Promise<void> {
     } else if (row?.stripe_subscription_id && row.status !== "canceled") {
       backTo(formData, "not_trial"); // already paying: nothing to extend
     } else if (kind === "org") {
-      const org = await queryOne<{ created_at: string }>(`select created_at from organizations where id = $1`, [id]);
-      // Card-first organizations haven't started a trial until an admin adds a card.
-      if (org && new Date(org.created_at) >= ORG_CARD_TRIALS_FROM) backTo(formData, "no_card_yet");
+      // No-card trials (lib/billing.ts) count these extra days too.
       await query(`update organizations set trial_extra_days = least(365, trial_extra_days + $2) where id = $1`, [id, days]);
     } else {
       await query(`update users set trial_extra_days = least(365, trial_extra_days + $2) where id = $1`, [id, days]);

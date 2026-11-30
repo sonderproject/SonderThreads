@@ -1660,4 +1660,46 @@ create table if not exists report_deliveries (
 );
 create index if not exists report_deliveries_schedule_idx on report_deliveries (schedule_id, created_at desc);
 alter table report_deliveries enable row level security;
+
+-- No-card Business trial (owner's decision, Nov 30, 2026; lib/billing.ts orgTrialLimits).
+-- Organizations created since card-first trials began (ORG_CARD_TRIALS_FROM) that have never had a
+-- Stripe subscription (no card on file) and aren't free-for-life are limited: 25 people and 10 form
+-- responses. Read live from billing_accounts, so the limits lift the moment a subscription is saved.
+create or replace function org_trial_limited(org uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select coalesce((
+    select o.created_at >= timestamptz '2026-11-12T09:00:00Z'
+       and not exists (
+         select 1 from billing_accounts b
+          where b.org_id = o.id and (b.stripe_subscription_id is not null or b.plan = 'comp' or b.status = 'comp'))
+      from organizations o where o.id = org), false);
+$$;
+revoke all on function org_trial_limited(uuid) from public;
+
+create or replace function people_trial_cap() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.org_id is null or new.is_sample or new.deleted_at is not null then return new; end if;
+  if tg_op = 'UPDATE' and old.org_id is not distinct from new.org_id then return new; end if;
+  if org_trial_limited(new.org_id) and (
+    select count(*) from people where org_id = new.org_id and deleted_at is null and not is_sample and id <> new.id
+  ) >= 25 then
+    raise exception 'During the free trial an organization can have up to 25 people. Add a card in Settings → Subscription to add more. You won''t be charged until your trial ends.'
+      using errcode = 'P0001', hint = 'trial_limit';
+  end if;
+  return new;
+end $$;
+drop trigger if exists people_trial_cap on people;
+create trigger people_trial_cap before insert or update of org_id on people for each row execute function people_trial_cap();
+
+create or replace function form_submissions_trial_cap() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.org_id is not null and org_trial_limited(new.org_id)
+     and (select count(*) from form_submissions where org_id = new.org_id) >= 10 then
+    raise exception 'During the free trial an organization can collect up to 10 form responses. Add a card in Settings → Subscription to collect more.'
+      using errcode = 'P0001', hint = 'trial_limit';
+  end if;
+  return new;
+end $$;
+drop trigger if exists form_submissions_trial_cap on form_submissions;
+create trigger form_submissions_trial_cap before insert on form_submissions for each row execute function form_submissions_trial_cap();
 `;

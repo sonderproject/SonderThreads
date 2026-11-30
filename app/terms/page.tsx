@@ -223,9 +223,11 @@ export default function TermsPage() {
           <li>
             <strong>Teams and organizations:</strong> billed for the number of seats the organization buys (at least 1):
             $19 per seat a month for up to 18 seats, $349 a month for 19 or 20 seats, and $15 a month for each seat over 20,
-            after a 14-day free trial. Starting the trial needs a payment card; the organization is charged for its seats
-            when the trial ends unless an admin cancels first (organizations created before November 12, 2026 keep the
-            30-day trial they started with). Adding or removing seats changes the monthly charge, and the difference for the
+            after a 14-day free trial. The trial doesn&apos;t need a card; to keep using Surfdesk after it, an admin adds
+            one. If a card is added during the trial, the organization is charged for its seats when the trial ends unless
+            an admin cancels first. Until a card is on file, the organization can have up to 25 people and 10 form
+            responses, and backup restores and the full organization export are off. Free trials are limited to one per
+            card (organizations created before November 12, 2026 keep the 30-day trial they started with). Adding or removing seats changes the monthly charge, and the difference for the
             current month is prorated. Enterprise pricing is agreed in writing.
           </li>
         </ul>

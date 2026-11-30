@@ -55,7 +55,8 @@ async function main() {
   check("case managers can't edit a colleague's client", (await asUser(C2, (q) => q(`update people set display_name = 'x' where id = $1 returning id`, [P1.id]))).length === 0);
   check("case manager sees their personal notes", names(await see(C1, "select content from notes")).includes("C1 personal note"));
   check("supervisor sees every client in their organization", JSON.stringify(names(await see(S1, "select display_name from people"))) === JSON.stringify(["Jo (C2 client)", "Maria (C1 client)"]), names(await see(S1, "select display_name from people")));
-  check("supervisor sees client notes and tasks", JSON.stringify(names(await see(S1, "select content from notes"))) === JSON.stringify(["note on Maria"]) && JSON.stringify(names(await see(S1, "select title from tasks"))) === JSON.stringify(["call Maria"]), { n: names(await see(S1, "select content from notes")), t: names(await see(S1, "select title from tasks")) });
+  // Tasks are private to their owner, even about an organization client (CLAUDE.md): Managers see notes, never tasks.
+  check("supervisor sees client notes but never anyone's tasks", JSON.stringify(names(await see(S1, "select content from notes"))) === JSON.stringify(["note on Maria"]) && names(await see(S1, "select title from tasks")).length === 0, { n: names(await see(S1, "select content from notes")), t: names(await see(S1, "select title from tasks")) });
   check("supervisor can't see personal records (notes, tasks, lists)", !(await see(S1, "select content from notes")).some((r) => r.content === "C1 personal note") && !(await see(S1, "select title from tasks")).some((r) => r.title === "C1 dentist") && (await see(S1, "select name from lists")).length === 0);
   check("admin sees org clients but not personal records", names(await see(A1, "select display_name from people")).length === 2 && !(await see(A1, "select content from notes")).some((r) => r.content === "C1 personal note"));
   check("other agency's admin sees nothing of Hope House", JSON.stringify(names(await see(A2, "select display_name from people"))) === JSON.stringify(["Sam (other agency)"]) && !(await see(A2, "select content from notes")).some((r) => r.content === "note on Maria"));
@@ -154,7 +155,8 @@ async function main() {
   check("colleagues can't read each other's phone or password fields", await fails(() => asUser(C1, (q) => q(`select phone, password_hash from users`))));
   check("colleagues can still read names and emails", (await asUser(C1, (q) => q(`select id, name, email from users`))).length >= 1);
 
-  // Keep private (personal flag).
+  // Keep private (personal flag): only when the organization allows it (Member data rules, off by default).
+  await query(`update organizations set members_can_keep_private = true where id = $1`, [o1.id]);
   const friend = (await query<{ id: string; org_id: string | null }>(`insert into people (user_id, first_name, display_name, personal) values ($1, 'Mom', 'Mom', true) returning id, org_id`, [C2]))[0];
   check("a person kept private never joins the organization", friend.org_id === null && !(await see(S1, "select display_name from people")).some((r) => r.display_name === "Mom"));
   await asUser(C2, (q) => q(`update people set org_id = null, personal = true where id = $1 and user_id = $2`, [P1.id, C2]));

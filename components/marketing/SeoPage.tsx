@@ -208,7 +208,7 @@ export function SeoPage({ page, path }: { page: SeoPageData; path: string }) {
           <h2 className="font-display text-3xl font-light tracking-[-0.02em]">
             Every client. Every follow-up. <span className="text-accent">Nothing slips.</span>
           </h2>
-          <p className="text-sm text-text-muted">7-day free trial for individuals, 14 days for teams. Skip the trial and get 30% off your first month.</p>
+          <p className="text-sm text-text-muted">7-day free trial for individuals, 14 days for teams, no card needed for either. Skip the trial and get 30% off your first month.</p>
           <Link href={signup} className="inline-block rounded-full bg-accent px-6 py-3 text-sm font-semibold text-bg hover:bg-accent-dim">
             Start your free trial
           </Link>

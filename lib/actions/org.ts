@@ -20,7 +20,7 @@ import { recordAcceptance } from "@/lib/legal-server";
 import { notify } from "@/lib/notify";
 import { appUrl, emailConfigured, escapeHtml, sendEmail } from "@/lib/email";
 import { ROLE_LABELS } from "@/lib/org-roles";
-import { SeatLimitError, assertCanWrite, assertSeatAvailable, billingEnabled, syncOrgSeats } from "@/lib/billing";
+import { SeatLimitError, assertCanWrite, assertSeatAvailable, syncOrgSeats } from "@/lib/billing";
 
 const INVITE_DAYS = 14;
 
@@ -49,9 +49,8 @@ export async function createOrganization(formData: FormData): Promise<void> {
   });
   await recordAcceptance(userId, "organization", orgId);
   revalidatePath("/", "layout");
-  // New organizations start their free trial with a card first (lib/billing.ts), then bring clients in.
-  const offer = formData.get("offer") === "skip" ? "&offer=skip" : "";
-  redirect(billingEnabled() ? `/billing?org=new${offer}` : "/organization/clients?new=1");
+  // New organizations start their 14-day trial without a card (lib/billing.ts), then bring clients in.
+  redirect("/organization/clients?new=1");
 }
 
 /** Admin: makes a one-time invite link for an email address and role, and emails it when email is set up. */

@@ -14,7 +14,7 @@ import { talkHref } from "@/lib/talk";
 const PAGE = "nonprofits" as const;
 const TITLE = "Surfdesk for Nonprofits | Programs & Impact";
 const DESCRIPTION =
-  "Programs, participants, staff, check-ins, follow-ups and Impact reports connected in one organized workspace for nonprofit teams. 14-day free team trial.";
+  "Programs, participants, staff, check-ins, follow-ups and Impact reports connected in one organized workspace for nonprofit teams. 14 days free, no card needed.";
 
 export const metadata: Metadata = {
   title: { absolute: TITLE },
@@ -50,7 +50,7 @@ const FAQS = [
   },
   {
     q: "How much does it cost?",
-    a: "Business is $19 per person per month, from 1 to 18 people. Organization is $349 a month with 20 seats included and $15 for each extra seat. Both start with a 14-day free trial. Larger organizations can ask about Enterprise pricing.",
+    a: "Business is $19 per person per month, from 1 to 18 people. Organization is $349 a month with 20 seats included and $15 for each extra seat. Both start with a 14-day free trial, no card needed. Larger organizations can ask about Enterprise pricing.",
   },
 ];
 
@@ -83,7 +83,7 @@ export default function NonprofitsPage() {
         sub="Keep your programs, participants, staff, follow-ups, and impact reporting connected in one organized workspace."
         primary={{ href: TEAM, label: "Get Started Free", cta: "hero_primary" }}
         secondary={{ href: "#features", label: "Explore the Features", cta: "hero_secondary" }}
-        fine="14-day free team trial · Set up in an afternoon · Cancel any time"
+        fine="14 days, no card needed · Set up in an afternoon · Cancel any time"
         extra={<DemoLink cta="demo_hero" />}
         aside={
           <div className="card space-y-4 p-5 sm:p-6">
@@ -347,7 +347,7 @@ export default function NonprofitsPage() {
         accent="the work that matters."
         body={["Keep your team organized, your programs moving, and your impact visible."]}
         primary={{ href: TEAM, label: "Get Started Free", cta: "final_primary" }}
-        fine="14-day free team trial · Cancel any time"
+        fine="14 days, no card needed · Cancel any time"
         extra={<DemoLink cta="demo_final" />}
       />
 

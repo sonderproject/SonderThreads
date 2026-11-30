@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { queryOne } from "@/lib/db/client";
+import { ORG_TRIAL_FORM_LIMIT } from "@/lib/trial-limits";
 import { getMembership } from "@/lib/org";
 import { formScope, listForms } from "@/lib/forms";
 import { FORM_TEMPLATES } from "@/lib/form-templates";
@@ -30,6 +32,14 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
   const mine = templates.filter((t) => t.audience === audience);
   const more = templates.filter((t) => t.audience !== audience);
   const showPicker = scope.canManage && (forms.length === 0 || sp.start === "1");
+  // No-card Business trial: responses are limited until a card is on file (lib/billing.ts).
+  const trial =
+    m?.active && scope.canManage
+      ? await queryOne<{ limited: boolean; n: number }>(
+          `select org_trial_limited($1) as limited, (select count(*)::int from form_submissions where org_id = $1) as n`,
+          [m.orgId],
+        )
+      : null;
 
   return (
     <div className="space-y-6">
@@ -54,6 +64,16 @@ export default async function FormsPage({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
+      {trial?.limited && (
+        <p className="flag rounded-xl p-3 text-sm">
+          Free trial: {Math.min(trial.n, ORG_TRIAL_FORM_LIMIT)} of {ORG_TRIAL_FORM_LIMIT} form responses used.
+          {trial.n >= ORG_TRIAL_FORM_LIMIT ? " Your forms are paused until a card is on file." : ""}{" "}
+          <Link href="/billing" className="underline">
+            Add a card
+          </Link>{" "}
+          for unlimited responses (you won&apos;t be charged before your trial ends).
+        </p>
+      )}
       {sp.error && ERRORS[sp.error] && <p className="flag rounded-xl p-3 text-sm">{ERRORS[sp.error]}</p>}
       {sp.saved === "deleted" && <p className="rounded-xl bg-accent-soft p-3 text-sm text-accent">Form deleted.</p>}
 

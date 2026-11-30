@@ -73,7 +73,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
     kind,
     owner_id: ownerId,
     plan,
-    ...(firstTrial && !trialEnd && !skip ? { card_trial: "1" } : {}),
+    // Org trials that add a card mid-trial count too: one free trial per card, ever.
+    ...((firstTrial && !trialEnd && !skip) || (kind === "org" && trialEnd && !skip) ? { card_trial: "1" } : {}),
     ...(skip ? { skipped_trial: "1" } : {}),
   };
 

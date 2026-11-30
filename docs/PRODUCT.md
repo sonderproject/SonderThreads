@@ -37,14 +37,15 @@ Individuals see "Meetings" and "Insights".
 | Plan | Price | Who | Trial |
 |---|---|---|---|
 | **Individual** | $9/month | One person | 7 days, **no card needed** |
-| **Business** | $19 per person/month, 1–18 people | Any organization, including a business of one | 14 days with a card |
-| **Organization** | $349/month with 20 seats included, $15 per extra seat | 19 people or more | 14 days with a card |
+| **Business** | $19 per person/month, 1–18 people | Any organization, including a business of one | 14 days, **no card needed** |
+| **Organization** | $349/month with 20 seats included, $15 per extra seat | 19 people or more | 14 days, **no card needed** |
 | **Enterprise** | Custom | Large organizations | Talk to us |
 
 - **Skip the trial**: 30% off the first month.
 - **Cancel flow**: a one-time optional "$5 for 2 months" offer before cancelling.
 - **One trial per card, ever**, and one account per mobile number (stored as a hash), so trials can't be farmed.
 - **Trial without a card**: imports are capped at 25 people and backup restores are locked until a card is added, so a trial can't be reset by export → new account → import. Exports are never limited.
+- **Business trial without a card** (since Nov 30, 2026): until a card is on file, the organization can have up to 25 people (however they're added) and 10 form responses, and backup restore and Admin "Export everything" are off (single lists and reports still download). The database enforces it, and the limits lift the moment Stripe saves the subscription. Forms that hit the cap show as full; Admins see "x of 10 responses used" and a notice in Billing. Admins get "trial ends in 2 days" and "trial ended" emails. Adding a card keeps the days left and counts as that card's one trial.
 - **Friends & family link**: a private sign-up link makes accounts free for life (capped at 25, guess-protected, every use emailed to the owner).
 - Billing runs on Stripe (live). Payment failures send an email; the webhook is monitored on the owner Health page.
 
@@ -224,9 +225,9 @@ Every step a new person takes was designed to remove effort without losing commi
 - **Free downloadable templates** (client follow-up tracker, funder impact report, service price list) that bring in search traffic, and an `llms.txt` so AI search tools describe Surfdesk correctly.
 - **"Who is Surfdesk for?"**: Just me or My team.
   - **Individuals: 3 steps.** Account → verify email → first person. No questions before the account.
-  - **Organizations: 6 steps.**
+  - **Organizations: 5 steps.**
     - Step 1 (name, type, line of work, team size) is one page. The line of work loads matching services automatically, with no prices needed.
-    - Then account → verify email → start trial → invite team (skippable) → bring in clients (skippable).
+    - Then account → verify email → invite team (skippable) → bring in clients (skippable). The 14-day trial starts at once with no card; the skip-the-trial offer waits in Billing.
 - **Google sign-in** (live, brand-verified so Google's screen shows "Surfdesk" and the logo): one tap, no email confirmation because Google already verified the address. Apple sign-in is built and waiting on setup.
 - **Consent in one line**: the Terms (including individual arbitration) and, for organizations, the authority-to-agree statement sit under the sign-in buttons or in the single checkbox. No extra agreement page.
 - **No phone number asked** until text reminders are actually live.

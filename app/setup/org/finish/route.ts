@@ -4,7 +4,6 @@ import { transaction, query } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { getMembership } from "@/lib/org";
 import { recordAcceptance } from "@/lib/legal-server";
-import { billingEnabled } from "@/lib/billing";
 import { parseMoney } from "@/lib/money";
 import { logEvent } from "@/lib/events";
 import { clearDraftEverywhere, draftForAccount, seatsForTeamSize } from "@/lib/setup";
@@ -14,7 +13,7 @@ export const dynamic = "force-dynamic";
 /**
  * Right after the email is verified: creates the organization from the
  * answers kept in this browser (name, type, team size, time zone, services),
- * with this person as its admin, then continues to Start (trial or pay).
+ * with this person as its admin, then continues to Team (the 14-day trial needs no card).
  */
 export async function GET() {
   const userId = await requireUserId();
@@ -50,11 +49,12 @@ export async function GET() {
     return id;
   });
   await recordAcceptance(userId, "organization", orgId);
-  await query(`update users set setup_step = $2 where id = $1`, [userId, billingEnabled() ? "org:plan" : "org:team"]);
+  await query(`update users set setup_step = $2 where id = $1`, [userId, "org:team"]);
   await logEvent("setup.org_created", `Organization set up: ${d.name}`, {
     meta: { org: orgId, kind: d.kind, size: d.size ?? null, services: d.services?.length ?? 0, offer: Boolean(d.offer), ...(d.utm ?? {}) },
   }).catch(() => undefined);
   await clearDraftEverywhere(userId);
   revalidatePath("/", "layout");
-  redirect(billingEnabled() ? `/setup/org/plan${d.offer ? "?offer=skip" : ""}` : "/setup/org/team");
+  // Business starts its 14-day trial without a card (Nov 30, 2026); the skip-the-trial offer waits in Billing.
+  redirect(d.offer ? "/setup/org/team?offer=skip" : "/setup/org/team");
 }

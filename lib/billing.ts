@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { ORG_TRIAL_PEOPLE_LIMIT } from "@/lib/trial-limits";
 import { isOwnerAccount } from "@/lib/owner";
 import Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
@@ -25,6 +26,15 @@ export const ORG_TRIAL_DAYS = 14;
  * 30-day, no-card trial they signed up with.
  */
 export const ORG_CARD_TRIALS_FROM = new Date("2026-11-12T09:00:00Z");
+/**
+ * Business without a card (owner's decision, Nov 30, 2026): organizations from ORG_CARD_TRIALS_FROM
+ * that never added a card get a 14-day trial without one, from creation (or from this moment for
+ * ones that were waiting at the card step). Until a card is on file they're limited (database
+ * function org_trial_limited): ORG_TRIAL_PEOPLE_LIMIT people, ORG_TRIAL_FORM_LIMIT form responses,
+ * no backup restore and no Admin "Export everything". Adding a card keeps the days left.
+ */
+export const ORG_NO_CARD_FROM = new Date("2026-11-30T12:00:00Z");
+export { ORG_TRIAL_PEOPLE_LIMIT, ORG_TRIAL_FORM_LIMIT } from "@/lib/trial-limits";
 const LEGACY_ORG_TRIAL_DAYS = 30;
 /**
  * Individuals: from this moment the 7-day trial needs no card (it starts at
@@ -126,12 +136,11 @@ async function computeAccess(userId: string): Promise<Access> {
     ]);
     const orgBase = { scope: "org" as const, orgId: m.org_id, orgName: m.name, canManage: m.role === "admin", seats, row };
     if (new Date(m.org_created) >= ORG_CARD_TRIALS_FROM) {
-      // Card first: until an admin starts the trial in Billing, admins set up and everyone else is view-only.
-      const decided = decide(row, new Date(0));
-      if (decided.state === "readonly" && !row?.stripe_subscription_id) {
-        return { ...orgBase, ...decided, state: m.role === "admin" ? "setup" : "readonly", endsAt: null };
-      }
-      return { ...orgBase, ...decided };
+      // Had a card (a subscription, even a canceled one): Stripe decides.
+      if (row?.stripe_subscription_id) return { ...orgBase, ...decide(row, new Date(0)) };
+      // No card yet: a 14-day trial from creation (or from ORG_NO_CARD_FROM for orgs that were waiting at the card step).
+      const start = Math.max(new Date(m.org_created).getTime(), ORG_NO_CARD_FROM.getTime());
+      return { ...orgBase, ...decide(row, new Date(start + (ORG_TRIAL_DAYS + (m.extra_days ?? 0)) * DAY)) };
     }
     // Extra days: granted by the owner in the command center.
     const trialEnd = new Date(new Date(m.org_created).getTime() + (LEGACY_ORG_TRIAL_DAYS + (m.extra_days ?? 0)) * DAY);
@@ -425,9 +434,23 @@ export function noCardYet(a: Access): boolean {
  * typing people in by hand is never limited.
  */
 export async function importAllowance(userId: string): Promise<number | null> {
-  if (!noCardYet(await getAccess())) return null;
+  const a = await getAccess();
+  if (a.scope === "org" && a.orgId) {
+    if (!(await orgTrialLimited(a.orgId))) return null;
+    const r = await queryOne<{ n: number }>(`select count(*)::int as n from people where org_id = $1 and deleted_at is null and not is_sample`, [a.orgId]);
+    return Math.max(0, ORG_TRIAL_PEOPLE_LIMIT - (r?.n ?? 0));
+  }
+  if (!noCardYet(a)) return null;
   const r = await queryOne<{ n: number }>(`select count(*)::int as n from people where user_id = $1 and deleted_at is null and not is_sample`, [userId]);
   return Math.max(0, TRIAL_IMPORT_LIMIT - (r?.n ?? 0));
 }
 
 export const TRIAL_IMPORT_MESSAGE = `During the free trial you can import up to ${TRIAL_IMPORT_LIMIT} people. Add a card in Settings → Subscription to import your full list. You won't be charged until your trial ends.`;
+
+/** True while a Business organization has no card on file and its trial limits apply (database: org_trial_limited). */
+export async function orgTrialLimited(orgId: string): Promise<boolean> {
+  const r = await queryOne<{ limited: boolean }>(`select org_trial_limited($1) as limited`, [orgId]);
+  return Boolean(r?.limited);
+}
+
+export const ORG_TRIAL_EXPORT_MESSAGE = "Exporting everything needs a card on file. Add one in Settings → Subscription; you won't be charged until your free trial ends.";

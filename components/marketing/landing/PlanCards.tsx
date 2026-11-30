@@ -21,7 +21,7 @@ const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: 
     who: `For a business of one, or a team of up to ${SMALL_TEAM_MAX_SEATS}.`,
     price: usd(SEAT_CENTS),
     unit: "/ person / month",
-    fine: "14-day free team trial.",
+    fine: "14 days free, no card needed.",
     features: ["Everything in Individual", "Smart forms, automations and scheduled reports", "Shared client list, team chat and roles", "One bill for the whole team"],
   },
   organization: {
@@ -29,7 +29,7 @@ const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: 
     who: `For ${SMALL_TEAM_MAX_SEATS + 1} people or more.`,
     price: usd(ORG_BASE_CENTS),
     unit: "/ month",
-    fine: `${ORG_INCLUDED_SEATS} seats included. Each extra seat ${usd(EXTRA_SEAT_CENTS)}/month. 14-day free team trial.`,
+    fine: `${ORG_INCLUDED_SEATS} seats included. Each extra seat ${usd(EXTRA_SEAT_CENTS)}/month. 14 days free, no card needed.`,
     features: ["Everything in Business", "Team dashboard and activity log", "Branded PDF reports", "Onboarding help and data import"],
   },
   enterprise: {
