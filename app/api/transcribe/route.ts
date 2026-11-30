@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { takeQuota } from "@/lib/usage";
 import { getSessionUser } from "@/lib/session";
+import { logEvent } from "@/lib/events";
 
 export const runtime = "nodejs";
 
@@ -46,10 +47,14 @@ export async function POST(request: Request) {
   });
 
   if (!res.ok) {
-    console.error("[transcribe] OpenAI error", res.status, await res.text().catch(() => ""));
+    const detail = await res.text().catch(() => "");
+    console.error("[transcribe] OpenAI error", res.status, detail.slice(0, 300));
+    void logEvent("voice.transcribe_failed", `OpenAI ${res.status}`, { level: "error", meta: { type: audio.type || "unknown", bytes: audio.size } });
     return NextResponse.json({ error: "Couldn't transcribe that — try again." }, { status: 502 });
   }
 
   const data = (await res.json()) as { text?: string };
+  // Counts only (never the words), so voice problems can be traced.
+  console.log("[transcribe] ok", { bytes: audio.size, type: audio.type || "unknown", chars: (data.text ?? "").length });
   return NextResponse.json({ text: data.text ?? "" });
 }

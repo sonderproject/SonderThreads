@@ -1,6 +1,17 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import { reportVoiceIssue } from "@/lib/actions/report-voice";
+
+/** Shows the message and quietly reports it (message + browser only) so voice problems can be fixed. */
+function fail(c: { onError: (m: string) => void }, message: string) {
+  c.onError(message);
+  try {
+    void reportVoiceIssue(message, navigator.userAgent).catch(() => undefined);
+  } catch {
+    // reporting is best-effort
+  }
+}
 
 export type VoiceState = "idle" | "listening" | "transcribing";
 export type VoiceMode = "speech" | "record" | "none";
@@ -93,11 +104,11 @@ export function useVoiceInput(opts: {
     rec.onerror = (e) => {
       failed = true;
       if (e.error === "not-allowed" || e.error === "service-not-allowed") {
-        cb.current.onError("Microphone access is blocked — allow it in your browser settings.");
+        fail(cb.current, "Microphone access is blocked — allow it in your browser settings.");
       } else if (e.error === "no-speech") {
-        cb.current.onError("Didn't catch that — try again.");
+        fail(cb.current, "Didn't catch that — try again.");
       } else if (e.error !== "aborted") {
-        cb.current.onError("Voice input stopped unexpectedly — try again.");
+        fail(cb.current, "Voice input stopped unexpectedly — try again.");
       }
     };
     rec.onend = () => {
@@ -111,7 +122,7 @@ export function useVoiceInput(opts: {
       rec.start();
     } catch {
       setState("idle");
-      cb.current.onError("Couldn't start the microphone — tap the mic to try again.");
+      fail(cb.current, "Couldn't start the microphone — tap the mic to try again.");
     }
   }, [setState]);
 
@@ -133,7 +144,7 @@ export function useVoiceInput(opts: {
     } catch {
       ctx?.close().catch(() => {});
       setState("idle");
-      cb.current.onError("Microphone access is blocked — allow it for this site in your phone's settings.");
+      fail(cb.current, "Microphone access is blocked — allow it for this site in your phone's settings.");
       return;
     }
     const mimeType = ["audio/webm", "audio/mp4", "audio/aac"].find((t) => MediaRecorder.isTypeSupported?.(t));
@@ -157,6 +168,9 @@ export function useVoiceInput(opts: {
     let heardSpeech = false;
     let meterWorks = false;
     let lastLoud = Date.now();
+    // The room's own level, so "speech" means louder than the background, not a fixed loudness
+    // (a fixed bar of 6 missed normal speaking voices on laptop mics, Nov 30, 2026).
+    let floor = Infinity;
     const timer = setInterval(() => {
       const elapsed = Date.now() - startedAt;
       if (analyser && ctx?.state === "running") {
@@ -165,14 +179,16 @@ export function useVoiceInput(opts: {
         for (const v of buf) sum += (v - 128) ** 2;
         const rms = Math.sqrt(sum / buf.length);
         if (rms > 0.5) meterWorks = true;
-        if (rms > 6) {
+        if (elapsed < 400) floor = Math.min(floor, rms);
+        const bar = Math.max(2, (Number.isFinite(floor) ? floor : 1) * 2.5);
+        if (elapsed >= 400 && rms > bar) {
           heardSpeech = true;
           lastLoud = Date.now();
         }
       }
       const quietFor = Date.now() - lastLoud;
       const limit = hold ? 60_000 : meterWorks ? 60_000 : 20_000;
-      if (elapsed > limit || (meterWorks && !hold && heardSpeech && quietFor > 1500) || (meterWorks && !hold && !heardSpeech && quietFor > 6000)) {
+      if (elapsed > limit || (meterWorks && !hold && heardSpeech && quietFor > 1800) || (meterWorks && !hold && !heardSpeech && quietFor > 8000)) {
         stop();
       }
     }, 100);
@@ -187,10 +203,11 @@ export function useVoiceInput(opts: {
       stream.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
       recorder.current = null;
-      // Only trust "nothing was said" when the meter actually worked.
-      if (chunks.length === 0 || (meterWorks && !heardSpeech)) {
+      // Always send what was recorded (unless it was a stray tap): the transcriber decides whether
+      // anything was said. The meter only decides when to stop.
+      if (chunks.length === 0 || Date.now() - startedAt < 600) {
         setState("idle");
-        cb.current.onError("Didn't catch that — try again.");
+        fail(cb.current, "Didn't catch that. Tap the mic, talk, then tap it again.");
         return;
       }
       setState("transcribing");
@@ -204,12 +221,12 @@ export function useVoiceInput(opts: {
           serverUnavailable = true;
           const next = detectMode();
           setMode(next);
-          cb.current.onError(next === "speech" ? "Tap the mic again to talk." : NO_KEY_TIP);
+          fail(cb.current, next === "speech" ? "Tap the mic again to talk." : NO_KEY_TIP);
         }
-        else if (!res.ok || !data.text) cb.current.onError(data.error ?? "Couldn't transcribe that — try again.");
+        else if (!res.ok || !data.text) fail(cb.current, data.error ?? "Couldn't transcribe that — try again.");
         else cb.current.onFinal(data.text.trim());
       } catch {
-        cb.current.onError("Couldn't reach the server — check your connection.");
+        fail(cb.current, "Couldn't reach the server — check your connection.");
       } finally {
         setState("idle");
       }
@@ -225,7 +242,7 @@ export function useVoiceInput(opts: {
       const hold = options?.hold ?? false;
       if (mode === "speech") startSpeech(hold);
       else if (mode === "record") void startRecording(hold);
-      else cb.current.onError("Voice input isn't supported in this browser — use your keyboard's 🎤 key.");
+      else fail(cb.current, "Voice input isn't supported in this browser — use your keyboard's 🎤 key.");
     },
     [mode, startSpeech, startRecording],
   );
