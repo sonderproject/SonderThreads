@@ -251,7 +251,7 @@ export function cleanWorkflow(raw: unknown, ctx: WorkflowContext): Workflow {
 /** Everything a condition can look at, loaded by the runner for one person and event. */
 export type EvalContext = {
   person: { email: string | null; phone: string | null; ownerId: string; custom: Record<string, string>; listIds: string[] };
-  answers?: Record<string, string | string[] | number | boolean>;
+  answers?: Record<string, string | string[] | number | boolean | { name: string }>;
   exit?: { kind: string; reasonId: string };
   serviceId?: string | null;
 };
@@ -262,6 +262,8 @@ function valueOf(field: string, ctx: EvalContext): string | string[] | null {
     if (a === undefined || a === null || a === "") return null;
     if (Array.isArray(a)) return a.length ? a.map(String) : null;
     if (typeof a === "boolean") return a ? "yes" : null;
+    // A signature counts as "answered" (its name and drawing are never compared).
+    if (typeof a === "object") return "yes";
     return String(a);
   }
   if (field.startsWith("custom:")) return ctx.person.custom[field.slice(7)] || null;

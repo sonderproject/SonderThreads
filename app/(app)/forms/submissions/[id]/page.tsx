@@ -74,7 +74,14 @@ export default async function SubmissionPage({ params, searchParams }: { params:
             {x.answers.map((a) => (
               <div key={a.id} className="grid gap-1 py-2.5 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] sm:gap-4">
                 <dt className="text-sm text-text-muted">{a.label}</dt>
-                <dd className="whitespace-pre-line break-words text-sm text-text">{a.text || <span className="text-text-faint">No answer</span>}</dd>
+                <dd className="space-y-2 whitespace-pre-line break-words text-sm text-text">
+                  {a.signature && (
+                    // The drawn signature (a PNG data URL saved with the response); shown only here, to staff who can see this response.
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={a.signature} alt={`Signature: ${a.text}`} className="h-20 w-auto max-w-full rounded-lg border border-border-subtle bg-white p-1" />
+                  )}
+                  {a.text || <span className="text-text-faint">No answer</span>}
+                </dd>
               </div>
             ))}
           </dl>

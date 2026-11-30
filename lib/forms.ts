@@ -11,6 +11,7 @@ import {
   cleanSettings,
   displayName,
   isInputField,
+  isSignatureAnswer,
   profileFromAnswers,
   type Answers,
   type FormField,
@@ -227,7 +228,8 @@ export async function listSubmissions(filters: SubmissionFilters = {}, limit = 2
 }
 
 export type SubmissionDetail = SubmissionRow & {
-  answers: { id: string; label: string; type: string; text: string }[];
+  /** `signature`: the drawing (PNG data URL) when the person drew one; staff see it on the response page only. */
+  answers: { id: string; label: string; type: string; text: string; signature?: string | null }[];
   possibleMatches: { id: string; name: string; email: string | null; phone: string | null }[];
   reviewedBy: string | null;
   reviewedAt: string | null;
@@ -255,7 +257,10 @@ export async function getSubmission(id: string): Promise<SubmissionDetail | null
     ...toRow(r),
     answers: (r.fields ?? [])
       .filter((f) => isInputField(f.type))
-      .map((f) => ({ id: f.id, label: f.label, type: f.type, text: answerText(f, r.answers?.[f.id]) })),
+      .map((f) => {
+        const a = r.answers?.[f.id];
+        return { id: f.id, label: f.label, type: f.type, text: answerText(f, a), ...(isSignatureAnswer(a) ? { signature: a.image } : {}) };
+      }),
     possibleMatches: matches.map((m) => ({ id: m.id, name: m.display_name, email: m.email, phone: m.phone })),
     reviewedBy: r.reviewer,
     reviewedAt: r.reviewed_at,

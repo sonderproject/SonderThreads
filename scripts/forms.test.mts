@@ -96,3 +96,27 @@ test("every template is valid and asks for nothing highly sensitive", () => {
   const keys = FORM_TEMPLATES.map((t) => t.key);
   assert.equal(new Set(keys).size, keys.length);
 });
+
+test("signature: typed name required to sign, drawing optional, time from the server", async () => {
+  const { signatureImageKey } = await import("../lib/forms-shared.ts");
+  const sig = cleanDefinition([{ id: "sign001", type: "signature", label: "Signature", required: true }]);
+  const now = new Date("2026-11-30T15:04:00Z");
+  const png = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
+  const ok = validateSubmission(sig, { sign001: "  Jane   Doe ", [signatureImageKey("sign001")]: png }, now);
+  assert.deepEqual(ok.errors, {});
+  assert.deepEqual(ok.answers.sign001, { name: "Jane Doe", image: png, signedAt: "2026-11-30T15:04:00.000Z" });
+  assert.equal(validateSubmission(sig, { sign001: "Jane Doe" }, now).answers.sign001 && (validateSubmission(sig, { sign001: "Jane Doe" }, now).answers.sign001 as { image: null }).image, null);
+  assert.ok(validateSubmission(sig, {}, now).errors.sign001, "required and empty");
+  assert.ok(validateSubmission(sig, { [signatureImageKey("sign001")]: png }, now).errors.sign001, "a drawing alone isn't a signature");
+  assert.ok(validateSubmission(sig, { sign001: "Jane Doe", [signatureImageKey("sign001")]: "javascript:alert(1)" }, now).errors.sign001, "only PNG drawings");
+  assert.ok(validateSubmission(sig, { sign001: "Jane Doe", [signatureImageKey("sign001")]: "data:image/png;base64," + "A".repeat(130_000) }, now).errors.sign001, "size capped");
+  // The form post drops keys over 20 characters (app/f/[code]/actions.ts): the drawing's key always fits.
+  assert.ok(signatureImageKey("abcdefghijklmnop").length <= 20);
+});
+
+test("signature: the intake note says who signed and when, never the drawing", () => {
+  const sig = cleanDefinition([{ id: "sign001", type: "signature", label: "Signature" }]);
+  const d = profileFromAnswers(sig, { sign001: { name: "Jane Doe", image: "data:image/png;base64,AAAA", signedAt: "2026-11-30T15:04:00.000Z" } });
+  assert.deepEqual(d.noteLines, ["Signature: Signed by Jane Doe (drawn and typed) on 2026-11-30 15:04 UTC"]);
+  assert.ok(!d.noteLines.join(" ").includes("base64"));
+});

@@ -18,6 +18,7 @@ export type FormFieldType =
   | "yes_no"
   | "rating"
   | "consent"
+  | "signature"
   | "heading"
   | "info";
 
@@ -86,6 +87,7 @@ export const FIELD_TYPES: { type: FormFieldType; label: string; input: boolean }
   { type: "yes_no", label: "Yes / no", input: true },
   { type: "rating", label: "Rating (1–5)", input: true },
   { type: "consent", label: "Consent checkbox", input: true },
+  { type: "signature", label: "Signature", input: true },
   { type: "heading", label: "Section heading", input: false },
   { type: "info", label: "Information text", input: false },
 ];
@@ -246,7 +248,22 @@ export function cleanSettings(raw: unknown): FormSettings {
   };
 }
 
-export type Answer = string | string[] | boolean | number;
+/**
+ * A signature (Nov 30, 2026): the full name the person typed (always), the drawing from the
+ * signature box when they drew one (a small PNG data URL), and when the server received it.
+ * Stored only in the submission's answers: never in URLs, logs, analytics or notifications.
+ */
+export type SignatureAnswer = { name: string; image: string | null; signedAt: string };
+export const SIGNATURE_LIMITS = { nameMin: 2, nameMax: 100, imageMaxChars: 120_000 } as const;
+/** The form key the drawing is sent under, next to the typed name (`<field id>`). Kept short: keys over 20 characters are dropped. */
+export const signatureImageKey = (fieldId: string) => `${fieldId}~s`;
+const SIGNATURE_IMAGE = /^data:image\/png;base64,[A-Za-z0-9+/]+=*$/;
+
+export function isSignatureAnswer(a: unknown): a is SignatureAnswer {
+  return !!a && typeof a === "object" && !Array.isArray(a) && typeof (a as SignatureAnswer).name === "string" && typeof (a as SignatureAnswer).signedAt === "string";
+}
+
+export type Answer = string | string[] | boolean | number | SignatureAnswer;
 export type Answers = Record<string, Answer>;
 
 const EMAIL_RE = /^[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}$/i;
@@ -256,7 +273,11 @@ const EMAIL_RE = /^[^\s@<>()]+@[^\s@<>()]+\.[a-z]{2,}$/i;
  * kept; every value is typed, trimmed and length-capped. Returns per-field errors
  * (shown next to the field) instead of throwing.
  */
-export function validateSubmission(fields: FormField[], raw: Record<string, unknown>): { answers: Answers; errors: Record<string, string> } {
+export function validateSubmission(
+  fields: FormField[],
+  raw: Record<string, unknown>,
+  now: Date = new Date(),
+): { answers: Answers; errors: Record<string, string> } {
   const answers: Answers = {};
   const errors: Record<string, string> = {};
   for (const f of fields) {
@@ -344,6 +365,27 @@ export function validateSubmission(fields: FormField[], raw: Record<string, unkn
         if (v === true || text === "on" || text === "yes" || text === "true") answers[f.id] = true;
         else if (f.required) errors[f.id] = "Please check this box to continue.";
         break;
+      case "signature": {
+        // The typed full name is the signature; the drawing is optional. The time is the server's.
+        const name = text.replace(/\s+/g, " ");
+        const rawImage = raw[signatureImageKey(f.id)];
+        const image = typeof rawImage === "string" && rawImage ? rawImage : null;
+        if (!name && !image) {
+          missing();
+          if (f.required) errors[f.id] = "Please sign: type your full name.";
+          break;
+        }
+        if (name.length < SIGNATURE_LIMITS.nameMin || name.length > SIGNATURE_LIMITS.nameMax) {
+          errors[f.id] = "Type your full name to sign.";
+          break;
+        }
+        if (image && (image.length > SIGNATURE_LIMITS.imageMaxChars || !SIGNATURE_IMAGE.test(image))) {
+          errors[f.id] = "That signature couldn't be saved. Clear it and sign again.";
+          break;
+        }
+        answers[f.id] = { name, image, signedAt: now.toISOString() };
+        break;
+      }
     }
   }
   return { answers, errors };
@@ -353,6 +395,8 @@ export function validateSubmission(fields: FormField[], raw: Record<string, unkn
 export function answerText(field: FormField, a: Answer | undefined): string {
   if (a === undefined || a === null || a === "") return "";
   if (Array.isArray(a)) return a.join(", ");
+  if (isSignatureAnswer(a)) return `Signed by ${a.name}${a.image ? " (drawn and typed)" : " (typed)"} on ${a.signedAt.slice(0, 16).replace("T", " ")} UTC`;
+  if (typeof a === "object") return "";
   if (field.type === "yes_no") return a === "yes" ? "Yes" : "No";
   if (field.type === "consent") return a ? "Agreed" : "";
   if (field.type === "rating") return `${a} / 5`;

@@ -182,7 +182,8 @@ Individuals see "Meetings" and "Insights".
 - Load-tested with 300 members and 60,000 messages.
 
 ### Smart forms
-- A builder with 15 field types and ready-made templates per audience (never asks for SSN, medical or ID numbers; a test enforces it).
+- A builder with 16 field types and ready-made templates per audience (never asks for SSN, medical or ID numbers; a test enforces it).
+- **Signatures** (Nov 30, 2026): a signature field where people draw with a finger, pen or mouse (optional) and type their full name (required to sign); the server records the date and time. Staff see the drawing on the response page; the profile's intake note says "Signed by Jane Doe on …" without the drawing; Admin "Export everything" includes it. It's never in URLs, logs, analytics, notifications or emails, follows the same who-can-see rules and is wiped by the form's retention period. The builder notes which documents an electronic signature doesn't cover (wills, some medical and court documents).
 - Share by **link or QR code** (no embedding on other sites).
 - **Intake**: responses can wait for staff review, auto-create a new profile when no match exists, or do nothing. An existing profile is never overwritten; a match gets a note instead.
 - Admins and Managers see every response; Members see only responses assigned to them. Answers never appear in URLs, analytics, logs or notifications.

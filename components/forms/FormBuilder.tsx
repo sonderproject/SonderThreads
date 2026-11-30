@@ -87,7 +87,7 @@ export function FormBuilder({
     )(null);
   const add = (type: FormFieldType) => {
     const meta = FIELD_TYPES.find((t) => t.type === type)!;
-    const f: FormField = { id: newFieldId(), type, label: type === "consent" ? "I agree to be contacted about my request." : meta.label };
+    const f: FormField = { id: newFieldId(), type, label: type === "consent" ? "I agree to be contacted about my request." : type === "signature" ? "Signature" : meta.label };
     if (hasOptions(type)) f.options = ["Option 1", "Option 2"];
     change(() => setFields((fs) => [...fs, f]))(null);
     setOpen(f.id);
@@ -230,6 +230,14 @@ export function FormBuilder({
                             className="input"
                           />
                         </label>
+                        {f.type === "signature" && (
+                          <p className="rounded-xl bg-bg-raised p-3 text-xs text-text-muted">
+                            People type their full name and can also draw a signature; the date and time are saved with it. You&apos;ll see it on the
+                            response and in exports, never in alerts or emails. An electronic signature works for most agreements (consent,
+                            waivers, intake) under US law, but not for everything: wills, some medical and court documents need a different kind
+                            of signature. Check with your advisor if unsure.
+                          </p>
+                        )}
                         {hasOptions(f.type) && (
                           <label className="block space-y-1 text-sm">
                             <span className="text-text-muted">Options, one per line</span>

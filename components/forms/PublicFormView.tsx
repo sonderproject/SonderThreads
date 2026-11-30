@@ -3,6 +3,7 @@
 import { useState, useTransition } from "react";
 import { submitPublicForm } from "@/app/f/[code]/actions";
 import { isInputField, type FormField } from "@/lib/forms-shared";
+import { SignatureField } from "@/components/forms/SignatureField";
 
 const BUSY: Record<string, string> = {
   busy: "Too many answers from this network just now. Please try again in a little while.",
@@ -92,6 +93,8 @@ export function FieldInput({ f, error, disabled = false }: { f: FormField; error
       </fieldset>
     );
   }
+
+  if (f.type === "signature") return <SignatureField f={f} error={error} disabled={disabled} />;
 
   if (f.type === "consent") {
     return (
