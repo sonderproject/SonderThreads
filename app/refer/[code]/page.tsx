@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/marketing/PoweredBy";
 import type { Metadata } from "next";
 import { FormMemory } from "@/components/referrals/FormMemory";
 import { ReferralServicePicker } from "@/components/referrals/ReferralServicePicker";
@@ -243,16 +244,12 @@ export default async function ReferPage({
             )}
           </>
         )}
-        <p className="text-center text-xs text-text-faint">
-          {/* New tab, so a half-filled form is never lost. */}
-          <a href="/welcome?utm_source=referral&utm_medium=page&utm_campaign=referral-footer" target="_blank" rel="noopener" className="hover:text-text">
-            Referrals by Surfdesk
-          </a>
-          {" · "}
+        <PoweredBy source="referral">
+          <span aria-hidden>·</span>
           <a href="/privacy" className="hover:underline">
             Privacy
           </a>
-        </p>
+        </PoweredBy>
       </main>
     </div>
   );

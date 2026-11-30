@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { track } from "@vercel/analytics";
+import { withCampaign } from "@/components/landing/CampaignLinks";
 import { TRY_IT_COPY, saveTried, tryCommand, type TryAudience, type TryResult } from "@/lib/try-it";
 
 
@@ -35,7 +36,7 @@ export function TryIt({ page, signupHref, audience = "home" }: { page: string; s
   const save = () => {
     saveTried(runs.map((r) => r.said).reverse());
     track("Try It Save", { page, items: runs.length });
-    router.push(signupHref);
+    router.push(withCampaign(signupHref));
   };
 
   return (

@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/marketing/PoweredBy";
 import type { Metadata } from "next";
 import { FormMemory } from "@/components/referrals/FormMemory";
 import { submitBooking } from "@/lib/actions/booking";
@@ -136,11 +137,7 @@ export default async function BookPage({ params, searchParams }: { params: Promi
                 Book it
               </button>
             </form>
-            <p className="text-center text-xs text-text-faint">
-              <a href="/get-started?utm_source=booking&utm_medium=page" className="hover:text-text">
-                Booking by Surfdesk
-              </a>
-            </p>
+            <PoweredBy source="booking" />
           </>
         )}
       </main>

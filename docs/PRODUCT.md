@@ -236,6 +236,7 @@ Every step a new person takes was designed to remove effort without losing commi
 - **Price on first visit** instead of during sign-up; the getting-started checklist and sample data turn effort into small wins.
 - **Lifecycle emails** (through Resend): welcome, a day-3 tip that fits how they use it (paused until a mailing address is set), trial ending, trial ended (data still there), payment failed.
 - **Attribution**: every sign-up and paid conversion is tracked per landing page and ad campaign, so the owner sees which page brings paying customers.
+- **"Powered by Surfdesk"**: a quiet badge under every public booking page, smart form and referral page our customers share. It opens the homepage in a new tab (so a half-filled form is never lost) with `?ref=booking|form|referral`, which becomes the sign-up's campaign tags (medium "powered_by"), so Growth shows sign-ups that came from customers' shared pages.
 
 ---
 

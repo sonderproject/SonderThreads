@@ -1,3 +1,4 @@
+import { PoweredBy } from "@/components/marketing/PoweredBy";
 import type { Metadata } from "next";
 import { PublicFormView } from "@/components/forms/PublicFormView";
 import { publicForm, recordView, startStamp } from "@/lib/forms-intake";
@@ -43,12 +44,7 @@ export default async function PublicFormPage({ params }: { params: Promise<{ cod
             stamp={startStamp(form.id)}
           />
         )}
-        <p className="text-center text-xs text-text-faint">
-          Powered by{" "}
-          <a href="/" className="hover:text-text">
-            Surfdesk
-          </a>
-        </p>
+        <PoweredBy source="form" />
       </main>
     </div>
   );
