@@ -3,7 +3,7 @@ import { buildParsePrompt, buildSummaryPrompt, coerceParsedCommand, coerceSummar
 
 const MODEL = "gpt-4o-mini";
 
-async function chatJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
+export async function chatJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) throw new Error("OPENAI_API_KEY is not set");
 

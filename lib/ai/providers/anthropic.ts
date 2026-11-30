@@ -3,7 +3,7 @@ import { buildParsePrompt, buildSummaryPrompt, coerceParsedCommand, coerceSummar
 
 const MODEL = "claude-haiku-4-5-20251001";
 
-async function completeJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
+export async function completeJson(systemPrompt: string, userPrompt: string): Promise<unknown> {
   const apiKey = process.env.ANTHROPIC_API_KEY;
   if (!apiKey) throw new Error("ANTHROPIC_API_KEY is not set");
 

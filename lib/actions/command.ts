@@ -20,6 +20,8 @@ import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
 import { calendarInviteCandidates, saveCalendarInvite } from "@/lib/calendar-invites";
 import { detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
+import { planWithAi } from "@/lib/ai/planner";
+import type { PlanAction, PersonRef } from "@/lib/ai/planner-shared";
 import { extractDate } from "@/lib/ai/date";
 import { getTimeZone } from "@/lib/timezone";
 import { dayKey } from "@/lib/tz";
@@ -220,14 +222,28 @@ export async function executeCommand(input: string, tzOffset = 0): Promise<Comma
 
   if (/^invite\b/i.test(trimmed)) return openInviteDraft(calendarInviteCommand(trimmed, tzOffset));
   const segments = splitCommands(trimmed);
-  if (segments.length <= 1) return executeOne(segments[0] ?? trimmed, tzOffset);
 
+  // Say anything: with AI on, the whole sentence becomes a short list of checked actions
+  // (lib/ai/planner-shared.ts). "Ana - haircut" style service logging stays instant and free.
+  const usesAi = process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic";
+  let aiTried = false;
+  if (usesAi && !(segments.length <= 1 && (await serviceCommand(trimmed)))) {
+    aiTried = true;
+    if (await takeQuota(await requireUserId(), "ai.command")) {
+      const [context, services] = await Promise.all([loadParserContext(tzOffset), listServices().catch(() => [])]);
+      const plan = await planWithAi(trimmed, { ...context, services: services.map((s) => s.name) });
+      if (plan) return runPlan(plan, tzOffset, services);
+    }
+  }
+
+  // Built-in rules: AI off, over the usage cap, or the AI call failed.
+  if (segments.length <= 1) return executeOne(segments[0] ?? trimmed, tzOffset, aiTried);
   const results: CommandResult[] = [];
-  for (const segment of segments) results.push(await executeOne(segment, tzOffset));
+  for (const segment of segments) results.push(await executeOne(segment, tzOffset, aiTried));
   return { kind: "batch", results };
 }
 
-async function executeOne(trimmed: string, tzOffset: number): Promise<CommandResult> {
+async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Promise<CommandResult> {
   const svc = await serviceCommand(trimmed);
   if (svc) {
     const at = svc.match.daysAgo ? new Date(Date.now() - svc.match.daysAgo * 86_400_000).toISOString() : null;
@@ -243,9 +259,9 @@ async function executeOne(trimmed: string, tzOffset: number): Promise<CommandRes
   const special = await runMeetingIntent(trimmed, context, tzOffset);
   if (special) return special;
   // AI costs per call: within the user's cap it reads the sentence; past it, the free built-in parser does.
-  const usesAi = process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic";
+  const usesAi = !skipAi && (process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic");
   const parsed =
-    usesAi && !(await takeQuota(await requireUserId(), "ai.command"))
+    !usesAi || !(await takeQuota(await requireUserId(), "ai.command"))
       ? await fallbackProvider.parse(trimmed, context)
       : await parseCommand(trimmed, context);
 
@@ -430,4 +446,110 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
     console.error("[command] meeting recap failed", err);
     return { kind: "error", message: err instanceof Error ? err.message : "Something went wrong saving that." };
   }
+}
+
+/** Runs the checked actions from the AI planner, one by one; each reports what it did. */
+async function runPlan(actions: PlanAction[], tzOffset: number, services: Service[]): Promise<CommandResult> {
+  const timezone = await getTimeZone();
+  const userId = await requireUserId();
+  const when = (iso: string) =>
+    new Date(iso).toLocaleString("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  // Only the user's own People: an id from the plan came from their list; a name is looked up or added.
+  const personId = async (ref: PersonRef | null, create: boolean): Promise<string | null> => {
+    if (!ref) return null;
+    if (ref.id) return ref.id;
+    if (create) return (await findOrCreatePersonByName(ref.name)).person.id;
+    return (await findPersonByName(ref.name))?.id ?? null;
+  };
+
+  if (actions.length === 1 && actions[0].type === "search") {
+    const results = await searchAll(actions[0].query);
+    return { kind: "search_results", query: actions[0].query, results };
+  }
+
+  const results: CommandResult[] = [];
+  for (const a of actions) {
+    try {
+      switch (a.type) {
+        case "note": {
+          const id = await personId(a.person, true);
+          await createNote({ content: a.text, personId: id, tzOffset });
+          const match = id ? matchOutcome(a.text, await listOutcomes().catch(() => [])) : null;
+          results.push({
+            kind: "confirmation",
+            message: id ? `✓ Note on ${a.person!.name}` : "✓ Note saved",
+            href: id ? `/people/${id}` : "/notes",
+            ...(match && id ? { outcome: { personId: id, outcomeId: match.id, name: match.name } } : {}),
+          });
+          break;
+        }
+        case "task": {
+          const id = await personId(a.person, false);
+          const task = await createTask({ title: a.title, personId: id, dueAt: a.due, recurrence: a.repeat });
+          results.push({
+            kind: "confirmation",
+            message: `✓ ${a.due ? "Reminder" : "Task"}: ${a.title}${a.due ? ` (${when(a.due)})` : ""}${a.repeat ? ` ↻ ${a.repeat}` : ""}`,
+            href: `/tasks#${task.id}`,
+          });
+          break;
+        }
+        case "event": {
+          // The user's own event: nobody is invited or emailed.
+          await saveCalendarInvite(userId, { title: a.title, description: null, location: null, startsAt: a.start, endsAt: a.end, timezone, internalIds: [], personIds: [] });
+          results.push({ kind: "confirmation", message: `✓ Calendar: ${a.title}, ${when(a.start)}`, href: `/calendar?date=${dayKey(a.start, timezone)}` });
+          break;
+        }
+        case "visit": {
+          const id = (await personId(a.person, true))!;
+          const service = a.service ? services.find((s) => s.name.toLowerCase() === a.service!.toLowerCase()) ?? null : null;
+          await createCheckIn({ personId: id, serviceId: service?.id ?? null, amountCents: a.amountCents, checkedInAt: a.when });
+          const amount = a.amountCents ?? service?.priceCents ?? null;
+          results.push({
+            kind: "confirmation",
+            message: `✓ Logged ${service ? service.name : "a meeting"} with ${a.person.name}${amount !== null ? ` (${formatMoney(amount)})` : ""}`,
+            href: `/people/${id}`,
+          });
+          break;
+        }
+        case "add_person": {
+          const { person, created } = await findOrCreatePersonByName(a.name);
+          const patch = { ...(a.email && !person.email ? { email: a.email } : {}), ...(a.phone && !person.phone ? { phone: a.phone } : {}) };
+          if (Object.keys(patch).length) await updatePerson(person.id, patch);
+          results.push({ kind: "confirmation", message: created ? `✓ Added ${person.display_name}` : `${person.display_name} is already in People`, href: `/people/${person.id}` });
+          break;
+        }
+        case "status": {
+          const id = (await personId(a.person, true))!;
+          await updatePerson(id, { [a.field]: a.text });
+          results.push({ kind: "confirmation", message: `✓ ${a.person.name}: ${a.field === "next_action" ? "next step" : "status"} updated`, href: `/people/${id}` });
+          break;
+        }
+        case "list_add": {
+          const { list } = await findOrCreateListByName(a.list, false);
+          await addNamesToList(list.id, list.is_group, a.items);
+          results.push({ kind: "confirmation", message: `✓ Added ${a.items.join(", ")} to ${list.name}`, href: `/lists/${list.id}` });
+          break;
+        }
+        case "list_create": {
+          try {
+            const list = await createList({ name: a.list, isGroup: a.isGroup });
+            results.push({ kind: "confirmation", message: `✓ ${a.isGroup ? "Group" : "List"} "${list.name}" created`, href: `/lists/${list.id}`, listName: list.name });
+          } catch {
+            results.push({ kind: "confirmation", message: `"${a.list}" already exists` });
+          }
+          break;
+        }
+        case "search": {
+          const res = await searchAll(a.query);
+          results.push({ kind: "search_results", query: a.query, results: res });
+          break;
+        }
+      }
+    } catch (err) {
+      unstable_rethrow(err);
+      console.error("[command] plan action failed", a.type, err instanceof Error ? err.message : err);
+      results.push({ kind: "error", message: err instanceof Error ? err.message : "One step couldn't be saved." });
+    }
+  }
+  return results.length === 1 ? results[0] : { kind: "batch", results };
 }
