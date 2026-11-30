@@ -55,6 +55,7 @@ function getPool(): Pool {
   let cleanedConnectionString = connectionString;
   let isLocal = connectionString.startsWith("/");
   let explicitTls = false;
+  let verifyFull = false;
   let directTls = false;
   let tlsHost: string | undefined;
   let ca = process.env.POSTGRES_CA_CERT?.replace(/\\n/g, "\n");
@@ -80,6 +81,7 @@ function getPool(): Pool {
     if (host !== configuredHost) url.searchParams.set("host", host);
     isLocal = socket || ["localhost", "127.0.0.1", "::1"].includes(host.toLowerCase());
     const sslMode = option("sslmode");
+    verifyFull = sslMode === "verify-full";
     directTls = option("sslnegotiation") === "direct";
     explicitTls = directTls || Boolean(sslMode && sslMode !== "disable") || ["true", "1"].includes(option("ssl") ?? "");
     const rootCertPath = option("sslrootcert");
@@ -96,7 +98,12 @@ function getPool(): Pool {
     cleanedConnectionString = url.toString();
   }
 
-  const ssl: ConnectionOptions = { rejectUnauthorized: true, ca, cert, key };
+  // Preserve connectivity for deployed provider poolers until their CA is
+  // configured. Other destinations and explicit verification stay strict.
+  const providerHost = tlsHost?.toLowerCase().replace(/\.$/, "") ?? "";
+  const hostedProvider = /^(?:db\.[a-z0-9]+\.supabase\.co|[a-z0-9-]+\.pooler\.supabase\.com|[a-z0-9-]+(?:\.[a-z0-9-]+)*\.neon\.tech)$/.test(providerHost);
+  const legacyTrust = hostedProvider && !ca && !cert && !key && !verifyFull;
+  const ssl: ConnectionOptions = { rejectUnauthorized: !legacyTrust, ca, cert, key };
   if (tlsHost) {
     // pg omits SNI for IPs. Check the configured identity even in that case.
     const hostname = tlsHost;
