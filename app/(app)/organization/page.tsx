@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { OpenDetailsForHash } from "@/components/ui/OpenDetailsForHash";
 import { ORG_KINDS, ORG_KINDS_SAME } from "@/lib/terms";
 import { OrgKindText } from "@/components/org/OrgKindText";
 import { SeatSummary } from "@/components/org/SeatSummary";
@@ -131,6 +132,8 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
     ),
     (await q<OrgInfo>(`select name, phone, email, website, address, about, extract(epoch from logo_updated_at)::bigint::text as logo_version, referral_code, referral_enabled, kind, join_token_hash is not null as team_link_on, join_domains from organizations where id = $1`, [m.orgId]))[0],
   ]);
+  const ADVANCED_KEYS = ["referral-settings", "referral-on", "referral-off", "referral-new", "kind", "member-rules", "hours", "no-hours", "slot", "limits", "timezone"];
+  const advancedOpen = ADVANCED_KEYS.includes(saved ?? "") || ADVANCED_KEYS.includes(error ?? "");
   const active = members.filter((x) => x.active);
   const myDomain = emailDomain(members.find((x) => x.user_id === userId)?.email ?? "");
   const suggestedDomains = info?.join_domains?.join(", ") || (PUBLIC_EMAIL_DOMAINS.has(myDomain) ? "" : myDomain);
@@ -327,47 +330,6 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
         </ul>
       </section>
 
-      <section id="referrals" className="scroll-mt-20 space-y-3">
-        <h2 className="section-label">Referral link</h2>
-        <div className="card space-y-3 p-4">
-          <p className="text-sm text-text-muted">
-            Send this link to other departments and partners. They fill in the client&apos;s details, the services they
-            need, notes and an appointment time, plus their own name, department and email, with no account needed. Referrals land in{" "}
-            <Link href="/referrals/partners" className="text-accent hover:underline">
-              Referrals
-            </Link>{" "}
-            and admins get a notification.
-          </p>
-          {info?.referral_enabled && info.referral_code ? (
-            <>
-              <CopyText value={`${appUrl()}/refer/${info.referral_code}`} />
-              <div className="flex flex-wrap gap-2">
-                <form action={setReferralLink}>
-                  <input type="hidden" name="enabled" value="0" />
-                  <button type="submit" className={btn}>
-                    Turn off
-                  </button>
-                </form>
-                <form action={newReferralLink}>
-                  <button type="submit" className={btn}>
-                    Make a new link
-                  </button>
-                </form>
-              </div>
-              <p className="text-xs text-text-faint">Making a new link stops the old one from working.</p>
-            </>
-          ) : (
-            <form action={setReferralLink}>
-              <input type="hidden" name="enabled" value="1" />
-              <button type="submit" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-bg hover:bg-accent-dim">
-                Turn on referral link
-              </button>
-            </form>
-          )}
-        </div>
-        <ReferralSettingsCard settings={referralSettings} />
-      </section>
-
       <section className="space-y-3">
         <h2 className="section-label">Invites</h2>
         {seats.purchased !== null && (
@@ -447,6 +409,57 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
             </div>
           </form>
         </div>
+      </section>
+
+      {/* Rarely needed tools, folded so the page starts with the team (Nov 30, 2026). Opens by itself when a link points into it. */}
+      <details id="advanced" open={advancedOpen} className="group scroll-mt-20 space-y-8">
+        <summary className="cursor-pointer list-none rounded-2xl border border-border p-4 hover:bg-bg-hover">
+          <span className="text-base font-semibold text-text">Advanced settings</span>{" "}
+          <span aria-hidden className="inline-block text-text-muted transition-transform group-open:rotate-90">
+            ›
+          </span>
+          <span className="block text-sm text-text-muted">Partner referral link, export everything, Member data rules and organization type.</span>
+        </summary>
+        <div className="space-y-8 pt-6">
+      <section id="referrals" className="scroll-mt-20 space-y-3">
+        <h2 className="section-label">Referral link</h2>
+        <div className="card space-y-3 p-4">
+          <p className="text-sm text-text-muted">
+            Send this link to other departments and partners. They fill in the client&apos;s details, the services they
+            need, notes and an appointment time, plus their own name, department and email, with no account needed. Referrals land in{" "}
+            <Link href="/referrals/partners" className="text-accent hover:underline">
+              Referrals
+            </Link>{" "}
+            and admins get a notification.
+          </p>
+          {info?.referral_enabled && info.referral_code ? (
+            <>
+              <CopyText value={`${appUrl()}/refer/${info.referral_code}`} />
+              <div className="flex flex-wrap gap-2">
+                <form action={setReferralLink}>
+                  <input type="hidden" name="enabled" value="0" />
+                  <button type="submit" className={btn}>
+                    Turn off
+                  </button>
+                </form>
+                <form action={newReferralLink}>
+                  <button type="submit" className={btn}>
+                    Make a new link
+                  </button>
+                </form>
+              </div>
+              <p className="text-xs text-text-faint">Making a new link stops the old one from working.</p>
+            </>
+          ) : (
+            <form action={setReferralLink}>
+              <input type="hidden" name="enabled" value="1" />
+              <button type="submit" className="rounded-full bg-accent px-4 py-2 text-sm font-semibold text-bg hover:bg-accent-dim">
+                Turn on referral link
+              </button>
+            </form>
+          )}
+        </div>
+        <ReferralSettingsCard settings={referralSettings} />
       </section>
 
       <section id="export" className="scroll-mt-20 space-y-3">
@@ -552,6 +565,9 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           </div>
         </form>
       </section>
+        </div>
+      </details>
+      <OpenDetailsForHash />
     </div>
   );
 }

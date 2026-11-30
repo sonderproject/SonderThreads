@@ -7,16 +7,17 @@ export type ReferralsTab = "pipeline" | "program" | "crm" | "partners";
  * and Partner referrals (other agencies sending clients through /refer/<code>; Admins).
  */
 export function ReferralsTabs({ current, orgName, isAdmin, counts }: { current: ReferralsTab; orgName: string; isAdmin: boolean; counts?: { pipeline?: number; partners?: number } }) {
+  // Everyday tabs up front; the Admin-only extras sit to the side as "Advanced" (Nov 30, 2026).
   const tabs: { key: ReferralsTab; href: string; label: string; badge?: number }[] = [
-    { key: "pipeline", href: "/referrals", label: "Pipeline & rewards", badge: counts?.pipeline },
-    { key: "program", href: "/referrals?tab=program", label: "Program & share" },
-    ...(isAdmin
-      ? ([
-          { key: "crm", href: "/referrals?tab=crm", label: "CRM sync" },
-          { key: "partners", href: "/referrals/partners", label: "Partner referrals", badge: counts?.partners },
-        ] as const)
-      : []),
+    { key: "pipeline", href: "/referrals", label: "Referrals & rewards", badge: counts?.pipeline },
+    { key: "program", href: "/referrals?tab=program", label: "Your link & offer" },
   ];
+  const advanced: { key: ReferralsTab; href: string; label: string; badge?: number }[] = isAdmin
+    ? [
+        { key: "crm", href: "/referrals?tab=crm", label: "Connect your CRM" },
+        { key: "partners", href: "/referrals/partners", label: "Partner referrals", badge: counts?.partners },
+      ]
+    : [];
   return (
     <div className="space-y-4">
       <div className="space-y-1">
@@ -38,6 +39,22 @@ export function ReferralsTabs({ current, orgName, isAdmin, counts }: { current: 
           </Link>
         ))}
       </nav>
+      {advanced.length > 0 && (
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-text-muted">
+          <span className="text-xs uppercase tracking-[0.15em] text-text-faint">Advanced</span>
+          {advanced.map((t) => (
+            <Link
+              key={t.key}
+              href={t.href}
+              aria-current={t.key === current ? "page" : undefined}
+              className={t.key === current ? "font-semibold text-accent" : "hover:text-accent hover:underline"}
+            >
+              {t.label}
+              {t.badge ? <span className="ml-1 tabular-nums">({t.badge})</span> : null}
+            </Link>
+          ))}
+        </p>
+      )}
     </div>
   );
 }
