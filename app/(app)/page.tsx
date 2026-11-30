@@ -23,6 +23,8 @@ import { getCalendarMonth } from "@/lib/actions/calendar";
 import { buildWeeks } from "@/lib/calendar-utils";
 import { getTimeZone } from "@/lib/timezone";
 import { dateParts, dayKey } from "@/lib/tz";
+import { StartMyDay } from "@/components/home/StartMyDay";
+import { appointmentsToday, pendingAppointments } from "@/lib/actions/day";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   const terms = await getTerms();
@@ -32,7 +34,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const todayKey = dayKey(new Date(), timeZone);
   const { year, month } = dateParts(new Date(), timeZone);
 
-  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn] = await Promise.all([
+  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn, apptsToday, pending] = await Promise.all([
     listPeople(),
     listTasks(),
     listRecentNotes(6),
@@ -41,12 +43,18 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     getWelcome(),
     getPendingInvites(),
     hasSampleData(),
+    appointmentsToday().catch(() => 0),
+    pendingAppointments().catch(() => []),
   ]);
 
   const peopleById = new Map(people.map((c) => [c.id, c]));
   const openTasks = tasks.filter((t) => !t.completed);
   const todayTasks = openTasks.filter((t) => t.due_at && dayKey(t.due_at, timeZone) <= todayKey);
   const recentPeople = people.filter((p) => !p.exited_on).slice(0, 5);
+  const overdueCount = openTasks.filter((t) => t.due_at && dayKey(t.due_at, timeZone) < todayKey).length;
+  const birthdaysToday = people
+    .filter((p) => !p.exited_on && p.birthday && p.birthday.slice(5, 10) === todayKey.slice(5, 10))
+    .map((p) => ({ id: p.id, name: p.display_name }));
 
   const eventDays = new Set<number>();
   for (const task of monthTasks) {
@@ -65,6 +73,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {welcome && <WelcomeChecklist steps={welcome} />}
       {/* The sample-data offer is on People and Team, not Home; Home shows just the "remove sample data" note when it is loaded. */}
       {sampleIn && <SampleData mode="loaded" />}
+      <StartMyDay appointments={apptsToday} overdue={overdueCount} birthdays={birthdaysToday} pending={pending} />
       <section>
         <CommandBar />
         <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />

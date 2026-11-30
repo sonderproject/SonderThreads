@@ -2224,4 +2224,17 @@ create table if not exists public.calendar_rsvp_limits (
 alter table public.calendar_rsvp_limits enable row level security;
 revoke all on public.calendar_rsvp_limits from public;
 create index if not exists calendar_rsvp_limits_hour_idx on public.calendar_rsvp_limits (hour);
+
+-- "Did it happen?" (lib/actions/day.ts): one answer per appointment and person, so we only ask once. Server-only.
+create table if not exists appointment_outcomes (
+  user_id uuid not null references users(id) on delete cascade,
+  source text not null check (source in ('booking', 'invite')),
+  source_id uuid not null,
+  person_id uuid not null,
+  outcome text not null check (outcome in ('happened', 'no_show', 'dismissed')),
+  check_in_id uuid,
+  created_at timestamptz not null default now(),
+  primary key (source, source_id, person_id)
+);
+alter table appointment_outcomes enable row level security;
 `;
