@@ -77,7 +77,7 @@ export default async function TeamPage() {
               Activity log →
             </Link>
             {newReferrals > 0 && (
-              <Link href="/referrals" className="inline-block text-sm font-medium text-accent hover:underline">
+              <Link href="/referrals/partners" className="inline-block text-sm font-medium text-accent hover:underline">
                 {newReferrals} new {newReferrals === 1 ? "referral" : "referrals"} →
               </Link>
             )}

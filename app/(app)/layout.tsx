@@ -122,7 +122,15 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
   // "Keep me signed in for 30 days" chosen at sign-in on this device wins over the account's setting.
   const deviceRemember = rememberChoice((await cookies()).get(REMEMBER_COOKIE)?.value);
   const [referralCount, messageCount] = await Promise.all([
-    membership?.active && membership.role === "admin" ? countNewReferrals(membership.orgId).catch(() => 0) : Promise.resolve(null),
+    // Referrals (Admins and Managers): new friend referrals (Surfdesk Referrals) plus, for Admins, new partner referrals.
+    membership?.active && membership.role !== "case_manager"
+      ? Promise.all([
+          membership.role === "admin" ? countNewReferrals(membership.orgId).catch(() => 0) : Promise.resolve(0),
+          queryOne<{ n: number }>(`select count(*)::int as n from customer_referrals where org_id = $1 and status = 'submitted'`, [membership.orgId])
+            .then((r) => r?.n ?? 0)
+            .catch(() => 0),
+        ]).then(([a, b]) => a + b)
+      : Promise.resolve(null),
     membership?.active
       ? requireUserId()
           .then((userId) =>

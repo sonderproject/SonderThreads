@@ -317,6 +317,8 @@ async function eventDetails(kind: string, refId: string) {
   }
   if (kind === "person_exited") return queryOne<{ kind: string; reason_id: string; person_id: string }>(`select kind, reason_id, person_id from person_exits where id = $1`, [refId]);
   if (kind === "check_in") return queryOne<{ service_id: string | null; person_id: string }>(`select service_id, person_id from check_ins where id = $1 and deleted_at is null`, [refId]);
+  // Surfdesk Referrals: the person is the referred friend (once they're in People).
+  if (kind === "referral_converted") return queryOne<{ person_id: string | null }>(`select referred_person_id as person_id from customer_referrals where id = $1`, [refId]);
   return {};
 }
 

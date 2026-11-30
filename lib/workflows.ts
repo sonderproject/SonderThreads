@@ -189,6 +189,13 @@ export async function previewWorkflow(s: FormScope, wf: Workflow): Promise<Previ
       [scope],
     );
     for (const r of rows) items.push({ personId: r.person_id, extra: { serviceId: r.service_id } });
+  } else if (t.type === "referral_converted") {
+    const rows = await query<{ person_id: string }>(
+      `select c.referred_person_id as person_id from customer_referrals c join people p on p.id = c.referred_person_id
+        where ${personScope} and c.reward_earned_at > now() - interval '30 days' limit 200`,
+      [scope],
+    );
+    for (const r of rows) items.push({ personId: r.person_id, extra: {} });
   } else {
     const c = timeCandidates(t);
     if (c) {

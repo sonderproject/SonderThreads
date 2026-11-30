@@ -33,7 +33,8 @@ export function normalizeCalendarUrl(raw: string): string | null {
   return url.toString();
 }
 
-function isPublicAddress(ip: string): boolean {
+/** Is this a public internet address (not private, loopback, link-local, carrier NAT or multicast)? */
+export function isPublicAddress(ip: string): boolean {
   if (net.isIPv4(ip)) {
     const [a, b] = ip.split(".").map(Number);
     if (a === 10 || a === 127 || a === 0) return false;
@@ -52,7 +53,7 @@ function isPublicAddress(ip: string): boolean {
 }
 
 /** DNS lookup that refuses non-public addresses, so the check holds for the address actually connected to. */
-const safeLookup: net.LookupFunction = (hostname, options, callback) => {
+export const safeLookup: net.LookupFunction = (hostname, options, callback) => {
   dns.lookup(hostname, { ...options, all: true }, (err, addresses) => {
     if (err) return callback(err, "", 0);
     const list = addresses as dns.LookupAddress[];

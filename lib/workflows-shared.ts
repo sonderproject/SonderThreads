@@ -8,13 +8,14 @@
  * billing, run scripts or call webhooks.
  */
 
-export type TriggerType = "form_submitted" | "person_added" | "person_exited" | "check_in" | "no_contact" | "birthday" | "date_field";
+export type TriggerType = "form_submitted" | "person_added" | "person_exited" | "check_in" | "referral_converted" | "no_contact" | "birthday" | "date_field";
 
 export type Trigger =
   | { type: "form_submitted"; formId: string }
   | { type: "person_added" }
   | { type: "person_exited" }
   | { type: "check_in" }
+  | { type: "referral_converted" }
   | { type: "no_contact"; days: number }
   | { type: "birthday"; days: number }
   | { type: "date_field"; fieldId: string; days: number };
@@ -53,6 +54,7 @@ export const TRIGGERS: { type: TriggerType; label: string; hint: string; time: b
   { type: "person_added", label: "A person is added", hint: "Typed in, from a form or a referral. Imports and sample data are skipped.", time: false },
   { type: "person_exited", label: "A person is exited", hint: "When someone is marked as exited.", time: false },
   { type: "check_in", label: "A visit is logged", hint: "Each time a visit, check-in or meeting is recorded.", time: false },
+  { type: "referral_converted", label: "A referral earns its reward", hint: "When a referred friend's first visit is logged, or your CRM marks the referral converted.", time: false },
   { type: "no_contact", label: "No contact for a while", hint: "Once per quiet spell: runs again only after new activity.", time: true },
   { type: "birthday", label: "A birthday is coming up", hint: "Once a year per person.", time: true },
   { type: "date_field", label: "A date field is reached", hint: "Uses one of your custom date fields, once per date.", time: true },
@@ -141,6 +143,7 @@ export function cleanWorkflow(raw: unknown, ctx: WorkflowContext): Workflow {
     case "person_added":
     case "person_exited":
     case "check_in":
+    case "referral_converted":
       trigger = { type: t.type };
       break;
     case "no_contact":
@@ -396,6 +399,8 @@ export function describeTrigger(t: Trigger, names: { forms: Record<string, strin
       return "When a person is exited";
     case "check_in":
       return "When a visit is logged";
+    case "referral_converted":
+      return "When a referral earns its reward";
     case "no_contact":
       return `When someone has had no contact for ${t.days} days`;
     case "birthday":

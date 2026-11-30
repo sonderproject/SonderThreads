@@ -162,7 +162,7 @@ export async function submitReferral(formData: FormData): Promise<void> {
             type: "referral",
             title: `New referral: ${first} ${last.charAt(0)}.`,
             body: `From ${referrer}, ${dept}. ${when ? `Appointment ${when}.` : waitlisted ? "Fully booked: needs the next opening." : ""}`.trim(),
-            href: `/referrals#r-${savedId}`,
+            href: `/referrals/partners#r-${savedId}`,
             channels: ["push"],
           }).catch((err) => console.error("[referrals] notify failed", err)),
         ),
@@ -295,7 +295,7 @@ export async function setReferralLink(formData: FormData): Promise<void> {
     [on, newCode(), orgId],
   );
   revalidatePath("/organization");
-  revalidatePath("/referrals");
+  revalidatePath("/referrals/partners");
   redirect(`/organization?saved=${on ? "referral-on" : "referral-off"}#referrals`);
 }
 
@@ -333,7 +333,7 @@ async function loadNew(orgId: string, id: string): Promise<Referral> {
        from referrals where id = $1 and org_id = $2 and status = 'new'`,
     [id, orgId],
   );
-  if (!r) redirect("/referrals?error=gone");
+  if (!r) redirect("/referrals/partners?error=gone");
   return r!;
 }
 
@@ -380,9 +380,9 @@ export async function acceptReferral(formData: FormData): Promise<void> {
     [person.id, userId, r.id],
   );
   await query(`update tasks set person_id = $1, updated_at = now() where referral_id = $2 and deleted_at is null`, [person.id, r.id]);
-  revalidatePath("/referrals");
+  revalidatePath("/referrals/partners");
   revalidatePath("/people");
-  redirect(`/referrals?saved=accepted&person=${person.id}`);
+  redirect(`/referrals/partners?saved=accepted&person=${person.id}`);
 }
 
 /** Already a client: attaches the referral to an existing organization client. */
@@ -395,15 +395,15 @@ export async function matchReferral(formData: FormData): Promise<void> {
     `select id from people where id = $1 and org_id = $2 and deleted_at is null`,
     [personId, orgId],
   );
-  if (!person) redirect("/referrals?error=match");
+  if (!person) redirect("/referrals/partners?error=match");
   await addReferralNote(userId, person!.id, r);
   await query(
     `update referrals set status = 'matched', person_id = $1, handled_by = $2, handled_at = now() where id = $3`,
     [person!.id, userId, r.id],
   );
   await query(`update tasks set person_id = $1, updated_at = now() where referral_id = $2 and deleted_at is null`, [person!.id, r.id]);
-  revalidatePath("/referrals");
-  redirect(`/referrals?saved=matched&person=${person!.id}`);
+  revalidatePath("/referrals/partners");
+  redirect(`/referrals/partners?saved=matched&person=${person!.id}`);
 }
 
 /** Decline, with an optional reason kept in the log. */
@@ -418,6 +418,6 @@ export async function declineReferral(formData: FormData): Promise<void> {
   );
   // The time slot frees up; the appointment comes off admins' calendars.
   await query(`update tasks set deleted_at = now() where referral_id = $1 and completed = false and deleted_at is null`, [r.id]);
-  revalidatePath("/referrals");
-  redirect("/referrals?saved=declined");
+  revalidatePath("/referrals/partners");
+  redirect("/referrals/partners?saved=declined");
 }

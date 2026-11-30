@@ -22,7 +22,7 @@ export function CampaignLinks() {
 }
 
 /** "Powered by Surfdesk" on customers' public pages (components/marketing/PoweredBy.tsx) links here with ?ref=. */
-const POWERED_BY = new Set(["booking", "form", "referral"]);
+const POWERED_BY = new Set(["booking", "form", "referral", "referral_widget", "referral-program"]);
 
 /** The campaign tags this visit arrived with: an ad's own tags, or ?ref= from a "Powered by Surfdesk" badge. */
 export function campaignTags(search: string): [string, string][] {

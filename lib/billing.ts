@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { ORG_TRIAL_PEOPLE_LIMIT } from "@/lib/trial-limits";
+import { GRACE_DAYS, LEGACY_ORG_TRIAL_DAYS, ORG_CARD_TRIALS_FROM, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS, ORG_TRIAL_PEOPLE_LIMIT } from "@/lib/trial-limits";
+export { GRACE_DAYS, ORG_CARD_TRIALS_FROM, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS } from "@/lib/trial-limits";
 import { isOwnerAccount } from "@/lib/owner";
 import Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
@@ -19,13 +20,11 @@ import { MIN_ORG_SEATS, orgPriceTiersMatch, seatsAfterAdding } from "@/lib/prici
  */
 
 export const INDIVIDUAL_TRIAL_DAYS = 7;
-export const ORG_TRIAL_DAYS = 14;
 /**
  * Organizations created from this moment start their 14-day trial with a card
  * on Stripe (one free trial per card, like individuals). Older ones keep the
  * 30-day, no-card trial they signed up with.
  */
-export const ORG_CARD_TRIALS_FROM = new Date("2026-11-12T09:00:00Z");
 /**
  * Business without a card (owner's decision, Nov 30, 2026): organizations from ORG_CARD_TRIALS_FROM
  * that never added a card get a 14-day trial without one, from creation (or from this moment for
@@ -33,9 +32,7 @@ export const ORG_CARD_TRIALS_FROM = new Date("2026-11-12T09:00:00Z");
  * function org_trial_limited): ORG_TRIAL_PEOPLE_LIMIT people, ORG_TRIAL_FORM_LIMIT form responses,
  * no backup restore and no Admin "Export everything". Adding a card keeps the days left.
  */
-export const ORG_NO_CARD_FROM = new Date("2026-11-30T12:00:00Z");
 export { ORG_TRIAL_PEOPLE_LIMIT, ORG_TRIAL_FORM_LIMIT } from "@/lib/trial-limits";
-const LEGACY_ORG_TRIAL_DAYS = 30;
 /**
  * Individuals: from this moment the 7-day trial needs no card (it starts at
  * sign-up, or now for anyone who signed up earlier and never added one). Until
@@ -44,7 +41,6 @@ const LEGACY_ORG_TRIAL_DAYS = 30;
  */
 export const INDIVIDUAL_NO_CARD_FROM = new Date("2026-11-12T10:00:00Z");
 export const TRIAL_IMPORT_LIMIT = 25;
-export const GRACE_DAYS = 14;
 export const PRICES = {
   individual: "threads_individual_monthly",
   // Stripe lookup key from before the rename to Surfdesk: keep it, live subscriptions use this price.

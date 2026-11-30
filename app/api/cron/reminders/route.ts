@@ -10,6 +10,7 @@ import { runAutomations } from "@/lib/automations";
 import { purgeExpiredSubmissions } from "@/lib/forms-intake";
 import { runWorkflows } from "@/lib/workflows-run";
 import { runScheduledReports } from "@/lib/reports-run";
+import { sendReferralWebhooks } from "@/lib/referral-webhook";
 
 export const dynamic = "force-dynamic";
 
@@ -92,8 +93,13 @@ export async function GET(request: NextRequest) {
     console.error("[cron/reminders] form retention failed", err);
     return 0;
   });
+  // Surfdesk Referrals: signed webhooks to organizations' own CRMs (lib/referral-webhook.ts).
+  const referralHooks = await sendReferralWebhooks().catch((err) => {
+    console.error("[cron/reminders] referral webhooks failed", err);
+    return 0;
+  });
   await heartbeat("cron_reminders_at");
-  return NextResponse.json({ reminded: due.length, summaries, stuck, emails, automated, workflows, reports, purged });
+  return NextResponse.json({ reminded: due.length, summaries, stuck, emails, automated, workflows, reports, purged, referralHooks });
 }
 
 /**

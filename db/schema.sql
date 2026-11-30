@@ -737,3 +737,168 @@ alter table check_ins add column if not exists payment_link_url text;
 alter table check_ins add column if not exists paid_at timestamptz;
 alter table check_ins add column if not exists paid_cents int check (paid_cents is null or paid_cents >= 0);
 create unique index if not exists check_ins_payment_link_idx on check_ins (payment_link_id) where payment_link_id is not null;
+
+-- Surfdesk Referrals (Nov 30, 2026; lib/referrals-program.ts). A business's or nonprofit's customers
+-- send friends through a public link (/r/<org_code>) or a personal advocate link (/r/<org_code>/<token>).
+-- Separate from partner-agency referrals (the referrals table, /refer/<code>). One program per
+-- organization. Free tier: 1 program, 10 referrals a calendar month, badge always on; Business adds
+-- unlimited referrals, advocate links, CRM webhooks and the conversion API (lib/org-plan.ts decides).
+create table if not exists referral_programs (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null unique references organizations(id) on delete cascade,
+  org_code text not null unique check (org_code ~ '^[a-z0-9][a-z0-9-]{2,39}$'),
+  enabled boolean not null default true,
+  headline text not null default 'Refer a friend' check (length(headline) between 1 and 120),
+  description text check (description is null or length(description) <= 600),
+  referrer_reward_label text check (referrer_reward_label is null or length(referrer_reward_label) <= 80),
+  referred_offer_label text check (referred_offer_label is null or length(referred_offer_label) <= 80),
+  milestone_type text not null default 'first_visit' check (milestone_type in ('first_visit', 'manual')),
+  show_branding boolean not null default true,
+  webhook_url text check (webhook_url is null or (webhook_url like 'https://%' and length(webhook_url) <= 500)),
+  webhook_secret text,
+  webhook_contacts boolean not null default false,
+  api_key_hash text unique,
+  api_key_hint text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+alter table referral_programs enable row level security;
+
+create table if not exists referral_advocates (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references organizations(id) on delete cascade,
+  person_id uuid not null unique references people(id) on delete cascade,
+  advocate_token text not null unique check (length(advocate_token) between 16 and 64),
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists referral_advocates_org_idx on referral_advocates (org_id);
+create index if not exists referral_advocates_created_by_idx on referral_advocates (created_by);
+alter table referral_advocates enable row level security;
+
+create table if not exists customer_referrals (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references organizations(id) on delete cascade,
+  program_id uuid references referral_programs(id) on delete set null,
+  advocate_person_id uuid references people(id) on delete set null,
+  referrer_name text check (referrer_name is null or length(referrer_name) between 1 and 120),
+  referrer_contact text check (referrer_contact is null or length(referrer_contact) <= 200),
+  first_name text not null check (length(first_name) between 1 and 80),
+  last_name text check (last_name is null or length(last_name) <= 80),
+  email text check (email is null or length(email) <= 254),
+  phone text check (phone is null or length(phone) <= 40),
+  note text check (note is null or length(note) <= 1000),
+  referred_person_id uuid references people(id) on delete set null,
+  status text not null default 'submitted' check (status in ('submitted', 'accepted', 'reward_earned', 'reward_redeemed', 'declined')),
+  source text not null default 'link' check (source in ('link', 'advocate', 'staff')),
+  handled_by uuid references users(id) on delete set null,
+  accepted_at timestamptz,
+  reward_earned_at timestamptz,
+  reward_redeemed_at timestamptz,
+  ip_hash text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists customer_referrals_org_idx on customer_referrals (org_id, created_at desc);
+create index if not exists customer_referrals_status_idx on customer_referrals (org_id, status);
+create index if not exists customer_referrals_referred_idx on customer_referrals (referred_person_id) where referred_person_id is not null;
+create index if not exists customer_referrals_advocate_idx on customer_referrals (advocate_person_id) where advocate_person_id is not null;
+create index if not exists customer_referrals_program_idx on customer_referrals (program_id);
+create index if not exists customer_referrals_handled_by_idx on customer_referrals (handled_by);
+create index if not exists customer_referrals_ip_idx on customer_referrals (ip_hash, created_at desc);
+alter table customer_referrals enable row level security;
+
+-- Webhook outbox: sent by the 5-minute job (and right away when possible), one retry. Server-only.
+create table if not exists referral_webhook_events (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid not null references organizations(id) on delete cascade,
+  referral_id uuid references customer_referrals(id) on delete cascade,
+  event text not null check (event in ('referral.submitted', 'referral.reward_earned', 'referral.test')),
+  attempts int not null default 0,
+  sent_at timestamptz,
+  failed_at timestamptz,
+  last_error text,
+  created_at timestamptz not null default now()
+);
+create index if not exists referral_webhook_events_todo_idx on referral_webhook_events (created_at) where sent_at is null and failed_at is null;
+create index if not exists referral_webhook_events_org_idx on referral_webhook_events (org_id);
+create index if not exists referral_webhook_events_referral_idx on referral_webhook_events (referral_id);
+alter table referral_webhook_events enable row level security;
+
+-- People on a referral (the advocate, the friend once added) must belong to the referral's organization.
+create or replace function customer_referrals_same_org() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if new.advocate_person_id is not null and not exists (select 1 from people p where p.id = new.advocate_person_id and p.org_id = new.org_id) then
+    raise exception 'That person belongs to another organization.' using errcode = 'P0001';
+  end if;
+  if new.referred_person_id is not null and not exists (select 1 from people p where p.id = new.referred_person_id and p.org_id = new.org_id) then
+    raise exception 'That person belongs to another organization.' using errcode = 'P0001';
+  end if;
+  if new.program_id is not null and not exists (select 1 from referral_programs g where g.id = new.program_id and g.org_id = new.org_id) then
+    raise exception 'That program belongs to another organization.' using errcode = 'P0001';
+  end if;
+  new.updated_at := now();
+  return new;
+end $$;
+drop trigger if exists customer_referrals_same_org on customer_referrals;
+create trigger customer_referrals_same_org before insert or update on customer_referrals for each row execute function customer_referrals_same_org();
+
+create or replace function referral_advocates_same_org() returns trigger language plpgsql security definer set search_path = public as $$
+begin
+  if not exists (select 1 from people p where p.id = new.person_id and p.org_id = new.org_id) then
+    raise exception 'That person belongs to another organization.' using errcode = 'P0001';
+  end if;
+  return new;
+end $$;
+drop trigger if exists referral_advocates_same_org on referral_advocates;
+create trigger referral_advocates_same_org before insert or update on referral_advocates for each row execute function referral_advocates_same_org();
+
+-- Automations can listen for a referral earning its reward.
+alter table automation_events drop constraint if exists automation_events_kind_check;
+alter table automation_events add constraint automation_events_kind_check
+  check (kind in ('form_submitted', 'person_added', 'person_exited', 'check_in', 'referral_converted'));
+
+-- First visit → reward earned: when a visit is logged for someone who came in through an accepted
+-- referral (and the program counts the first visit), the reward is earned. Works for every way a
+-- visit is logged (the form, the command box, the kiosk). Queues automations and the webhook.
+create or replace function check_ins_referral_reward() returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  r record;
+begin
+  if new.deleted_at is not null or new.org_id is null then return null; end if;
+  for r in
+    update customer_referrals c set status = 'reward_earned', reward_earned_at = now()
+      from referral_programs g
+     where c.referred_person_id = new.person_id and c.org_id = new.org_id and c.status = 'accepted'
+       and g.id = c.program_id and g.milestone_type = 'first_visit'
+    returning c.id, c.org_id, c.handled_by, c.referred_person_id, g.webhook_url
+  loop
+    perform queue_automation_event('referral_converted', coalesce(r.handled_by, new.user_id), r.org_id, r.referred_person_id, r.id);
+    if r.webhook_url is not null then
+      insert into referral_webhook_events (org_id, referral_id, event) values (r.org_id, r.id, 'referral.reward_earned');
+    end if;
+  end loop;
+  return null;
+end $$;
+drop trigger if exists check_ins_referral_reward on check_ins;
+create trigger check_ins_referral_reward after insert on check_ins for each row execute function check_ins_referral_reward();
+
+-- Activity log: program edits (field names only, never the secret), advocate links, referral changes.
+drop trigger if exists referral_programs_audit on referral_programs;
+create trigger referral_programs_audit after insert or update on referral_programs for each row execute function audit_client_change();
+drop trigger if exists referral_advocates_audit on referral_advocates;
+create trigger referral_advocates_audit after insert or delete on referral_advocates for each row execute function audit_client_change();
+drop trigger if exists customer_referrals_audit on customer_referrals;
+create trigger customer_referrals_audit after update on customer_referrals for each row execute function audit_client_change();
+
+do $$
+begin
+  -- Programs hold the webhook secret and API key hash: server-only, no API policy at all.
+  -- Referrals and advocate links: readable through the API only by the organization's Admins and Managers.
+  if not exists (select 1 from pg_policies where tablename = 'customer_referrals' and policyname = 'managers read') then
+    create policy "managers read" on customer_referrals for select to authenticated using (app_private.app_org_manager(org_id));
+  end if;
+  if not exists (select 1 from pg_policies where tablename = 'referral_advocates' and policyname = 'org read') then
+    create policy "org read" on referral_advocates for select to authenticated using (app_private.app_org_viewer(org_id));
+  end if;
+end $$;

@@ -333,7 +333,7 @@ export default async function OrganizationPage({ searchParams }: { searchParams:
           <p className="text-sm text-text-muted">
             Send this link to other departments and partners. They fill in the client&apos;s details, the services they
             need, notes and an appointment time, plus their own name, department and email, with no account needed. Referrals land in{" "}
-            <Link href="/referrals" className="text-accent hover:underline">
+            <Link href="/referrals/partners" className="text-accent hover:underline">
               Referrals
             </Link>{" "}
             and admins get a notification.

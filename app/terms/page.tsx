@@ -167,6 +167,31 @@ export default function TermsPage() {
         </ul>
       </LegalSection>
 
+      <LegalSection title="Surfdesk Referrals" id="referrals">
+        <ul>
+          <li>
+            <strong>Your program, your rewards:</strong> referral offers and rewards are between your organization and your
+            clients. Surfdesk provides the link, page and tracking; we aren&apos;t a party to any offer and don&apos;t pay or
+            guarantee rewards. You&apos;re responsible for following the rules that apply to you, including limits some
+            industries place on referral rewards (for example health-care anti-kickback, fee-splitting and patient-inducement
+            rules), consumer-protection and advertising laws, and getting any permission needed before contacting a referred
+            person.
+          </li>
+          <li>
+            <strong>Free plan:</strong> any organization can run one referral program with up to 10 referrals a calendar
+            month, free, including after its trial ends. Referral pages on the free plan show &quot;Powered by Surfdesk&quot;.
+            When the monthly limit is reached, new referrals are paused until the next month. We may change free-plan limits
+            with notice.
+          </li>
+          <li>
+            <strong>Webhooks and the conversion API (Business):</strong> an Admin can send referral events to an address they
+            choose, optionally including the referred person&apos;s name, email and phone, and can let another system mark
+            referrals converted with an API key. You&apos;re responsible for the systems you connect, for keeping the signing
+            secret and API key private, and for how those systems handle the data we send to them.
+          </li>
+        </ul>
+      </LegalSection>
+
       <LegalSection title="Other systems you use">
         <p>
           Surfdesk is a work and organizing tool. It doesn&apos;t replace any official system of record (such as
