@@ -16,7 +16,7 @@ import { DirectoryProvider } from "@/components/command/Directory";
 import { TeamProvider } from "@/components/messages/TeamContext";
 import { BellIcon, DownloadIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
 import { NavMenu } from "@/components/nav/NavMenu";
-import { isActive, navModel } from "@/lib/nav";
+import { isActive, navModel, type NavTools } from "@/lib/nav";
 
 
 
@@ -33,7 +33,10 @@ export function AppShell({
   showOwner = false,
   business = false,
   canExport = true,
+  tools,
 }: {
+  /** Business: which optional Workspace tools show (lib/workspace-tools.ts). */
+  tools?: NavTools;
   /** Organization Members can't download data unless an Admin allows it (lib/member-policy.ts). */
   canExport?: boolean;
   /** Organization accounts (Business): Workspace menu with forms, automations and team tools (lib/plan.ts). */
@@ -57,7 +60,7 @@ export function AppShell({
 }) {
   const terms = useTerms();
   const pathname = usePathname();
-  const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, terms: { checkIns: terms.checkIns, impact: terms.impact } });
+  const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, tools, terms: { checkIns: terms.checkIns, impact: terms.impact } });
 
   return (
     <DirectoryProvider value={{ people, lists }}>
@@ -150,7 +153,7 @@ export function AppShell({
             <div className="nav-glow-line" aria-hidden />
           </header>
           <main className="pb-tabbar mx-auto max-w-4xl px-4 pt-5 sm:px-6 sm:py-6">{children}</main>
-          <MobileNav people={people} showTeam={showTeam} showImpact={showImpact} referralCount={referralCount} messageCount={messageCount} showOwner={showOwner} business={business} canExport={canExport} />
+          <MobileNav people={people} showTeam={showTeam} showImpact={showImpact} referralCount={referralCount} messageCount={messageCount} showOwner={showOwner} business={business} canExport={canExport} tools={tools} />
           <SearchPalette />
         </div>
       </UndoProvider>

@@ -160,6 +160,10 @@ Individuals see "Meetings" and "Insights".
 
 ## 4. Business tools (organizations)
 
+### Keeping it simple (Nov 30, 2026)
+- The **Workspace menu** shows Visits/Check-ins, Lists and Team, plus Forms, Automations, Messages and Referrals only once they're in use (or something is waiting there). **All tools** (`/tools`, last item in the menu) lists every tool with a one-line description, an "Add to menu" / "Hide from menu" button and links to set-up-once items in Settings. Hiding a tool never deletes anything; each person picks their own menu.
+- **Settings** is grouped: You, Your work, Organization & billing, Data & help, with Outcomes & exits, Programs and Custom fields folded under Advanced, and a search box that finds any section ("password", "card", "import").
+
 ### Team, roles and invites
 - Three roles, shown as **Admin**, **Manager** and **Member**:
   - **Admin** runs the organization: staff, roles, billing, settings, exports.

@@ -902,3 +902,6 @@ begin
     create policy "org read" on referral_advocates for select to authenticated using (app_private.app_org_viewer(org_id));
   end if;
 end $$;
+
+-- Workspace menu choices (lib/workspace-tools.ts): {"forms": true, "referrals": false, ...}; null = decide by use.
+alter table user_settings add column if not exists workspace_tools jsonb;

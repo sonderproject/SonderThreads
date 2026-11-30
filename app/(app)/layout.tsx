@@ -18,6 +18,7 @@ import { getUserSettings } from "@/lib/settings";
 import { getMembership } from "@/lib/org";
 import { countNewReferrals } from "@/lib/referrals";
 import { unreadMessageCount } from "@/lib/messages";
+import { workspaceTools } from "@/lib/workspace-tools-server";
 import { billingEnabled, getAccess } from "@/lib/billing";
 import { BillingBanner } from "@/components/billing/BillingBanner";
 import { pendingAgreements } from "@/lib/actions/legal";
@@ -121,7 +122,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
   const policy = await getMemberPolicy();
   // "Keep me signed in for 30 days" chosen at sign-in on this device wins over the account's setting.
   const deviceRemember = rememberChoice((await cookies()).get(REMEMBER_COOKIE)?.value);
-  const [referralCount, messageCount] = await Promise.all([
+  const [referralCount, messageCount, tools] = await Promise.all([
     // Referrals (Admins and Managers): new friend referrals (Surfdesk Referrals) plus, for Admins, new partner referrals.
     membership?.active && membership.role !== "case_manager"
       ? Promise.all([
@@ -144,6 +145,12 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
           )
           .catch(() => 0)
       : Promise.resolve(null),
+    // Workspace menu: optional tools show once in use or turned on at /tools (lib/workspace-tools.ts).
+    membership?.active
+      ? requireUserId()
+          .then((userId) => workspaceTools(userId, membership.orgId))
+          .catch(() => undefined)
+      : Promise.resolve(undefined),
   ]);
   return (
     <TimeZoneProvider timeZone={timeZone}>
@@ -160,6 +167,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       showOwner={showOwner}
       business={Boolean(membership?.active)}
       canExport={policy.canExport}
+      tools={tools}
     >
       {access && billingEnabled() && <BillingBanner access={access} />}
       {showOwner && app.maintenanceOn && (

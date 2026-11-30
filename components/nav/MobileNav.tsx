@@ -1,6 +1,6 @@
 "use client";
 
-import { isActive as navActive, navModel } from "@/lib/nav";
+import { isActive as navActive, navModel, type NavTools } from "@/lib/nav";
 
 import { runPageAdd } from "@/components/nav/page-add";
 import { useTerms } from "@/components/TermsProvider";
@@ -44,7 +44,10 @@ export function MobileNav({
   showOwner = false,
   business = false,
   canExport = true,
+  tools,
 }: {
+  /** Business: which optional Workspace tools show (lib/workspace-tools.ts). */
+  tools?: NavTools;
   business?: boolean;
   canExport?: boolean;
   messageCount?: number | null;
@@ -61,7 +64,7 @@ export function MobileNav({
   const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const holding = useRef(false);
   // Everything not on the bottom bar (Home, People, Tasks, check-ins), from the same model as the top bar.
-  const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, terms: { checkIns: terms.checkIns, impact: terms.impact } });
+  const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, tools, terms: { checkIns: terms.checkIns, impact: terms.impact } });
   const moreLinks = [...nav.primary, ...nav.menu.items]
     .filter((l) => !["/", "/people", "/tasks", "/check-ins"].includes(l.href))
     .map((l) => ({ href: l.href, label: l.badge ? `${l.label} (${l.badge > 99 ? "99+" : l.badge})` : l.label }))

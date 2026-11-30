@@ -10,6 +10,7 @@ import { settingsSectionVisible } from "@/lib/plan";
 import { UpgradeCard } from "@/components/settings/UpgradeCard";
 import { SettingsHashRedirect } from "@/components/settings/SettingsHashRedirect";
 import { SignOutButton } from "@/components/settings/SettingsSections";
+import { SettingsMenu } from "@/components/settings/SettingsMenu";
 
 /** Settings: a short menu; each section opens on its own page (/settings/<section>). */
 export default async function SettingsPage({
@@ -47,19 +48,9 @@ export default async function SettingsPage({
         </Link>
       )}
 
-      <nav aria-label="Settings sections" className="card divide-y divide-border-subtle overflow-hidden">
-        {SETTINGS_SECTIONS.filter((s) => settingsSectionVisible(s.slug, business) && (s.slug !== "payments" || paymentsEnabled())).map((s) => (
-          <Link key={s.slug} href={`/settings/${s.slug}`} className="flex items-center justify-between gap-3 p-4 hover:bg-bg-hover">
-            <span className="min-w-0">
-              <span className="block text-base text-text">{s.title}</span>
-              <span className="block text-xs text-text-muted">{s.hint}</span>
-            </span>
-            <span className="text-lg text-text-faint" aria-hidden>
-              ›
-            </span>
-          </Link>
-        ))}
-      </nav>
+      <SettingsMenu
+        sections={SETTINGS_SECTIONS.filter((s) => settingsSectionVisible(s.slug, business) && (s.slug !== "payments" || paymentsEnabled()))}
+      />
 
       {!business && !owner && <UpgradeCard />}
 

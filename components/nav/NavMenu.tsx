@@ -57,7 +57,7 @@ export function NavMenu({ label, items, badge }: { label: string; items: NavItem
               key={i.href}
               href={i.href}
               aria-current={isActive(pathname, i) ? "page" : undefined}
-              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${isActive(pathname, i) ? "bg-accent-soft text-accent" : "text-text hover:bg-bg-hover"}`}
+              className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${isActive(pathname, i) ? "bg-accent-soft text-accent" : i.muted ? "mt-1 border-t border-border-subtle text-text-muted hover:bg-bg-hover" : "text-text hover:bg-bg-hover"}`}
             >
               {i.label}
               {i.badge ? <span className="tag tag-u">{count(i.badge)}</span> : null}

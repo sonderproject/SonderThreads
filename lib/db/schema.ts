@@ -1320,6 +1320,8 @@ begin
     alter table user_settings drop column owner_passcode_hash;
   end if;
 end $$;
+-- Workspace menu choices (lib/workspace-tools.ts): {"forms": true, "referrals": false, ...}; null = decide by use.
+alter table user_settings add column if not exists workspace_tools jsonb;
 
 -- Team messages (lib/messages.ts): chats between members of the same organization.
 -- Channels are open to every active member; direct and group chats only to the

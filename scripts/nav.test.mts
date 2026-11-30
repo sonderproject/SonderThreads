@@ -39,3 +39,12 @@ test("settings sections follow the plan", () => {
   assert.equal(settingsSectionVisible("booking", false), true);
   assert.equal(settingsSectionVisible("services", false), true);
 });
+
+test("Workspace shows optional tools only once in use or turned on, and always when something is waiting", () => {
+  const use = { forms: false, automations: true, messages: false, referrals: false };
+  const n = navModel({ ...base, business: true, showTeam: true, messageCount: 0, referralCount: 0, tools: { prefs: { referrals: true }, use }, terms: { checkIns: "Visits", impact: "Insights" } });
+  assert.deepEqual(n.menu.items.map((i) => i.href), ["/check-ins", "/lists", "/automations", "/referrals", "/team", "/tools"]);
+  const hidden = navModel({ ...base, business: true, messageCount: 2, referralCount: 0, tools: { prefs: { messages: false, automations: false }, use }, terms: { checkIns: "Visits", impact: "Insights" } });
+  assert.ok(hidden.menu.items.some((i) => i.href === "/messages"), "unread messages show even when hidden");
+  assert.ok(!hidden.menu.items.some((i) => i.href === "/automations"));
+});
