@@ -225,6 +225,15 @@ export default function TermsPage() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Calendar invitations" id="invitations">
+        <p>
+          You can invite contacts to events from Surfdesk, and we email the invitation on your behalf with your email address
+          as the organizer. Only invite people who expect to hear from you and whose contact details you&apos;re allowed to
+          use, and don&apos;t use invitations to advertise or send bulk messages. We limit how many invitations an account can
+          send and may stop sending for accounts that misuse them.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Text messages">
         <p>
           If you opt in to text reminders, you agree to receive them at the number you provide. Message frequency varies.
