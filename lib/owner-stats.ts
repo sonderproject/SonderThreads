@@ -269,6 +269,9 @@ export async function healthChecks() {
     email_failed_24h: number;
     last_webhook: string | null;
     webhook_failed_24h: number;
+    last_connect: string | null;
+    connect_failed_24h: number;
+    connected_accounts: number;
     last_cron: string | null;
     errors_24h: number;
     db_bytes: string;
@@ -277,6 +280,9 @@ export async function healthChecks() {
             (select count(*)::int from app_events where kind = 'email.failed' and created_at > now() - interval '24 hours') as email_failed_24h,
             (select value from app_meta where key = 'stripe_webhook_at') as last_webhook,
             (select count(*)::int from app_events where kind in ('stripe.webhook_failed', 'stripe.bad_signature') and created_at > now() - interval '24 hours') as webhook_failed_24h,
+            (select value from app_meta where key = 'stripe_connect_webhook_at') as last_connect,
+            (select count(*)::int from app_events where kind in ('stripe.connect_webhook_failed', 'stripe.connect_bad_signature') and created_at > now() - interval '24 hours') as connect_failed_24h,
+            (select count(*)::int from stripe_connections where charges_enabled) as connected_accounts,
             (select value from app_meta where key = 'cron_reminders_at') as last_cron,
             (select count(*)::int from app_events where level = 'error' and created_at > now() - interval '24 hours') as errors_24h,
             pg_database_size(current_database())::text as db_bytes`,

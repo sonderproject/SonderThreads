@@ -1,3 +1,4 @@
+import { paymentsEnabled } from "@/lib/payments";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { requireUserId } from "@/lib/current-user";
@@ -47,7 +48,7 @@ export default async function SettingsPage({
       )}
 
       <nav aria-label="Settings sections" className="card divide-y divide-border-subtle overflow-hidden">
-        {SETTINGS_SECTIONS.filter((s) => settingsSectionVisible(s.slug, business)).map((s) => (
+        {SETTINGS_SECTIONS.filter((s) => settingsSectionVisible(s.slug, business) && (s.slug !== "payments" || paymentsEnabled())).map((s) => (
           <Link key={s.slug} href={`/settings/${s.slug}`} className="flex items-center justify-between gap-3 p-4 hover:bg-bg-hover">
             <span className="min-w-0">
               <span className="block text-base text-text">{s.title}</span>

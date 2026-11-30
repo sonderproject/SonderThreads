@@ -43,8 +43,11 @@ export function CheckInsBrowser({
   hasParams,
   canExport = true,
   programs = [],
+  payments = false,
 }: {
   programs?: { id: string; name: string }[];
+  /** Payment links are on and Stripe is connected (lib/payments.ts). */
+  payments?: boolean;
   /** Organization Members download only if an Admin allows it (lib/member-policy.ts). */
   canExport?: boolean;
   services?: Service[];
@@ -286,7 +289,7 @@ export function CheckInsBrowser({
                     </h3>
                     <div className="divide-y divide-border-subtle card">
                       {day.items.map((c) => (
-                        <CheckInRow key={c.id} checkIn={c} />
+                        <CheckInRow key={c.id} checkIn={c} payments={payments} />
                       ))}
                     </div>
                   </div>
@@ -315,7 +318,7 @@ export function CheckInsBrowser({
                     <div className="border-t border-border-subtle">
                       <div className="divide-y divide-border-subtle">
                         {day.items.map((c) => (
-                          <CheckInRow key={c.id} checkIn={c} />
+                          <CheckInRow key={c.id} checkIn={c} payments={payments} />
                         ))}
                       </div>
                       <div className="border-t border-border-subtle px-4 py-2 text-right">

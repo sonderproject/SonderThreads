@@ -764,7 +764,13 @@ function Totals({ data, checkInsWord, showChange, periodName, business, followUp
             value={data.extra.valueCents}
             display={formatMoney(data.extra.valueCents)}
             prev={data.prevExtra.valueCents}
-            hint={data.extra.valueCents > 0 ? "From the prices in Settings → Services" : "Add prices in Settings → Services to see this"}
+            hint={
+              data.extra.paidCents + data.extra.unpaidCents > 0
+                ? `${formatMoney(data.extra.paidCents)} paid · ${formatMoney(data.extra.unpaidCents)} unpaid`
+                : data.extra.valueCents > 0
+                  ? "From the prices in Settings → Services"
+                  : "Add prices in Settings → Services to see this"
+            }
             {...t}
           />
           {data.extra.referrals !== null ? (

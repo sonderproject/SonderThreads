@@ -124,8 +124,10 @@ async function kpisFor(run: Run, counts: Run, col: Col, scopeId: string, tz: str
 
 /** Services, value, referrals and bookings for a period (counts only). */
 async function extraFor(run: Run, counts: Run, col: Col, scopeId: string, tz: string, from: string, to: string, g: Prog): Promise<ExtraTotals> {
-  const [svc] = await run<{ n: number; value: number }>(
-    `select count(*) filter (where service_id is not null)::int as n, coalesce(sum(amount_cents), 0)::int as value
+  const [svc] = await run<{ n: number; value: number; paid: number; unpaid: number }>(
+    `select count(*) filter (where service_id is not null)::int as n, coalesce(sum(amount_cents), 0)::int as value,
+            coalesce(sum(coalesce(paid_cents, amount_cents)) filter (where payment_status = 'paid'), 0)::int as paid,
+            coalesce(sum(amount_cents) filter (where payment_status in ('unpaid', 'link_sent')), 0)::int as unpaid
        from check_ins where ${col} = $1 and deleted_at is null${g.visit("")}
         and (checked_in_at at time zone $2)::date between $3::date and $4::date`,
     [scopeId, tz, from, to],
@@ -147,7 +149,14 @@ async function extraFor(run: Run, counts: Run, col: Col, scopeId: string, tz: st
           and (b.starts_at at time zone $2)::date between $3::date and $4::date`,
     [scopeId, tz, from, to],
   );
-  return { servicesProvided: svc?.n ?? 0, valueCents: svc?.value ?? 0, referrals: refs ? refs.n : null, bookings: book?.n ?? 0 };
+  return {
+    servicesProvided: svc?.n ?? 0,
+    valueCents: svc?.value ?? 0,
+    referrals: refs ? refs.n : null,
+    bookings: book?.n ?? 0,
+    paidCents: svc?.paid ?? 0,
+    unpaidCents: svc?.unpaid ?? 0,
+  };
 }
 
 export async function computeMetrics(

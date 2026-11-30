@@ -709,3 +709,31 @@ end $$;
 
 -- A scheduled report can cover one program (Programs & grants, Nov 30, 2026).
 alter table report_schedules add column if not exists program_id uuid references programs(id) on delete set null;
+
+-- Payment links on visits (Nov 30, 2026; lib/payments.ts). A business or individual connects their own
+-- Stripe account (Stripe Connect: their full Stripe dashboard, they pay Stripe's fees, Stripe covers
+-- losses). One connection per organization (its Admins manage it) or per individual. Server-only table.
+create table if not exists stripe_connections (
+  id uuid primary key default gen_random_uuid(),
+  org_id uuid references organizations(id) on delete cascade,
+  user_id uuid references users(id) on delete cascade,
+  stripe_account_id text not null unique,
+  charges_enabled boolean not null default false,
+  details_submitted boolean not null default false,
+  created_by uuid references users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check ((org_id is null) <> (user_id is null))
+);
+create unique index if not exists stripe_connections_owner_idx on stripe_connections (coalesce(org_id, user_id));
+create index if not exists stripe_connections_user_id_idx on stripe_connections (user_id);
+create index if not exists stripe_connections_created_by_idx on stripe_connections (created_by);
+alter table stripe_connections enable row level security;
+
+-- A visit with a price can carry a payment link; the Connect webhook marks it paid.
+alter table check_ins add column if not exists payment_status text check (payment_status in ('unpaid', 'link_sent', 'paid'));
+alter table check_ins add column if not exists payment_link_id text;
+alter table check_ins add column if not exists payment_link_url text;
+alter table check_ins add column if not exists paid_at timestamptz;
+alter table check_ins add column if not exists paid_cents int check (paid_cents is null or paid_cents >= 0);
+create unique index if not exists check_ins_payment_link_idx on check_ins (payment_link_id) where payment_link_id is not null;

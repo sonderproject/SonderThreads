@@ -1,3 +1,4 @@
+import { canSendPaymentLinks } from "@/lib/payments";
 import Link from "next/link";
 import { getMemberPolicy } from "@/lib/member-policy";
 import { formatMoney } from "@/lib/money";
@@ -110,6 +111,7 @@ export default async function PersonProfilePage({
   if (!person) notFound();
   // Programs & grants: organization clients only (lib/programs.ts).
   const [programs, personPrograms] = person.org_id && membership?.active ? await Promise.all([listPrograms(), programsForPerson(person.id)]) : [[], []];
+  const paymentLinks = await canSendPaymentLinks();
   const canTagPrograms = Boolean(membership?.active && (membership.role !== "case_manager" || person.user_id === me));
 
   const openTasks = tasks.filter((t) => !t.completed);
@@ -257,7 +259,7 @@ export default async function PersonProfilePage({
           ) : (
             <div className="divide-y divide-border-subtle card">
               {checkIns.map((c) => (
-                <CheckInRow key={c.id} checkIn={c} showPerson={false} showDay />
+                <CheckInRow key={c.id} checkIn={c} showPerson={false} showDay payments={paymentLinks} />
               ))}
             </div>
           )}

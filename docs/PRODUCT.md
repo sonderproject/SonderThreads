@@ -121,6 +121,12 @@ Individuals see "Meetings" and "Insights".
 - A list of what you offer, with optional prices. Feeds visit logging and revenue on reports. Organizations get a starter list from their line of work at sign-up.
 - Each service has its own page: everyone who received it in a date range (default the last 12 months), with dates.
 
+### Payment links on visits (built Nov 30, 2026; off until Stripe Connect is set up)
+- Settings → Payments: connect your own Stripe account (Stripe's own sign-up; your full Stripe dashboard; you pay Stripe's standard card fees; Surfdesk takes nothing). In an organization, Admins connect one account for everyone.
+- On any visit with a price: "Get payment link" makes a one-time Stripe payment link for that amount and opens your phone's share sheet (or copies it) to text or email. Only the service name goes to Stripe, never the client's name or notes. The money goes straight to your Stripe account.
+- Status on each visit: Link sent → Paid (automatically when the customer pays, through a signed Stripe webhook), or "Mark paid" for cash. Insights shows paid and unpaid revenue.
+- Safeguards: a separate webhook with its own secret; a payment event can only mark a visit whose link was made on that same Stripe account; rate-limited (30 links an hour); connections are server-only; every connect, link and payment is logged, and the owner Health page shows connected accounts and webhook failures.
+
 ### Booking link
 - A public page (`/book/<code>`) where anyone can pick a time. Only free times are offered: not already booked and not overlapping your timed tasks. Each booking finds or adds the person and puts the appointment on your task list.
 - You set the open days and hours, appointment length, time zone and where it happens (an address, "Phone call" or a video link). Bookings count as "Online bookings" in your report.

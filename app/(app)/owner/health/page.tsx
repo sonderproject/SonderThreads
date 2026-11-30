@@ -37,6 +37,14 @@ export default async function OwnerHealthPage() {
       fix: "In Stripe, open the webhook for thesurfdesk.app/api/stripe/webhook and check its signing secret matches Vercel.",
     },
     {
+      label: "Payment links (Stripe Connect)",
+      ok: !process.env.STRIPE_CONNECT_WEBHOOK_SECRET || (h?.connect_failed_24h ?? 0) === 0,
+      detail: process.env.STRIPE_CONNECT_WEBHOOK_SECRET
+        ? `${h?.connected_accounts ?? 0} accounts connected · last event ${when(h?.last_connect ?? null)}${h?.connect_failed_24h ? ` · ${h.connect_failed_24h} failed in 24h` : ""}`
+        : "Off (no STRIPE_CONNECT_WEBHOOK_SECRET in Vercel)",
+      fix: "In Stripe, open the Connect webhook for thesurfdesk.app/api/stripe/connect and check its signing secret matches STRIPE_CONNECT_WEBHOOK_SECRET.",
+    },
+    {
       label: "Reminders job (every 5 minutes)",
       ok: ago(h?.last_cron ?? null) < 30 * 60_000,
       detail: `Last run ${when(h?.last_cron ?? null)}`,

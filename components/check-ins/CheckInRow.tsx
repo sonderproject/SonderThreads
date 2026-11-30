@@ -1,6 +1,7 @@
 "use client";
 
 import { formatMoney } from "@/lib/money";
+import { VisitPayment } from "@/components/check-ins/VisitPayment";
 import { useTerms } from "@/components/TermsProvider";
 
 import { useState } from "react";
@@ -16,10 +17,13 @@ export function CheckInRow({
   checkIn,
   showPerson = true,
   showDay = false,
+  payments = false,
 }: {
   checkIn: CheckInWithPerson;
   showPerson?: boolean;
   showDay?: boolean;
+  /** Payment links are on and this account's Stripe is connected (lib/payments.ts). */
+  payments?: boolean;
 }) {
   const terms = useTerms();
   const [editing, setEditing] = useState(false);
@@ -117,6 +121,9 @@ export function CheckInRow({
           {checkIn.reason || "No reason given"}
           {checkIn.amount_cents != null && <span className="tabular-nums"> · {formatMoney(checkIn.amount_cents)}</span>}
         </p>
+        {(checkIn.amount_cents ?? 0) > 0 && (payments || checkIn.payment_status) && (
+          <VisitPayment checkInId={checkIn.id} status={checkIn.payment_status ?? null} linkUrl={checkIn.payment_link_url ?? null} canLink={payments} />
+        )}
       </div>
       <button
         onClick={() => setEditing(true)}

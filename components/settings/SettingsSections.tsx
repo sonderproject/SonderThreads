@@ -1,3 +1,5 @@
+import { connectionScope, getConnection } from "@/lib/payments";
+import { connectStripe, disconnectStripe, refreshStripeStatus } from "@/lib/actions/payments";
 import { listPrograms, programScope } from "@/lib/programs";
 import { ProgramsSettings } from "@/components/settings/ProgramsSettings";
 import Link from "next/link";
@@ -43,7 +45,7 @@ import { formatPhone } from "@/lib/notify/phone";
 import packageJson from "@/package.json";
 import type { SettingsSlug } from "@/lib/settings-sections";
 
-export type SettingsQuery = { error?: string; saved?: string; email?: string; billing?: string; owner?: string };
+export type SettingsQuery = { error?: string; saved?: string; email?: string; billing?: string; owner?: string; returned?: string; refresh?: string };
 
 const EMAIL_ERRORS: Record<string, string> = {
   "email-invalid": "Enter a valid email address.",
@@ -97,6 +99,8 @@ export async function SettingsSection({ slug, q }: { slug: SettingsSlug; q: Sett
       return <AutomationsSection q={q} />;
     case "booking":
       return <BookingSection q={q} />;
+    case "payments":
+      return <PaymentsSection q={q} />;
     case "calendar":
       return <CalendarSection />;
     case "security":
@@ -128,6 +132,61 @@ async function OutcomesSection() {
       <OutcomesSettings outcomes={outcomes} canManage={scope.canManage} orgName={orgName} />
       <ExitReasonsSettings reasons={reasons} canManage={scope.canManage} orgName={orgName} />
     </>
+  );
+}
+
+/** Settings → Payments: connect a Stripe account for payment links on visits (lib/payments.ts). */
+async function PaymentsSection({ q }: { q: SettingsQuery }) {
+  const scope = await connectionScope();
+  if (q.returned || q.refresh) await refreshStripeStatus().catch(() => undefined);
+  const conn = await getConnection(scope);
+  const terms = await getTerms();
+  const errors: Record<string, string> = {
+    off: "Payment links aren't switched on yet.",
+    admin: `Only ${scope.ownerName || "your organization"}'s Admins can connect or disconnect Stripe.`,
+  };
+  return (
+    <div className="card space-y-3 p-4">
+      <div>
+        <h3 className="text-sm font-semibold text-text">Get paid for {terms.checkInsLower}</h3>
+        <p className="text-xs text-text-muted">
+          Connect your own Stripe account, then send a payment link from any {terms.checkInLower} with a price. Money goes straight to your Stripe
+          account; Stripe&apos;s standard card fees apply and Surfdesk takes nothing. Only the service name goes to Stripe, never your
+          client&apos;s name or notes. Paid {terms.checkInsLower} show as paid automatically, and {terms.impact} splits paid and unpaid.
+        </p>
+      </div>
+      {q.error && errors[q.error] && <p role="alert" className="flag text-sm">{errors[q.error]}</p>}
+      {q.saved === "disconnected" && <p role="status" className="text-sm text-accent">Stripe disconnected. Your Stripe account itself is unchanged.</p>}
+      {conn?.chargesEnabled ? (
+        <p className="text-sm text-text">
+          <span className="tag tag-v mr-2">Connected</span>
+          Payment links are ready on every priced {terms.checkInLower}.
+        </p>
+      ) : conn ? (
+        <p className="text-sm text-text">
+          <span className="tag tag-e mr-2">Almost there</span>
+          Stripe needs a few more details before you can take payments.
+        </p>
+      ) : null}
+      {scope.canManage ? (
+        <div className="flex flex-wrap gap-3">
+          {!conn?.chargesEnabled && (
+            <form action={connectStripe}>
+              <button className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim">
+                {conn ? "Finish setting up Stripe" : "Connect Stripe"}
+              </button>
+            </form>
+          )}
+          {conn && (
+            <form action={disconnectStripe}>
+              <button className="text-sm text-text-muted hover:text-text">Disconnect</button>
+            </form>
+          )}
+        </div>
+      ) : (
+        !conn?.chargesEnabled && <p className="text-xs text-text-muted">Ask an Admin to connect Stripe.</p>
+      )}
+    </div>
   );
 }
 

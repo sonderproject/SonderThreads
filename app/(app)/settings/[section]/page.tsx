@@ -1,3 +1,4 @@
+import { paymentsEnabled } from "@/lib/payments";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { SETTINGS_SECTIONS, isSettingsSlug } from "@/lib/settings-sections";
@@ -19,6 +20,7 @@ export default async function SettingsSectionPage({
   // Business accounts manage follow-ups on the Automations page; individuals don't get outcomes or custom fields.
   if (section === "automations" && membership?.active) redirect("/automations");
   if (!settingsSectionVisible(section, Boolean(membership?.active))) notFound();
+  if (section === "payments" && !paymentsEnabled()) notFound();
   const q = await searchParams;
   const meta = SETTINGS_SECTIONS.find((s) => s.slug === section)!;
 

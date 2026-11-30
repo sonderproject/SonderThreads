@@ -64,8 +64,8 @@ const m: Metrics = {
   prevOutcomePeople: 24,
   programs: [],
   programFiltered: false,
-  extra: { servicesProvided: 214, valueCents: 1284000, referrals: 37, bookings: 12 },
-  prevExtra: { servicesProvided: 190, valueCents: 1102000, referrals: 29, bookings: 8 },
+  extra: { servicesProvided: 214, valueCents: 1284000, referrals: 37, bookings: 12, paidCents: 0, unpaidCents: 0 },
+  prevExtra: { servicesProvided: 190, valueCents: 1102000, referrals: 29, bookings: 8, paidCents: 0, unpaidCents: 0 },
   allTime: { since: "2026-03-02", people: 412, checkIns: 2380, outcomes: 96, valueCents: 4312000 },
   monthly: [
     { key: "2026-09-01", label: "Sep 2026", peopleServed: 88, checkIns: 190, newPeople: 21, outcomes: 9, valueCents: 402000 },

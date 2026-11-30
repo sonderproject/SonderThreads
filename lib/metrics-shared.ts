@@ -26,6 +26,9 @@ export type ExtraTotals = {
   referrals: number | null;
   /** Times booked through booking links. */
   bookings: number;
+  /** Payment links (lib/payments.ts): priced visits marked paid, and still unpaid (unpaid or link sent). Untracked visits count in neither. */
+  paidCents: number;
+  unpaidCents: number;
 };
 
 /** Everything since recording started (not limited to the chosen period). */

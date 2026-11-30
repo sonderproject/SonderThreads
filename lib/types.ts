@@ -136,6 +136,11 @@ export type CheckIn = {
   reason: string | null;
   service_id?: string | null;
   amount_cents?: number | null;
+  /** Programs & grants (lib/programs.ts). */
+  program_id?: string | null;
+  /** Payment links (lib/payments.ts): null = not tracked yet. */
+  payment_status?: "unpaid" | "link_sent" | "paid" | null;
+  payment_link_url?: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;

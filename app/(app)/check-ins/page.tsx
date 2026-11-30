@@ -1,3 +1,4 @@
+import { canSendPaymentLinks } from "@/lib/payments";
 import { listPrograms } from "@/lib/programs";
 import { CheckInsBrowser } from "@/components/check-ins/CheckInsBrowser";
 import { getMemberPolicy } from "@/lib/member-policy";
@@ -26,7 +27,7 @@ export default async function CheckInsPage({
 
   // One extra day on each side covers every time zone; the browser trims to exact local days.
   const membership = await getMembership();
-  const [checkIns, people, reasons, services, scope, policy, programs] = await Promise.all([
+  const [checkIns, people, reasons, services, scope, policy, programs, payments] = await Promise.all([
     listCheckIns(all ? {} : { from: `${addDays(from, -1)}T00:00:00Z`, to: `${addDays(to, 2)}T00:00:00Z` }),
     listPeople(),
     listCheckInReasons(),
@@ -34,6 +35,7 @@ export default async function CheckInsPage({
     serviceScope(),
     getMemberPolicy(),
     listPrograms(),
+    canSendPaymentLinks(),
   ]);
   const sortedPeople = people
     .map((p) => ({ id: p.id, display_name: p.display_name }))
@@ -59,6 +61,7 @@ export default async function CheckInsPage({
         hasParams={Boolean(sp.from || sp.to || all)}
         canExport={policy.canExport}
         programs={programs}
+        payments={payments}
       />
     </div>
   );

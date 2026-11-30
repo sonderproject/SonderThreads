@@ -1,5 +1,5 @@
 /** Settings is a menu of sections, each on its own page (/settings/<slug>). */
-export type SettingsSlug = "account" | "subscription" | "notifications" | "services" | "outcomes" | "programs" | "fields" | "automations" | "booking" | "calendar" | "security" | "organization" | "data" | "about";
+export type SettingsSlug = "account" | "subscription" | "notifications" | "services" | "outcomes" | "programs" | "fields" | "automations" | "booking" | "payments" | "calendar" | "security" | "organization" | "data" | "about";
 
 export const SETTINGS_SECTIONS: { slug: SettingsSlug; title: string; hint: string }[] = [
   { slug: "account", title: "Account", hint: "Your name, mobile number, email, spell check and autocorrect" },
@@ -11,6 +11,7 @@ export const SETTINGS_SECTIONS: { slug: SettingsSlug; title: string; hint: strin
   { slug: "fields", title: "Custom fields", hint: "Extra details you track on each person" },
   { slug: "automations", title: "Automations", hint: "Follow-up tasks Surfdesk makes for you" },
   { slug: "booking", title: "Booking link", hint: "Let people book a time with you" },
+  { slug: "payments", title: "Payments", hint: "Connect Stripe and send payment links for visits" },
   { slug: "calendar", title: "Calendar", hint: "Link Google, Apple or Outlook, and see Surfdesk there" },
   { slug: "security", title: "Privacy & security", hint: "Password, two-step sign-in, auto-lock and devices" },
   { slug: "organization", title: "Organization", hint: "Your team, or set one up" },

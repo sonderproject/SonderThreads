@@ -20,6 +20,8 @@ export const USAGE_LIMITS = {
   sms: { perHour: 10, perDay: 30, label: "text messages" },
   /** Report exports (PDF / Excel / CSV). */
   export: { perHour: 40, perDay: 150, label: "report exports" },
+  /** Stripe payment links on visits (lib/payments.ts). */
+  payment_link: { perHour: 30, perDay: 200, label: "payment links" },
 } as const;
 
 export type UsageKind = keyof typeof USAGE_LIMITS;
