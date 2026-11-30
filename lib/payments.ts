@@ -11,7 +11,8 @@ import { stripe } from "@/lib/billing";
  * direct charge: the money goes straight to them; Surfdesk takes no fee). Their customer pays;
  * the Connect webhook (app/api/stripe/connect/route.ts) marks the visit paid.
  *
- * Off until the owner turns on Connect in Stripe and sets STRIPE_CONNECT_WEBHOOK_SECRET in Vercel.
+ * Off until the owner turns on Connect in Stripe, STRIPE_CONNECT_WEBHOOK_SECRET is set (done Nov 30, 2026)
+ * and PAYMENT_LINKS=on is set in Vercel.
  * Nothing about the client goes to Stripe: the link only names the service.
  */
 export type PaymentStatus = "unpaid" | "link_sent" | "paid";
@@ -19,7 +20,8 @@ export type ConnectionScope = { userId: string; orgId: string | null; canManage:
 export type Connection = { stripeAccountId: string; chargesEnabled: boolean; detailsSubmitted: boolean };
 
 export function paymentsEnabled(): boolean {
-  return Boolean(stripe() && process.env.STRIPE_CONNECT_WEBHOOK_SECRET);
+  // Two keys: the Connect webhook's secret, and the owner's switch (set PAYMENT_LINKS=on once Terms/Privacy cover payments).
+  return Boolean(stripe() && process.env.STRIPE_CONNECT_WEBHOOK_SECRET && process.env.PAYMENT_LINKS === "on");
 }
 
 /** Whose Stripe account visits are paid into: the organization's (its Admins manage it), or the individual's. */
