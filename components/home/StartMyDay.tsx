@@ -67,7 +67,7 @@ export function StartMyDay({
         {appointments > 0 && (
           <li className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              <CalendarDays className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.8} aria-hidden />{appointments} {appointments === 1 ? "appointment" : "appointments"} today
+              <CalendarDays className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.5} aria-hidden />{appointments} {appointments === 1 ? "appointment" : "appointments"} today
             </span>
             <Link href="/calendar" className="text-accent hover:underline">
               See calendar
@@ -94,7 +94,7 @@ export function StartMyDay({
         )}
         {birthdays.length > 0 && (
           <li>
-            <Cake className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.8} aria-hidden />Birthday today:{" "}
+            <Cake className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.5} aria-hidden />Birthday today:{" "}
             {birthdays.map((b, i) => (
               <span key={b.id}>
                 {i > 0 && ", "}

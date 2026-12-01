@@ -2,7 +2,7 @@
  * A person's face in the app: initials on a soft color picked from their name,
  * so the same person always gets the same color (docs/DESIGN.md "Avatars").
  */
-const SIZES = { xs: "h-6 w-6 text-[10px]", sm: "h-8 w-8 text-xs", md: "h-10 w-10 text-sm", lg: "h-14 w-14 text-lg" } as const;
+const SIZES = { xs: "h-5 w-5 text-[9px]", sm: "h-7 w-7 text-[11px]", md: "h-8 w-8 text-xs", lg: "h-11 w-11 text-base !rounded-[10px]" } as const;
 
 export function initials(name: string | null | undefined): string {
   const words = (name ?? "").replace(/[^\p{L}\p{N}\s'-]/gu, " ").trim().split(/\s+/).filter(Boolean);

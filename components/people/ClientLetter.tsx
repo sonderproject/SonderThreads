@@ -90,7 +90,7 @@ export function ClientLetter({
         className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-hover"
         title="Make an enrollment letter or a program summary as a PDF"
       >
-        <FileText className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Letter
+        <FileText className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Letter
       </button>
       {open && (
         <Modal open onClose={() => setOpen(false)} title={`Letter · ${personName}`}>

@@ -44,7 +44,7 @@ export function NavMenu({ label, items, badge }: { label: string; items: NavItem
           active ? "bg-accent-soft font-medium text-accent" : "text-text-muted hover:bg-bg-hover hover:text-text"
         }`}
       >
-        <LayoutGrid className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+        <LayoutGrid className="h-[15px] w-[15px]" strokeWidth={1.5} aria-hidden />
         <span className="sr-only">{label}</span>
         {badge > 0 && (
           <span className="ml-0.5 rounded-full bg-urgent px-1.5 text-[10px] font-semibold leading-4 text-bg-raised" aria-label={`${badge} new`}>

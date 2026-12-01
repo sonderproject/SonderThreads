@@ -9,8 +9,8 @@ export function DayCleared({ doneToday, hasAnyTasks }: { doneToday: number; hasA
   if (doneToday > 0) {
     return (
       <div className="cleared-mark card flex items-center gap-4 p-4">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent-soft text-accent">
-          <Sun className="h-6 w-6" strokeWidth={1.8} aria-hidden />
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-border text-accent">
+          <Sun className="h-[18px] w-[18px]" strokeWidth={1.5} aria-hidden />
         </span>
         <div>
           <p className="font-display text-lg text-text">Today is clear.</p>

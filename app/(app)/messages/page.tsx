@@ -36,7 +36,7 @@ export default async function MessagesPage() {
     <li>
       <Link href={`/messages/${c.id}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-bg-hover">
         {c.kind === "channel" ? (
-          <span className="avatar h-8 w-8 bg-bg-hover text-sm text-text-muted" aria-hidden>
+          <span className="avatar h-7 w-7 bg-bg-hover text-xs text-text-muted" aria-hidden>
             #
           </span>
         ) : (

@@ -24,7 +24,7 @@ const BY_HREF: Record<string, LucideIcon> = {
   "/search": Search,
 };
 
-export function NavIcon({ href, className = "h-4 w-4" }: { href: string; className?: string }) {
+export function NavIcon({ href, className = "h-[15px] w-[15px]" }: { href: string; className?: string }) {
   const Icon = BY_HREF[href] ?? ClipboardList;
-  return <Icon className={className} strokeWidth={1.8} aria-hidden />;
+  return <Icon className={className} strokeWidth={1.5} aria-hidden />;
 }

@@ -145,7 +145,7 @@ export function AppShell({
                       pathname.startsWith("/messages") ? "text-accent" : "text-text-muted hover:text-text"
                     }`}
                   >
-                    <NavIcon href="/messages" className="h-5 w-5" />
+                    <NavIcon href="/messages" className="h-[18px] w-[18px]" />
                     {messageCount > 0 && (
                       <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-urgent px-1 tabular-nums text-[10px] font-semibold leading-none text-bg-raised">
                         {messageCount > 99 ? "99+" : messageCount}

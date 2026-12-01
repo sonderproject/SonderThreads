@@ -125,12 +125,12 @@ Categorical charts use `--chart-1` (blue), `--chart-2` (orange) and `--chart-3` 
 Colored dots mark what an item is (components/calendar/): tasks `--fg` (overdue `--urgent`), birthdays `--cal-birthday`, and linked outside calendars one of `--cal-ext-1`…`--cal-ext-4` (teal, brown, green, slate; stored as the number, never a hex). A legend sits above the calendar. Dots only; text stays `--fg`/`--muted`.
 
 ### Icons
-Line icons from `lucide-react`, `strokeWidth={1.8}`, colored by `currentColor`, always `aria-hidden` next to a text label (or with an `aria-label` when alone). Page icons come from one map, `components/nav/nav-icons.tsx` (`<NavIcon href>`), used by the top bar, the Workspace menu and the phone menu; add new pages there. The older hand-drawn set in `components/ui/icons.tsx` stays for the phone tab bar. Never emoji.
+Line icons from `lucide-react`, `strokeWidth={1.5}`, 15px in menus, colored by `currentColor`, always `aria-hidden` next to a text label (or with an `aria-label` when alone). Page icons come from one map, `components/nav/nav-icons.tsx` (`<NavIcon href>`), used by the top bar, the Workspace menu and the phone menu; add new pages there. The older hand-drawn set in `components/ui/icons.tsx` stays for the phone tab bar. Never emoji.
 
 The top bar shows icon + label for the main pages, the Workspace menu as an icon with its badge, and Messages as a mail icon with the unread count next to the bell (organization members, also on phones).
 
 ### Avatars
-`<Avatar name id size>` (`components/ui/Avatar.tsx`): initials on a soft tint, color picked from the id so a person keeps their color. Six pairs, `--av-1-bg/fg` … `--av-6-bg/fg` in `globals.css`, light and dark. Used for people (cards, list, profile header), teammates (Team) and chats (Messages; channels show `#`). Decoration only: never use avatar colors to mean status.
+`<Avatar name id size>` (`components/ui/Avatar.tsx`): initials in a small rounded square (6px; 10px at the large size) on a muted tint with a hairline edge, never a bubbly circle, color picked from the id so a person keeps their color. Six pairs, `--av-1-bg/fg` … `--av-6-bg/fg` in `globals.css`, light and dark. Used for people (cards, list, profile header), teammates (Team) and chats (Messages; channels show `#`). Decoration only: never use avatar colors to mean status.
 
 ### Motion and small wins
 - Checking off a task pops the checkbox (`.check-pop`) and waits ~0.45 s before the list refreshes, with a light haptic on phones.

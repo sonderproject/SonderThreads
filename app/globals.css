@@ -51,12 +51,12 @@
   --cal-ext-3: #3f7a1c;
   --cal-ext-4: #5a6878;
   /* Avatars (components/ui/Avatar.tsx): soft tint + strong ink per person, picked from the name. */
-  --av-1-bg: #e3effa; --av-1-fg: #155c8c;
-  --av-2-bg: #fdebe0; --av-2-fg: #a3441b;
-  --av-3-bg: #ddf3ea; --av-3-fg: #12704f;
-  --av-4-bg: #efe8fa; --av-4-fg: #5a3aa0;
-  --av-5-bg: #fbeedc; --av-5-fg: #8a5200;
-  --av-6-bg: #fae6ef; --av-6-fg: #9c2a5f;
+  --av-1-bg: #e6ecf1; --av-1-fg: #2f4a63;
+  --av-2-bg: #efe6df; --av-2-fg: #6e4430;
+  --av-3-bg: #e4ece6; --av-3-fg: #2f5a44;
+  --av-4-bg: #ebe6ef; --av-4-fg: #4d3a63;
+  --av-5-bg: #efe9dc; --av-5-fg: #6a5122;
+  --av-6-bg: #e9e7e3; --av-6-fg: #4a4640;
   color-scheme: light;
 }
 
@@ -92,12 +92,12 @@
     --cal-ext-2: #d2a679;
     --cal-ext-3: #8fcf66;
     --cal-ext-4: #a3b3c4;
-    --av-1-bg: #0f2a40; --av-1-fg: #8cc8ee;
-    --av-2-bg: #3a2216; --av-2-fg: #f4a882;
-    --av-3-bg: #10301f; --av-3-fg: #7fd6b0;
-    --av-4-bg: #261d3d; --av-4-fg: #c4adf3;
-    --av-5-bg: #33260f; --av-5-fg: #f0c27a;
-    --av-6-bg: #36172a; --av-6-fg: #f29cc4;
+    --av-1-bg: #1a2530; --av-1-fg: #a9c0d6;
+    --av-2-bg: #2a201a; --av-2-fg: #d4b29c;
+    --av-3-bg: #1a261f; --av-3-fg: #a8c9b4;
+    --av-4-bg: #241f2b; --av-4-fg: #c3b3d6;
+    --av-5-bg: #29241a; --av-5-fg: #d6c59c;
+    --av-6-bg: #24231f; --av-6-fg: #c4bfb6;
     color-scheme: dark;
   }
 }
@@ -131,12 +131,12 @@
   --cal-ext-2: #d2a679;
   --cal-ext-3: #8fcf66;
   --cal-ext-4: #a3b3c4;
-  --av-1-bg: #0f2a40; --av-1-fg: #8cc8ee;
-  --av-2-bg: #3a2216; --av-2-fg: #f4a882;
-  --av-3-bg: #10301f; --av-3-fg: #7fd6b0;
-  --av-4-bg: #261d3d; --av-4-fg: #c4adf3;
-  --av-5-bg: #33260f; --av-5-fg: #f0c27a;
-  --av-6-bg: #36172a; --av-6-fg: #f29cc4;
+  --av-1-bg: #1a2530; --av-1-fg: #a9c0d6;
+  --av-2-bg: #2a201a; --av-2-fg: #d4b29c;
+  --av-3-bg: #1a261f; --av-3-fg: #a8c9b4;
+  --av-4-bg: #241f2b; --av-4-fg: #c3b3d6;
+  --av-5-bg: #29241a; --av-5-fg: #d6c59c;
+  --av-6-bg: #24231f; --av-6-fg: #c4bfb6;
   color-scheme: dark;
 }
 
@@ -680,7 +680,7 @@ button[data-loading]::after {
 }
 
 /* Avatars: initials on a soft tint (components/ui/Avatar.tsx). */
-.avatar{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;border-radius:9999px;font-weight:600;letter-spacing:.01em;line-height:1;user-select:none}
+.avatar{display:inline-flex;flex-shrink:0;align-items:center;justify-content:center;border-radius:6px;font-weight:600;letter-spacing:.02em;line-height:1;user-select:none;box-shadow:inset 0 0 0 1px color-mix(in srgb,currentColor 12%,transparent)}
 .av-1{background:var(--av-1-bg);color:var(--av-1-fg)} .av-2{background:var(--av-2-bg);color:var(--av-2-fg)}
 .av-3{background:var(--av-3-bg);color:var(--av-3-fg)} .av-4{background:var(--av-4-bg);color:var(--av-4-fg)}
 .av-5{background:var(--av-5-bg);color:var(--av-5-fg)} .av-6{background:var(--av-6-bg);color:var(--av-6-fg)}

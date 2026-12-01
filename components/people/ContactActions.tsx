@@ -38,10 +38,10 @@ export function ContactActions({ personId, phone, email }: { personId: string; p
         {tel && (
           <>
             <a href={`tel:${tel}`} onClick={() => setOffer("Phone call")} className={btn}>
-              <Phone className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Call
+              <Phone className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Call
             </a>
             <a href={`sms:${tel}`} onClick={() => setOffer("Text message")} className={btn}>
-              <MessageSquare className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Text
+              <MessageSquare className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Text
             </a>
           </>
         )}

@@ -46,17 +46,15 @@ export function WeekRecapView({ m }: { m: Pick<Metrics, "kpis" | "services"> }) 
   return (
     <section className="rise-in">
       <h2 className="section-label mb-2">This week so far</h2>
-      <div className="card flex flex-wrap gap-x-6 gap-y-3 p-4">
+      <div className="card flex flex-wrap gap-x-8 gap-y-3 px-4 py-3">
         {stats.map(({ n, label, Icon, money }) => (
-          <div key={label} className="flex items-center gap-2.5">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-accent-soft text-accent">
-              <Icon className="h-[18px] w-[18px]" strokeWidth={1.8} aria-hidden />
-            </span>
-            <p className="leading-tight">
-              <span className="font-display text-xl tabular-nums text-text">
-                {money ? `$${Math.round(n / 100).toLocaleString()}` : n.toLocaleString()}
-              </span>
-              <span className="block text-xs text-text-muted">{label}</span>
+          <div key={label} className="leading-tight">
+            <p className="font-display text-xl tabular-nums text-text">
+              {money ? `$${Math.round(n / 100).toLocaleString()}` : n.toLocaleString()}
+            </p>
+            <p className="mt-0.5 flex items-center gap-1.5 text-xs text-text-muted">
+              <Icon className="h-3.5 w-3.5 shrink-0 text-accent" strokeWidth={1.5} aria-hidden />
+              {label}
             </p>
           </div>
         ))}
