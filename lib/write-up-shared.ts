@@ -71,6 +71,8 @@ export function buildWriteUpPrompt(input: {
   personName: string;
   /** User's local date, YYYY-MM-DD and weekday. */
   today: string;
+  /** This person's own goal, last note and open follow-ups (lib/note-learning.ts clientContextText), if any. */
+  context?: string | null;
 }): { system: string; user: string } {
   const def = FORMAT_DEFS[input.format];
   const sections = def.sections.map((s) => `"${s.key}": ${s.label}: ${s.hint}`).join("\n");
@@ -81,7 +83,7 @@ Rules:
 - Use only facts in the recap. Never invent details, diagnoses, quotes, times or names. If a section has nothing, write "Not discussed."
 - Plain, respectful, objective language. Third person ("${input.personName.split(" ")[0]} said…"). Short sentences. No medical or clinical diagnoses.
 - Also list follow-up tasks the recap implies (things the staff member should do), each with a short imperative title and a due date (YYYY-MM-DD) only if one was said or clearly implied ("next week" = 7 days after today). Today is ${input.today}.
-Return ONLY JSON: {"sections":{${def.sections.map((s) => `"${s.key}":string`).join(",")}},"followUps":[{"title":string,"due":"YYYY-MM-DD"|null}]}`;
+${input.context ? `What you already know about ${input.personName.split(" ")[0]} from their own record. Use it only to connect today's recap to their story (progress on their goal, open follow-ups, what changed since last time); never present it as something that happened today, and leave out anything the recap doesn't touch:\n${input.context}\n` : ""}Return ONLY JSON: {"sections":{${def.sections.map((s) => `"${s.key}":string`).join(",")}},"followUps":[{"title":string,"due":"YYYY-MM-DD"|null}]}`;
   return { system, user: input.rough.slice(0, 6000) };
 }
 

@@ -1220,6 +1220,19 @@ create table if not exists note_phrase_uses (
   primary key (scope_id, phrase)
 );
 alter table note_phrase_uses enable row level security;
+-- Learned phrases (Dec 1, 2026, lib/note-learning.ts): clauses each user writes in their notes, with up to 5 of
+-- the people they were used for. Offered back only once used for 3+ different people and holding no client
+-- name, so it's a writing pattern, never one client's details. Server-only; rarely used ones are purged.
+create table if not exists learned_phrases (
+  user_id uuid not null references users(id) on delete cascade,
+  role text not null check (role in ('what', 'did', 'how', 'plan')),
+  phrase text not null check (length(phrase) <= 80),
+  people uuid[] not null default '{}',
+  uses int not null default 1,
+  last_used_at timestamptz not null default now(),
+  primary key (user_id, role, phrase)
+);
+alter table learned_phrases enable row level security;
 
 -- Custom fields (Settings → Custom fields, lib/custom-fields.ts): extra details a business tracks on
 -- each person ("Pet's name", "Membership level"). One list per organization (admins manage it) or per

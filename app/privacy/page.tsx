@@ -264,7 +264,8 @@ export default function PrivacyPage() {
           </li>
           <li>
             <strong>&ldquo;Write it up&rdquo; notes:</strong> when you ask Surfdesk to write up a note, the recap you typed or
-            said and the person&apos;s name are sent to the AI provider to draft a structured note. You review and edit the draft;
+            said, the person&apos;s name, and that same person&apos;s goal, last note and your open tasks for them are sent to
+            the AI provider to draft a structured note. You review and edit the draft;
             nothing is saved until you choose to save it.
           </li>
           <li>
@@ -272,6 +273,12 @@ export default function PrivacyPage() {
             it&apos;s about can be sent to the AI provider to spot follow-ups, such as a visit tomorrow. Surfdesk adds those as
             tasks you can undo, or as suggestions, and may fill in that person&apos;s goal if it&apos;s empty. It never changes
             your note or contacts anyone.
+          </li>
+          <li>
+            <strong>Notes that learn your style:</strong> Surfdesk remembers short phrases you write in your notes and the
+            follow-ups you usually set, inside your own account. A phrase is suggested back only after you&apos;ve used it for at
+            least three different people and it contains no names from your contacts, so one client&apos;s details are never
+            suggested for another. This learning runs on our own servers, not with an AI provider.
           </li>
         </ul>
         <p>

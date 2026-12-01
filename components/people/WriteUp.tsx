@@ -1,6 +1,6 @@
 "use client";
 
-import { Mic, Wand2 } from "lucide-react";
+import { Clock, Mic, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -13,6 +13,10 @@ import { PROSE_INPUT } from "@/lib/input-props";
 
 type Ctx = Extract<Awaited<ReturnType<typeof noteContext>>, { ok: true }>["data"];
 type FollowUp = { title: string; due: string | null };
+
+const chip = "rounded-full border border-border-subtle bg-bg-raised px-2.5 py-1 text-xs text-text-muted hover:border-accent hover:text-text";
+/** Learned from the user's own notes and habits: a touch of accent so "yours" stands out. */
+const chipMine = "rounded-full border border-accent/40 bg-accent-soft px-2.5 py-1 text-xs text-accent hover:border-accent";
 
 /** YYYY-MM-DD in the user's own day, `days` from today. */
 function localDay(days: number): string {
@@ -119,6 +123,10 @@ export function WriteUp({
 
   const close = () => onClose();
   const def = format ? FORMAT_DEFS[format] : null;
+  /** The section a "since last time" item goes in: the first "what we did" section, else the first one. */
+  const didKey = def ? (def.sections.find((s) => roleOf(s.key) === "did") ?? def.sections[0]).key : null;
+  const recap = ctx?.recap;
+  const hasRecap = Boolean(recap && (recap.goal || recap.lastNote || recap.openTasks.length));
   const formats = ctx?.org ? NOTE_FORMATS : (["summary", "dap"] as NoteFormat[]);
   const last = ctx && format ? sameAsLast(format, ctx.last) : null;
 
@@ -189,6 +197,34 @@ export function WriteUp({
               {ctx.hasVisit ? "Filled in from the visit. " : ""}Tap phrases to add them, or type. Nothing saves until you tap Save note.
             </p>
 
+            {hasRecap && recap && didKey && (
+              <div className="space-y-2 rounded-xl border border-border-subtle bg-bg-raised p-3 text-sm">
+                <p className="eyebrow">Since last time</p>
+                {recap.goal && (
+                  <p className="text-text">
+                    <span className="text-text-muted">Goal · </span>{recap.goal}
+                  </p>
+                )}
+                {recap.lastNote && (
+                  <p className="text-text-muted">
+                    <span className="text-text">{recap.lastNote.date}</span> · {recap.lastNote.text}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-1.5">
+                  {recap.goal && (
+                    <button type="button" onClick={() => tap(didKey, { text: `Worked toward goal: ${recap.goal}` })} className={chip}>
+                      + Progress on goal
+                    </button>
+                  )}
+                  {recap.openTasks.map((t) => (
+                    <button key={t} type="button" onClick={() => tap(didKey, { text: `Followed up on: ${t}` })} className={chip}>
+                      + Followed up: {t}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
             {def.sections.map((s) => {
               const role = roleOf(s.key);
               const list = ctx.phrases[role] ?? [];
@@ -213,10 +249,11 @@ export function WriteUp({
                           key={p.text}
                           type="button"
                           onClick={() => tap(s.key, p)}
-                          className="rounded-full border border-border-subtle bg-bg-raised px-2.5 py-1 text-xs text-text-muted hover:border-accent hover:text-text"
+                          title={p.mine ? "You write this often" : undefined}
+                          className={p.mine ? chipMine : chip}
                         >
                           + {p.text}
-                          {p.task ? " ⏰" : ""}
+                          {p.task ? <Clock className="ml-1 inline h-3 w-3 -translate-y-px" strokeWidth={1.5} aria-label="adds a follow-up" /> : null}
                         </button>
                       ))}
                       {list.length > 5 && more !== role && (
@@ -229,6 +266,22 @@ export function WriteUp({
                 </div>
               );
             })}
+
+            {ctx.usual.filter((u) => !followUps.some((f) => f.title.toLowerCase() === u.title.toLowerCase())).length > 0 && (
+              <div className="space-y-1.5">
+                <p className="text-sm font-semibold text-text">Your usual follow-ups</p>
+                <div className="flex flex-wrap gap-1.5">
+                  {ctx.usual
+                    .filter((u) => !followUps.some((f) => f.title.toLowerCase() === u.title.toLowerCase()))
+                    .map((u) => (
+                      <button key={u.title} type="button" onClick={() => addFollowUps([{ title: u.title, due: localDay(u.days) }])} className={chipMine}
+                        title={`You've set this for ${u.people} people`}>
+                        + {u.title} · in {u.days} {u.days === 1 ? "day" : "days"}
+                      </button>
+                    ))}
+                </div>
+              </div>
+            )}
 
             {followUps.length > 0 && (
               <fieldset className="space-y-2 border-t border-border-subtle pt-3">

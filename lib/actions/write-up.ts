@@ -7,10 +7,12 @@ import { takeQuota } from "@/lib/usage";
 import { getMembership } from "@/lib/org";
 import { getPerson } from "./people";
 import { listNotesForPerson } from "./notes";
-import { knownPhrases, phrasesFor, readSavedSections, visitDraft, type CustomPhrases, type Phrase, type SectionRole } from "@/lib/note-draft";
+import { knownPhrases, phrasesFor, readSavedSections, roleOf, visitDraft, type CustomPhrases, type Phrase, type SectionRole } from "@/lib/note-draft";
 import { createNote } from "./notes";
 import { createTask } from "./tasks";
 import { wallToIso } from "@/lib/ai/planner-shared";
+import { clientContextText, offerLearned, type LearnedRow, type UsualFollowUp } from "@/lib/note-learning";
+import { learnFromNote, learnedFor } from "@/lib/note-learning-db";
 import {
   buildWriteUpPrompt,
   coerceWriteUp,
@@ -48,7 +50,12 @@ export async function draftWriteUp(input: { personId: string; rough: string; for
     if ((provider === "openai" || provider === "anthropic") && (await takeQuota(userId, "ai.writeup"))) {
       const wall = new Date(Date.now() - (Number(input.tzOffset) || 0) * 60_000);
       const today = `${wall.toISOString().slice(0, 10)} (${["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"][wall.getUTCDay()]})`;
-      const { system, user } = buildWriteUpPrompt({ format, rough, personName: person.display_name, today });
+      const [notes, open] = await Promise.all([
+        listNotesForPerson(person.id),
+        query<{ title: string }>(`select title from tasks where user_id = $1 and person_id = $2 and not completed order by due_at nulls last limit 5`, [userId, person.id]),
+      ]);
+      const context = clientContextText({ goal: person.goal?.trim() || null, lastNote: latestNote(notes, Number(input.tzOffset) || 0), openTasks: open.map((t) => t.title) });
+      const { system, user } = buildWriteUpPrompt({ format, rough, personName: person.display_name, today, context });
       try {
         const raw =
           provider === "openai"
@@ -86,6 +93,7 @@ export async function saveWriteUp(input: {
     if (!Object.values(sections).some((t) => t.trim())) return { ok: false, error: "The note is empty." };
     const tz = Number(input.tzOffset) || 0;
     const dateLabel = new Date(Date.now() - tz * 60_000).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric", year: "numeric" });
+    const userId = await requireUserId();
     await createNote({
       content: renderWriteUp(format, sections, dateLabel),
       personId: person.id,
@@ -103,11 +111,34 @@ export async function saveWriteUp(input: {
       tasks++;
     }
     if (input.phrases?.length) await countPhrases(input.phrases).catch(() => undefined);
+    await learnFromNote(userId, person.id, FORMAT_DEFS[format].sections.map((d) => ({ role: roleOf(d.key), text: sections[d.key] ?? "" }))).catch(() => undefined);
     return { ok: true, data: { tasks } };
   } catch (err) {
     unstable_rethrow(err);
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't save the note." };
   }
+}
+
+/** Your own learned phrases (marked "mine") go first in each section's chips. */
+function withLearned(
+  lists: Record<SectionRole, Phrase[]>,
+  learned: { rows: LearnedRow[]; names: Set<string> },
+): Record<SectionRole, Phrase[]> {
+  const listed = new Set(Object.values(lists).flat().map((p) => p.text.toLowerCase()));
+  const offered = offerLearned(learned.rows, learned.names, listed);
+  const out = {} as Record<SectionRole, Phrase[]>;
+  for (const role of Object.keys(lists) as SectionRole[]) out[role] = [...offered[role].map((text) => ({ text, mine: true })), ...lists[role]];
+  return out;
+}
+
+/** The newest note about this person, as a short line with its date (it's their own record). */
+function latestNote(notes: { content: string; created_at: string | Date }[], tz: number): { date: string; text: string } | null {
+  const last = [...notes].sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())[0];
+  if (!last) return null;
+  const text = last.content.replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const date = new Date(new Date(last.created_at).getTime() - tz * 60_000).toLocaleDateString("en-US", { timeZone: "UTC", month: "short", day: "numeric" });
+  return { date, text: text.length > 160 ? `${text.slice(0, 157)}…` : text };
 }
 
 /**
@@ -126,6 +157,10 @@ export async function noteContext(input: { personId: string; checkInId?: string 
     hasVisit: boolean;
     last: { format: NoteFormat; sections: Record<string, string> } | null;
     phrases: Record<SectionRole, Phrase[]>;
+    /** This person's own story so far: their goal, the last note, and this user's open tasks for them. */
+    recap: { goal: string | null; lastNote: { date: string; text: string } | null; openTasks: string[] };
+    /** Follow-ups this user usually sets (for 3+ people), ready for this person. */
+    usual: UsualFollowUp[];
   }>
 > {
   try {
@@ -135,7 +170,7 @@ export async function noteContext(input: { personId: string; checkInId?: string 
     const m = await getMembership();
     const audience = m?.active ? (m.orgKind === "business" ? "business" : "nonprofit") : "individual";
     const scopeId = m?.active ? m.orgId : userId;
-    const [org, visit, notes, uses] = await Promise.all([
+    const [org, visit, notes, uses, learned] = await Promise.all([
       m?.active
         ? queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null }>(`select note_format, note_phrases from organizations where id = $1`, [m.orgId])
         : Promise.resolve(null),
@@ -153,6 +188,7 @@ export async function noteContext(input: { personId: string; checkInId?: string 
       ),
       listNotesForPerson(person.id),
       query<{ phrase: string; uses: number }>(`select phrase, uses from note_phrase_uses where scope_id = $1`, [scopeId]),
+      learnedFor(userId, person),
     ]);
     const format = isNoteFormat(input.format) ? input.format : defaultFormat(audience, org?.note_format);
     const lastSaved = notes
@@ -180,7 +216,9 @@ export async function noteContext(input: { personId: string; checkInId?: string 
         draft,
         hasVisit: Boolean(visit),
         last: lastSaved,
-        phrases: phrasesFor(audience, org?.note_phrases, Object.fromEntries(uses.map((u) => [u.phrase, u.uses]))),
+        phrases: withLearned(phrasesFor(audience, org?.note_phrases, Object.fromEntries(uses.map((u) => [u.phrase, u.uses]))), learned),
+        recap: { goal: person.goal?.trim() || null, lastNote: latestNote(notes, tz), openTasks: learned.openTasks },
+        usual: learned.usual,
       },
     };
   } catch (err) {

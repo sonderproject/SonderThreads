@@ -25,7 +25,12 @@ const ROLE: Record<string, SectionRole> = {
 export const roleOf = (sectionKey: string): SectionRole => ROLE[sectionKey] ?? "what";
 
 /** A tap-to-fill phrase. `task` also makes a follow-up task (`days` from today; null = no date). */
-export type Phrase = { text: string; task?: { title: string; days: number | null } };
+export type Phrase = {
+  text: string;
+  task?: { title: string; days: number | null };
+  /** Learned from this user's own notes (lib/note-learning.ts), shown first. */
+  mine?: boolean;
+};
 
 const NONPROFIT: Record<SectionRole, Phrase[]> = {
   what: [

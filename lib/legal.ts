@@ -4,5 +4,5 @@
  * asked to agree again before using the app (app/accept-terms), and organization
  * admins agree again on the organization's behalf.
  */
-export const LEGAL_VERSION = "2026-12-01.2";
+export const LEGAL_VERSION = "2026-12-01.3";
 export const LEGAL_UPDATED = "December 1, 2026";
