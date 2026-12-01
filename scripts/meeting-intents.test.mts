@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { detectEvent, detectRecap } from "../lib/ai/meeting-intents.ts";
+import { detectCheckIn, detectEvent, detectRecap } from "../lib/ai/meeting-intents.ts";
 
 // Monday Nov 30, 2026, 10:00 AM in Los Angeles (UTC-8 → getTimezoneOffset() = 480).
 const now = new Date("2026-11-30T18:00:00Z");
@@ -62,4 +62,17 @@ test("ordinary notes and tasks aren't recaps", () => {
   assert.equal(detectRecap("Meet with Thomas tomorrow", people, now, tz), null);
   assert.equal(detectRecap("Thomas got the job", people, now, tz), null);
   assert.equal(detectRecap("I need to call Thomas", people, now, tz), null);
+});
+
+test("check-ins: 'check in Maria' and friends log a visit now; a future time stays a calendar event", () => {
+  const ppl = [{ id: "m", displayName: "Maria Lopez", firstName: "Maria", lastName: "Lopez" }] as Parameters<typeof detectCheckIn>[1];
+  const now = new Date("2026-12-01T18:00:00Z");
+  for (const said of ["Check in Maria", "check Maria in", "Log a visit with Maria", "log check-in for Maria Lopez", "Maria is here", "Maria just arrived", "check-in Maria."]) {
+    assert.deepEqual(detectCheckIn(said, ppl, now, 480), { personId: "m", name: null }, said);
+  }
+  assert.deepEqual(detectCheckIn("Check in Jordan Blake", ppl, now, 480), { personId: null, name: "Jordan Blake" });
+  assert.equal(detectCheckIn("check-in with Maria tomorrow at 3pm", ppl, now, 480), null);
+  assert.equal(detectCheckIn("I checked in with Maria today", ppl, now, 480), null);
+  assert.equal(detectCheckIn("Buy milk", ppl, now, 480), null);
+  assert.equal(detectCheckIn("Someone is here", ppl, now, 480), null);
 });

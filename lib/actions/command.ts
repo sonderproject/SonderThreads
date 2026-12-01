@@ -19,7 +19,8 @@ import { listPeople } from "./people";
 import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
 import { calendarInviteCandidates, saveCalendarInvite } from "@/lib/calendar-invites";
-import { detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
+import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
+import { getTerms } from "@/lib/terms-server";
 import { planWithAi } from "@/lib/ai/planner";
 import type { PlanAction, PersonRef } from "@/lib/ai/planner-shared";
 import { extractDate } from "@/lib/ai/date";
@@ -395,6 +396,20 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
  * a note on Thomas, a logged meeting/visit and a follow-up task (lib/ai/meeting-intents.ts).
  */
 async function runMeetingIntent(input: string, context: ParserContext, tzOffset: number): Promise<CommandResult | null> {
+  // "Check in Maria" / "log a visit with Maria" / "Maria is here": a visit or check-in now.
+  const checkIn = detectCheckIn(input, context.people, context.now, context.tzOffset);
+  if (checkIn) {
+    try {
+      const personId = checkIn.personId ?? (await findOrCreatePersonByName(checkIn.name!)).person.id;
+      await createCheckIn({ personId });
+      const name = context.people.find((p) => p.id === personId)?.displayName ?? checkIn.name ?? "them";
+      const terms = await getTerms();
+      return { kind: "confirmation", message: `✓ ${terms.checkIn} logged for ${name}`, href: `/people/${personId}` };
+    } catch (err) {
+      unstable_rethrow(err);
+      return { kind: "error", message: err instanceof Error ? err.message : "Couldn't log that." };
+    }
+  }
   const event = detectEvent(input, context.people, context.now, context.tzOffset);
   if (event) {
     try {

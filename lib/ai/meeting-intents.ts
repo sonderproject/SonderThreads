@@ -107,3 +107,32 @@ export function detectRecap(input: string, people: KnownPerson[], now: Date, tzO
     taskDueAt: followDate ?? tomorrowMorning(now, tzOffset),
   };
 }
+
+/**
+ * "Check in Maria", "check Maria in", "log a visit with Maria", "Maria is here", "Maria came in":
+ * log a visit/check-in now (Dec 1, 2026). Not when a future time is said ("check-in with Maria
+ * tomorrow at 3" stays a calendar event), and not "I checked in with…" (that's a recap, above).
+ */
+const CHECKIN_LEAD = /^(?:please\s+)?(?:check[\s-]?in\b|(?:log|record|add|mark)\s+(?:a\s+|an\s+|the\s+)?(?:visit|check[\s-]?in|meeting|session|appointment)\b|check\s+[A-Z][\w'’-]*(?:\s+[A-Z][\w'’-]*)?\s+in\b)/i;
+const CHECKIN_ARRIVAL = /\b(?:is here|are here|came in|just arrived|has arrived|arrived|showed up|walked in|checked in)\b/i;
+
+export type CheckInIntent = { personId: string | null; name: string | null };
+
+export function detectCheckIn(input: string, people: KnownPerson[], now: Date, tzOffset: number): CheckInIntent | null {
+  const text = input.trim().replace(/[.!]+$/, "");
+  if (/^(?:i|we)\b/i.test(text)) return null; // "I checked in with Maria…" is a recap
+  const lead = CHECKIN_LEAD.test(text);
+  if (!lead && !CHECKIN_ARRIVAL.test(text)) return null;
+  const when = extractDate(text, now, tzOffset).date;
+  if (when && new Date(when).getTime() > now.getTime() + 15 * 60_000) return null; // later = calendar, not a visit now
+  const person = findMentionedPerson(text, people);
+  if (person) return { personId: person.id, name: null };
+  if (!lead) return null; // "Someone is here" with no known name: not enough to act on
+  // A new name: capitalized words after the lead ("check in Jordan Blake", "log a visit with Jordan").
+  const name = text
+    .replace(CHECKIN_LEAD, "")
+    .trim()
+    .replace(/^(?:with|for)\s+/i, "")
+    .match(/^([A-Z][a-z'’-]+(?:\s+[A-Z][a-z'’-]+)?)/)?.[1] ?? null;
+  return name ? { personId: null, name } : null;
+}

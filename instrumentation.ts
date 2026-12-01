@@ -3,7 +3,15 @@
  * server actions, API routes). They're saved for the owner's command center
  * (/owner), and a burst of them emails the owner.
  */
-export async function register() {}
+export async function register() {
+  // AI_PROVIDER is read in many places as exactly "openai" or "anthropic". Clean it up once at start
+  // ("OpenAI ", "OPENAI") and, when it's empty or unrecognized but an OpenAI key is set, use OpenAI.
+  // An unrecognized value silently switched every smart feature off before (found Dec 1, 2026).
+  const raw = (process.env.AI_PROVIDER ?? "").trim().toLowerCase();
+  if (raw === "openai" || raw === "anthropic") process.env.AI_PROVIDER = raw;
+  else if (process.env.OPENAI_API_KEY?.trim()) process.env.AI_PROVIDER = "openai";
+  else if (process.env.ANTHROPIC_API_KEY?.trim()) process.env.AI_PROVIDER = "anthropic";
+}
 
 export async function onRequestError(
   err: unknown,
