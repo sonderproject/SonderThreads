@@ -64,7 +64,11 @@ export function StartMyDay({
 
   return (
     <section className="card space-y-3 p-4" aria-label="Start my day">
-      <h2 className="text-base font-semibold text-text">{hello}. Here&apos;s what&apos;s on deck.</h2>
+      <h2 className="text-base font-semibold text-text">
+        {/* Phones already greet you in the Home header. */}
+        <span className="sm:hidden">On deck</span>
+        <span className="hidden sm:inline">{hello}. Here&apos;s what&apos;s on deck.</span>
+      </h2>
       <ul className="space-y-2.5 text-sm text-text">
         {appointments > 0 && (
           <li className="flex flex-wrap items-center justify-between gap-2">

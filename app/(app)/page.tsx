@@ -27,6 +27,9 @@ import { dateParts, dayKey } from "@/lib/tz";
 import { StartMyDay } from "@/components/home/StartMyDay";
 import { appointmentsToday, recentAutoLogged } from "@/lib/actions/day";
 import { AutoLogAppointments } from "@/components/home/AutoLogAppointments";
+import { HomeHeader } from "@/components/home/HomeHeader";
+import { requireUserId } from "@/lib/current-user";
+import { queryOne } from "@/lib/db/client";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   const terms = await getTerms();
@@ -36,7 +39,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const todayKey = dayKey(new Date(), timeZone);
   const { year, month } = dateParts(new Date(), timeZone);
 
-  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn, apptsToday, autoLogged] = await Promise.all([
+  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn, apptsToday, autoLogged, me] = await Promise.all([
     listPeople(),
     listTasks(),
     listRecentNotes(6),
@@ -47,6 +50,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     hasSampleData(),
     appointmentsToday().catch(() => 0),
     recentAutoLogged().catch(() => []),
+    requireUserId().then((id) => queryOne<{ name: string | null }>(`select name from users where id = $1`, [id])),
   ]);
 
   const peopleById = new Map(people.map((c) => [c.id, c]));
@@ -71,6 +75,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
   return (
     <div className="space-y-8">
+      <HomeHeader name={me?.name ?? null} appointments={apptsToday} due={todayTasks.length} />
       <PendingInvites invites={invites} error={inviteError} />
       <FromLanding />
       {welcome && <WelcomeChecklist steps={welcome} />}
@@ -78,7 +83,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {sampleIn && <SampleData mode="loaded" />}
       <AutoLogAppointments />
       <StartMyDay appointments={apptsToday} overdue={overdueCount} birthdays={birthdaysToday} autoLogged={autoLogged} />
-      <section>
+      {/* On phones the voice circle in the tab bar does this; the typed box stays on bigger screens. */}
+      <section className="hidden sm:block">
         <CommandBar />
         <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />
       </section>

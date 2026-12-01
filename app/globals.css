@@ -697,3 +697,31 @@ button[data-loading]::after {
 @keyframes sun-spin{to{transform:rotate(360deg)}}
 .cleared-mark{animation:rise-in .5s ease-out both}
 .cleared-mark svg{animation:sun-spin 24s linear infinite}
+
+/* Voice orb (components/voice/VoiceOrb.tsx): surf blue with a violet and aqua swirl, Sonder Project style.
+   It breathes while waiting, swells with the speaker's voice, and spins faster while working. The
+   global reduced-motion rule stops every animation here. */
+:root { --orb-hi: #e8f4fc; }
+.orb { position: relative; width: min(62vw, 260px); aspect-ratio: 1; border-radius: 9999px; transition: transform 0.12s ease-out; }
+.orb-glow {
+  position: absolute; inset: -30%; border-radius: 9999px;
+  background: radial-gradient(circle closest-side, color-mix(in srgb, var(--accent) 45%, transparent) 40%, color-mix(in srgb, var(--accent) 12%, transparent) 75%, transparent 100%);
+  animation: orb-breathe 4s ease-in-out infinite;
+}
+.orb-core {
+  position: absolute; inset: 0; overflow: hidden; border-radius: 9999px; clip-path: circle(50%); isolation: isolate;
+  background: radial-gradient(circle at 34% 28%, var(--orb-hi) 0%, color-mix(in srgb, var(--accent) 55%, var(--orb-hi)) 20%, var(--accent) 58%, color-mix(in srgb, var(--new) 75%, var(--accent)) 100%);
+  box-shadow: inset 0 -16px 44px color-mix(in srgb, var(--new) 45%, transparent), 0 24px 70px -24px color-mix(in srgb, var(--accent) 80%, transparent);
+}
+.orb-swirl {
+  position: absolute; inset: -35%; filter: blur(20px); mix-blend-mode: screen;
+  background: conic-gradient(from 0deg, transparent, color-mix(in srgb, var(--new) 60%, transparent), transparent 38%, color-mix(in srgb, var(--chart-3) 50%, transparent), transparent 72%);
+  animation: orb-spin 9s linear infinite;
+}
+.orb-swirl.orb-two { animation-duration: 14s; animation-direction: reverse; opacity: 0.7; }
+.orb[data-state="thinking"] .orb-swirl { animation-duration: 1.8s; }
+.orb[data-state="idle"] .orb-glow, .orb[data-state="done"] .orb-glow { animation-duration: 6s; }
+@keyframes orb-spin { to { transform: rotate(360deg); } }
+@keyframes orb-breathe { 0%, 100% { transform: scale(0.95); opacity: 0.55; } 50% { transform: scale(1.07); opacity: 0.9; } }
+@keyframes voice-in { from { opacity: 0; } to { opacity: 1; } }
+.voice-in { animation: voice-in 0.2s ease-out both; }

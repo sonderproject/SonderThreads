@@ -2,9 +2,8 @@
 
 import { isActive as navActive, navModel, type NavTools } from "@/lib/nav";
 
-import { runPageAdd } from "@/components/nav/page-add";
 import { useTerms } from "@/components/TermsProvider";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -13,17 +12,25 @@ import { QuickActions } from "@/components/command/QuickActions";
 import { ThemeToggle } from "@/components/nav/ThemeToggle";
 import { logout } from "@/app/login/actions";
 import { OPEN_SEARCH_EVENT } from "@/components/search/SearchPalette";
-import { OPEN_COMMAND_EVENT, VOICE_STOP_EVENT, type OpenCommandDetail } from "@/components/command/Directory";
-import { CheckInIcon, HomeIcon, MoreIcon, PeopleIcon, PlusIcon, TasksIcon } from "@/components/ui/icons";
+import { OPEN_COMMAND_EVENT, type OpenCommandDetail } from "@/components/command/Directory";
+import { VoiceCapture } from "@/components/voice/VoiceCapture";
+import { CalendarIcon, HomeIcon, PeopleIcon, TasksIcon } from "@/components/ui/icons";
 import type { Person } from "@/lib/types";
 import { NavIcon } from "@/components/nav/nav-icons";
 
-const TABS = [
+/** Phone tab bar (Dec 1, 2026): two tabs, the voice circle in the middle, two tabs. "More" is in the top bar. */
+const LEFT = [
   { href: "/", label: "Home", Icon: HomeIcon },
-  { href: "/people", label: "People", Icon: PeopleIcon },
   { href: "/tasks", label: "Tasks", Icon: TasksIcon },
-  { href: "/check-ins", label: "Check-ins", Icon: CheckInIcon },
 ];
+const RIGHT = [
+  { href: "/calendar", label: "Calendar", Icon: CalendarIcon },
+  { href: "/people", label: "People", Icon: PeopleIcon },
+];
+const ON_BAR = ["/", "/tasks", "/calendar", "/people"];
+
+/** The top bar's menu button on phones opens the "More" sheet. */
+export const OPEN_MORE_EVENT = "sonderthreads:open-more";
 
 
 
@@ -32,9 +39,8 @@ function isActive(pathname: string, href: string) {
 }
 
 /**
- * Phone-only navigation: a bottom tab bar and a floating + button, both in
- * the thumb zone. Hidden from the sm breakpoint up, where the header nav is
- * shown instead.
+ * Phone-only navigation: a bottom tab bar with the voice circle in the middle, in the thumb zone.
+ * Hidden from the sm breakpoint up, where the header nav is shown instead.
  */
 export function MobileNav({
   people,
@@ -62,12 +68,10 @@ export function MobileNav({
   const pathname = usePathname();
   const [sheet, setSheet] = useState<"command" | "more" | null>(null);
   const [commandOpts, setCommandOpts] = useState<OpenCommandDetail & { key: number }>({ key: 0 });
-  const holdTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const holding = useRef(false);
-  // Everything not on the bottom bar (Home, People, Tasks, check-ins), from the same model as the top bar.
+  // Everything not on the bottom bar (Home, Tasks, Calendar, People), from the same model as the top bar.
   const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, tools, terms: { checkIns: terms.checkIns, impact: terms.impact } });
   const moreLinks = [...nav.primary, ...nav.menu.items]
-    .filter((l) => !["/", "/people", "/tasks", "/check-ins"].includes(l.href))
+    .filter((l) => !ON_BAR.includes(l.href))
     .map((l) => ({ href: l.href, label: l.badge ? `${l.label} (${l.badge > 99 ? "99+" : l.badge})` : l.label }))
     .concat({ href: "/settings", label: "Settings" });
   const moreActive = moreLinks.some((l) => isActive(pathname, l.href));
@@ -91,7 +95,9 @@ export function MobileNav({
         openCommand();
       }
     };
+    const onMore = () => setSheet("more");
     window.addEventListener(OPEN_COMMAND_EVENT, onOpen);
+    window.addEventListener(OPEN_MORE_EVENT, onMore);
     window.addEventListener("keydown", onKey);
 
     // Entry points from the installed app: icon shortcuts (?voice=1, ?new=task)
@@ -110,88 +116,45 @@ export function MobileNav({
 
     return () => {
       window.removeEventListener(OPEN_COMMAND_EVENT, onOpen);
+      window.removeEventListener(OPEN_MORE_EVENT, onMore);
       window.removeEventListener("keydown", onKey);
     };
   }, []);
 
-  // + button: tap opens the command bar; press-and-hold talks.
-  function onFabDown(e: React.PointerEvent<HTMLButtonElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    holding.current = false;
-    holdTimer.current = setTimeout(() => {
-      holding.current = true;
-      navigator.vibrate?.(15);
-      openCommand({ voice: true, hold: true });
-    }, 350);
-  }
-
-  function onFabUp() {
-    if (holdTimer.current) clearTimeout(holdTimer.current);
-    if (holding.current) window.dispatchEvent(new Event(VOICE_STOP_EVENT));
-    else if (!runPageAdd()) openCommand();
-    holding.current = false;
-  }
-
   return (
     <>
-      <button
-        onPointerDown={onFabDown}
-        onPointerUp={onFabUp}
-        onPointerCancel={() => {
-          if (holdTimer.current) clearTimeout(holdTimer.current);
-          if (holding.current) window.dispatchEvent(new Event(VOICE_STOP_EVENT));
-          holding.current = false;
-        }}
-        onContextMenu={(e) => e.preventDefault()}
-        // Without this, lifting the finger also "clicks" whatever the sheet
-        // just put under it.
-        onTouchEnd={(e) => e.preventDefault()}
-        onKeyDown={(e) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            if (!runPageAdd()) openCommand();
-          }
-        }}
-        aria-label="Add new (hold to talk)"
-        style={{ WebkitTouchCallout: "none", touchAction: "none" }}
-        className="bottom-above-tabbar fixed right-4 z-30 flex h-14 w-14 select-none items-center justify-center rounded-full bg-accent text-bg shadow-lg shadow-black/30 ring-1 ring-white/20 transition-transform active:scale-95 sm:hidden"
-      >
-        <PlusIcon className="h-7 w-7" />
-      </button>
-
       <nav
         className="glass pb-safe fixed inset-x-0 bottom-0 z-30 border-t sm:hidden"
         aria-label="Main"
       >
         <div className="grid grid-cols-5">
-          {TABS.map(({ href, label: base, Icon }) => {
-            const label = href === "/check-ins" ? terms.checkIns : base;
-            const active = isActive(pathname, href);
-            return (
+          {LEFT.map(({ href, label, Icon }) => (
               <Link
                 key={href}
                 href={href}
                 className={`flex h-16 flex-col items-center justify-center gap-0.5 tabular-nums text-[11px] ${
-                  active ? "font-medium text-accent" : "text-text-muted"
+                  isActive(pathname, href) ? "font-medium text-accent" : "text-text-muted"
                 }`}
-                aria-current={active ? "page" : undefined}
+                aria-current={isActive(pathname, href) ? "page" : undefined}
               >
                 <Icon />
                 {label}
               </Link>
-            );
-          })}
-          <button
-            onClick={() => setSheet("more")}
-            aria-label={messageCount ? `More (${messageCount} unread messages)` : "More"}
-            className={`relative flex h-16 flex-col items-center justify-center gap-0.5 tabular-nums text-xs ${
-              moreActive ? "text-accent" : "text-text-muted"
-            }`}
-          >
-            <MoreIcon />
-            More
-            {messageCount ? <span className="absolute right-[30%] top-3 h-2 w-2 rounded-full bg-urgent" aria-hidden /> : null}
-          </button>
+          ))}
+          <VoiceCapture />
+          {RIGHT.map(({ href, label, Icon }) => (
+              <Link
+                key={href}
+                href={href}
+                className={`flex h-16 flex-col items-center justify-center gap-0.5 tabular-nums text-[11px] ${
+                  isActive(pathname, href) ? "font-medium text-accent" : "text-text-muted"
+                }`}
+                aria-current={isActive(pathname, href) ? "page" : undefined}
+              >
+                <Icon />
+                {label}
+              </Link>
+          ))}
         </div>
       </nav>
 

@@ -66,6 +66,8 @@ export function useVoiceInput(opts: {
   onPartial: (text: string) => void;
   onFinal: (text: string) => void;
   onError: (message: string) => void;
+  /** How loud the speaker is right now, 0 to 1, about ten times a second (drives the voice orb). */
+  onLevel?: (level: number) => void;
 }) {
   const [mode, setMode] = useState<VoiceMode>("none");
   const [state, setStateRaw] = useState<VoiceState>("idle");
@@ -179,6 +181,7 @@ export function useVoiceInput(opts: {
         for (const v of buf) sum += (v - 128) ** 2;
         const rms = Math.sqrt(sum / buf.length);
         if (rms > 0.5) meterWorks = true;
+        cb.current.onLevel?.(Math.min(1, rms / 24));
         if (elapsed < 400) floor = Math.min(floor, rms);
         const bar = Math.max(2, (Number.isFinite(floor) ? floor : 1) * 2.5);
         if (elapsed >= 400 && rms > bar) {
@@ -200,6 +203,7 @@ export function useVoiceInput(opts: {
 
     rec.onstop = async () => {
       clearInterval(timer);
+      cb.current.onLevel?.(0);
       stream.getTracks().forEach((t) => t.stop());
       ctx?.close().catch(() => {});
       recorder.current = null;
@@ -242,7 +246,7 @@ export function useVoiceInput(opts: {
       const hold = options?.hold ?? false;
       if (mode === "speech") startSpeech(hold);
       else if (mode === "record") void startRecording(hold);
-      else fail(cb.current, "Voice input isn't supported in this browser — use your keyboard's 🎤 key.");
+      else fail(cb.current, "Voice input isn't supported in this browser — use your keyboard's mic key.");
     },
     [mode, startSpeech, startRecording],
   );
