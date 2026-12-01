@@ -136,7 +136,7 @@ The top bar shows icon + label for the main pages, the Workspace menu as an icon
 - Checking off a task pops the checkbox (`.check-pop`) and waits ~0.45 s before the list refreshes, with a light haptic on phones.
 - When today's tasks are all done, Home and Tasks show "Today is clear." (`components/home/DayCleared.tsx`); a new account sees an inviting empty state instead.
 - Home shows "This week so far" (`components/home/WeekRecap.tsx`): tasks done, visits, and money booked (businesses and individuals) or people served (nonprofits); hidden while the week is empty.
-- The voice orb (phone voice screen, `components/voice/VoiceOrb.tsx`): a translucent glass sphere (thin light rim, soft shine) with surf-blue, violet and aqua light drifting inside and ~46 fine light particles orbiting on a canvas. It drifts slowly at rest, swells and quickens with the voice, and swirls faster while working. Particles are soft white or violet, never dark specks. Reduced motion: one still frame. It's the one big animated element in the app; keep it to the voice screen.
+- The voice orb (phone voice screen, `components/voice/VoiceOrb.tsx`): small (about 190px), a translucent sphere with surf-blue, violet and aqua light drifting inside and no hard edge: it fades out at the rim into ~420 grains of very fine dust (under 1px), so the outline is never a perfect circle. Dust is soft white on dark backgrounds and the sphere's blue on light ones; never large particles. It drifts slowly at rest, swells and pushes the dust out with the voice, swirls faster while working. Reduced motion: one still frame.
 - Motion only where something was finished or appears; the global `prefers-reduced-motion` rule turns it all off.
 
 ### First-day pages
