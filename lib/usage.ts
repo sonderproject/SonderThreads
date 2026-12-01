@@ -18,6 +18,8 @@ export const USAGE_LIMITS = {
   "ai.summary": { perHour: 60, perDay: 300, label: "AI person summaries" },
   /** AI turning a rough recap into a structured note ("Write it up", lib/write-up-shared.ts). */
   "ai.writeup": { perHour: 30, perDay: 150, label: "AI note write-ups" },
+  /** AI reading each new note for follow-ups (lib/ai/note-insights.ts). */
+  "ai.note": { perHour: 60, perDay: 300, label: "AI note reading" },
   /** Text-message reminders (Twilio). */
   sms: { perHour: 10, perDay: 30, label: "text messages" },
   /** Report exports (PDF / Excel / CSV). */

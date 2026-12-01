@@ -287,10 +287,10 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
           personId = person.id;
         }
         if (!personId) {
-          await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset });
+          await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
           return { kind: "confirmation", message: "✓ Note saved", href: "/notes" };
         }
-        await createNote({ content: parsed.content ?? trimmed, personId, category: parsed.category, tzOffset });
+        await createNote({ content: parsed.content ?? trimmed, personId, category: parsed.category, tzOffset, smart: false });
         const person = await findPersonByName(parsed.names[0] ?? "");
         // "Marcus got the job" → offer to record the "Got a job" outcome.
         const match = matchOutcome(parsed.content ?? trimmed, await listOutcomes().catch(() => []));
@@ -303,7 +303,7 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
       }
 
       case "add_note": {
-        await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset });
+        await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
         return { kind: "confirmation", message: "✓ Note saved" };
       }
 
@@ -378,7 +378,7 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
 
       case "unknown":
       default: {
-        await createNote({ content: trimmed, tzOffset });
+        await createNote({ content: trimmed, tzOffset, smart: false });
         return { kind: "confirmation", message: "✓ Saved as a note" };
       }
     }
@@ -424,7 +424,7 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
   try {
     const personId = recap.personId ?? (await findOrCreatePersonByName(recap.name!)).person.id;
     const name = context.people.find((p) => p.id === personId)?.displayName ?? recap.name ?? "them";
-    await createNote({ content: recap.note, personId, tzOffset });
+    await createNote({ content: recap.note, personId, tzOffset, smart: false });
     await createTask({ title: recap.taskTitle, personId, dueAt: recap.taskDueAt });
     // The meeting itself counts as a visit/check-in, so it shows in Insights.
     let logged = true;
@@ -473,7 +473,7 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
       switch (a.type) {
         case "note": {
           const id = await personId(a.person, true);
-          await createNote({ content: a.text, personId: id, tzOffset });
+          await createNote({ content: a.text, personId: id, tzOffset, smart: false });
           const match = id ? matchOutcome(a.text, await listOutcomes().catch(() => [])) : null;
           results.push({
             kind: "confirmation",

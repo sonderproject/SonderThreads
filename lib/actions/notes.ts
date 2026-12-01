@@ -12,6 +12,8 @@ import { regenerateSummaryFor } from "@/lib/summary-core";
 import { after } from "next/server";
 import { createTask } from "./tasks";
 import { extractNoteTasks } from "@/lib/ai/note-tasks";
+import { buildNoteInsightPrompt, coerceNoteInsights } from "@/lib/ai/note-insights";
+import { takeQuota } from "@/lib/usage";
 import { notify } from "@/lib/notify";
 import {
   createNoteSchema,
@@ -35,11 +37,14 @@ export async function createNote(params: {
   tzOffset?: number;
   /** false while a note is still being written on its own page (autosave); finishNote() looks for to-dos once it's done. */
   scanTasks?: boolean;
+  /** false when the command box already turned the same words into tasks: only the plain word rules run. */
+  smart?: boolean;
 }): Promise<Note> {
   const userId = await requireUserId();
   await assertCanWrite();
   const tzOffset = params.tzOffset;
   const scanTasks = params.scanTasks !== false;
+  const smart = params.smart !== false;
   params = validate(createNoteSchema, params);
   const note = await queryOne<Note>(
     `insert into notes (user_id, content, person_id, category, ai_metadata)
@@ -71,7 +76,7 @@ export async function createNote(params: {
     personId ? touchPersonActivity(personId) : null,
     summarize && !deferSummary ? summarize() : null,
     // A to-do never stops the note from saving.
-    scanTasks ? tasksFromNote(userId, note, tzOffset).catch((err) => console.error("[notes] finding tasks in note failed", err)) : null,
+    scanTasks ? tasksFromNote(userId, note, tzOffset, smart).catch((err) => console.error("[notes] finding tasks in note failed", err)) : null,
   ]);
 
   revalidatePath("/");
@@ -88,7 +93,12 @@ export async function createNote(params: {
  * deck", a note about Marcus) are offered as suggested tasks on the
  * Notifications page, created only if the user taps Add.
  */
-async function tasksFromNote(userId: string, note: Note, tzOffset = 0): Promise<void> {
+async function tasksFromNote(userId: string, note: Note, tzOffset = 0, smart = true): Promise<void> {
+  // With AI on, it reads the note like an assistant would; the word rules below are the fallback.
+  if (smart && (await insightsFromNote(userId, note, tzOffset).catch((err) => {
+    console.error("[notes] AI read of note failed", err instanceof Error ? err.message : err);
+    return false;
+  }))) return;
   const people = await query<{ id: string; display_name: string; first_name: string; last_name: string | null }>(
     `select id, display_name, first_name, last_name from people where ${mineOrOrg("$1")} and deleted_at is null`,
     [userId],
@@ -141,6 +151,75 @@ export async function createNoteSafe(params: Parameters<typeof createNote>[0]): 
 export async function getNote(id: string): Promise<Note | null> {
   const userId = await requireUserId();
   return queryOne<Note>(`select ${NOTE_COLUMNS} from notes where ${mineOrOrg("$1")} and id = $2 and deleted_at is null`, [userId, id]);
+}
+
+/**
+ * The AI read of a new note (lib/ai/note-insights.ts): clear, dated follow-ups ("coming back
+ * tomorrow") become tasks with a Keep/Undo notification, less certain ones are suggestions, and a
+ * stated goal fills the person's Goal when it's empty. Returns false (so the word rules run instead)
+ * when AI is off, over its usage cap, or fails. Only adds tasks and suggestions; never edits the note.
+ */
+async function insightsFromNote(userId: string, note: Note, tzOffset = 0): Promise<boolean> {
+  const provider = process.env.AI_PROVIDER;
+  if ((provider !== "openai" && provider !== "anthropic") || note.content.trim().length < 12) return false;
+  if (!(await takeQuota(userId, "ai.note"))) return false;
+  const tz = Number.isFinite(tzOffset) ? Math.max(-840, Math.min(840, tzOffset)) : 0;
+  const person = note.person_id
+    ? await queryOne<{ id: string; display_name: string; first_name: string; goal: string | null }>(
+        `select id, display_name, first_name, goal from people where id = $1 and ${mineOrOrg("$2")} and deleted_at is null`,
+        [note.person_id, userId],
+      )
+    : null;
+  const now = new Date();
+  const { system, user } = buildNoteInsightPrompt({ note: note.content, personName: person?.display_name ?? null, now, tzOffset: tz });
+  const call = provider === "openai"
+    ? (await import("@/lib/ai/providers/openai")).chatJson(system, user)
+    : (await import("@/lib/ai/providers/anthropic")).completeJson(system, user);
+  const raw = await Promise.race([call, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 8000))]);
+  const insights = coerceNoteInsights(raw, { now, tzOffset: tz });
+
+  for (const t of insights.tasks) {
+    if (!t.sure) {
+      await notify(userId, {
+        type: "task_suggestion",
+        title: t.title,
+        body: "Suggested from your note",
+        noteId: note.id,
+        personId: person?.id ?? null,
+        payload: { title: t.title, dueAt: t.dueAt, personId: person?.id ?? null, notes: null },
+      });
+      continue;
+    }
+    const task = await createTask({ title: t.title, dueAt: t.dueAt, personId: person?.id ?? null, sourceNoteId: note.id });
+    await notify(userId, {
+      type: "task_from_note",
+      title: `New task: ${task.title}`,
+      body: "Created from your note",
+      href: `/tasks#${task.id}`,
+      taskId: task.id,
+      noteId: note.id,
+      personId: task.person_id,
+    });
+  }
+  let goalSet = false;
+  if (person && insights.goal && !person.goal?.trim()) {
+    goalSet = Boolean(await queryOne(
+      `update people set goal = $1 where id = $2 and (goal is null or trim(goal) = '') returning id`,
+      [insights.goal.slice(0, 200), person.id],
+    ));
+    if (goalSet) {
+      await notify(userId, {
+        type: "goal_from_note",
+        title: `Goal for ${person.first_name}: ${insights.goal}`,
+        body: "Added from your note. Change it any time on their profile.",
+        href: `/people/${person.id}`,
+        noteId: note.id,
+        personId: person.id,
+      });
+    }
+  }
+  if (insights.tasks.length || goalSet) revalidatePath("/notifications");
+  return true;
 }
 
 /**

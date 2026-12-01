@@ -267,6 +267,12 @@ export default function PrivacyPage() {
             said and the person&apos;s name are sent to the AI provider to draft a structured note. You review and edit the draft;
             nothing is saved until you choose to save it.
           </li>
+          <li>
+            <strong>Follow-ups from notes:</strong> when you save a note, its text, today&apos;s date and the name of the person
+            it&apos;s about can be sent to the AI provider to spot follow-ups, such as a visit tomorrow. Surfdesk adds those as
+            tasks you can undo, or as suggestions, and may fill in that person&apos;s goal if it&apos;s empty. It never changes
+            your note or contacts anyone.
+          </li>
         </ul>
         <p>
           We use OpenAI and Anthropic through their business APIs. Under their terms they don&apos;t use this data to
