@@ -121,6 +121,8 @@ export type CheckInIntent = { personId: string | null; name: string | null };
 export function detectCheckIn(input: string, people: KnownPerson[], now: Date, tzOffset: number): CheckInIntent | null {
   const text = input.trim().replace(/[.!]+$/, "");
   if (/^(?:i|we)\b/i.test(text)) return null; // "I checked in with Maria…" is a recap
+  // "Check in with Maria" / "check in on the order" means follow up (a task), not "she's here now".
+  if (/^(?:please\s+)?check[\s-]?in\s+(?:with|on|about)\b/i.test(text)) return null;
   const lead = CHECKIN_LEAD.test(text);
   if (!lead && !CHECKIN_ARRIVAL.test(text)) return null;
   const when = extractDate(text, now, tzOffset).date;

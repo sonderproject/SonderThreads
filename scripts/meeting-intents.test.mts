@@ -74,5 +74,7 @@ test("check-ins: 'check in Maria' and friends log a visit now; a future time sta
   assert.equal(detectCheckIn("check-in with Maria tomorrow at 3pm", ppl, now, 480), null);
   assert.equal(detectCheckIn("I checked in with Maria today", ppl, now, 480), null);
   assert.equal(detectCheckIn("Buy milk", ppl, now, 480), null);
+  assert.equal(detectCheckIn("Check in with Maria about the lease", ppl, now, 480), null, "a follow-up, not a visit");
+  assert.equal(detectCheckIn("check in on Maria", ppl, now, 480), null);
   assert.equal(detectCheckIn("Someone is here", ppl, now, 480), null);
 });
