@@ -2242,6 +2242,8 @@ create table if not exists appointment_outcomes (
   primary key (source, source_id, person_id)
 );
 alter table appointment_outcomes enable row level security;
+-- Dec 1, 2026: finished appointments are logged as visits automatically (lib/actions/day.ts autoLogAppointments).
+alter table appointment_outcomes add column if not exists auto_logged boolean not null default false;
 
 -- Client letters (lib/export/client-letter.ts): each person's goal in one line, and each staff member's
 -- job title for the letter's signature (remembered after the first letter).

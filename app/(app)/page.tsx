@@ -25,7 +25,8 @@ import { buildWeeks } from "@/lib/calendar-utils";
 import { getTimeZone } from "@/lib/timezone";
 import { dateParts, dayKey } from "@/lib/tz";
 import { StartMyDay } from "@/components/home/StartMyDay";
-import { appointmentsToday, pendingAppointments } from "@/lib/actions/day";
+import { appointmentsToday, recentAutoLogged } from "@/lib/actions/day";
+import { AutoLogAppointments } from "@/components/home/AutoLogAppointments";
 
 export default async function DashboardPage({ searchParams }: { searchParams: Promise<{ invite?: string }> }) {
   const terms = await getTerms();
@@ -35,7 +36,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const todayKey = dayKey(new Date(), timeZone);
   const { year, month } = dateParts(new Date(), timeZone);
 
-  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn, apptsToday, pending] = await Promise.all([
+  const [people, tasks, notes, needsAttention, { tasks: monthTasks, birthdays }, welcome, invites, sampleIn, apptsToday, autoLogged] = await Promise.all([
     listPeople(),
     listTasks(),
     listRecentNotes(6),
@@ -45,7 +46,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     getPendingInvites(),
     hasSampleData(),
     appointmentsToday().catch(() => 0),
-    pendingAppointments().catch(() => []),
+    recentAutoLogged().catch(() => []),
   ]);
 
   const peopleById = new Map(people.map((c) => [c.id, c]));
@@ -75,7 +76,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {welcome && <WelcomeChecklist steps={welcome} />}
       {/* The sample-data offer is on People and Team, not Home; Home shows just the "remove sample data" note when it is loaded. */}
       {sampleIn && <SampleData mode="loaded" />}
-      <StartMyDay appointments={apptsToday} overdue={overdueCount} birthdays={birthdaysToday} pending={pending} />
+      <AutoLogAppointments />
+      <StartMyDay appointments={apptsToday} overdue={overdueCount} birthdays={birthdaysToday} autoLogged={autoLogged} />
       <section>
         <CommandBar />
         <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />

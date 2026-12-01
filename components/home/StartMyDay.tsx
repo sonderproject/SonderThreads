@@ -4,7 +4,7 @@ import { Cake, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { answerAppointment, moveOverdueTasks, type PendingAppointment } from "@/lib/actions/day";
+import { markAutoLoggedNoShow, moveOverdueTasks, type AutoLogged } from "@/lib/actions/day";
 import { WriteUp } from "@/components/people/WriteUp";
 import { useTerms } from "@/components/TermsProvider";
 
@@ -12,19 +12,20 @@ const chip = "rounded-full border border-border px-3 py-1 text-sm text-text hove
 
 /**
  * Home: "Start my day" (Nov 30, 2026). Today at a glance with one-tap fixes: appointments today,
- * overdue tasks (move them all at once), birthdays, and "Did it happen?" for appointments that ended.
+ * overdue tasks (move them all at once), birthdays, and the visits it logged by itself from finished
+ * appointments (Dec 1, 2026), each with a "No-show" undo and a quick note.
  * Shows only what needs attention; hidden when there's nothing.
  */
 export function StartMyDay({
   appointments,
   overdue,
   birthdays,
-  pending,
+  autoLogged,
 }: {
   appointments: number;
   overdue: number;
   birthdays: { id: string; name: string }[];
-  pending: PendingAppointment[];
+  autoLogged: AutoLogged[];
 }) {
   const router = useRouter();
   const terms = useTerms();
@@ -32,7 +33,7 @@ export function StartMyDay({
   const [msg, setMsg] = useState<string | null>(null);
   const [answered, setAnswered] = useState<Set<string>>(new Set());
   const [note, setNote] = useState<{ personId: string; name: string; checkInId: string } | null>(null);
-  const open = pending.filter((p) => !answered.has(`${p.source}:${p.sourceId}:${p.personId}`));
+  const open = autoLogged.filter((p) => !answered.has(`${p.source}:${p.sourceId}:${p.personId}`));
   if (!appointments && !overdue && !birthdays.length && !open.length && !msg && !note) return null;
 
   const hour = new Date().getHours();
@@ -46,16 +47,17 @@ export function StartMyDay({
     });
   }
 
-  function answer(p: PendingAppointment, outcome: "happened" | "no_show" | "dismissed") {
+  function noShow(p: AutoLogged) {
     start(async () => {
-      const r = await answerAppointment({ source: p.source, sourceId: p.sourceId, personId: p.personId, outcome });
+      const r = await markAutoLoggedNoShow({ source: p.source, sourceId: p.sourceId, personId: p.personId });
       if (!r.ok) return setMsg(r.error);
       setAnswered((s) => new Set(s).add(`${p.source}:${p.sourceId}:${p.personId}`));
       setMsg(r.data.message);
-      if (r.data.checkInId) setNote({ personId: p.personId, name: p.personName, checkInId: r.data.checkInId });
       router.refresh();
     });
   }
+
+  const money = (cents: number | null) => (cents ? ` · $${(cents / 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}` : "");
 
   const when = (iso: string) =>
     new Date(iso).toLocaleString(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
@@ -109,7 +111,7 @@ export function StartMyDay({
 
       {open.length > 0 && (
         <div className="space-y-2 border-t border-border-subtle pt-3">
-          <p className="text-sm font-semibold text-text">Did these happen?</p>
+          <p className="text-sm font-semibold text-text">Logged for you</p>
           <ul className="space-y-2">
             {open.map((p) => (
               <li key={`${p.source}:${p.sourceId}:${p.personId}`} className="flex flex-wrap items-center justify-between gap-2 text-sm">
@@ -119,18 +121,15 @@ export function StartMyDay({
                   </Link>
                   <span className="text-text-muted">
                     {" "}
-                    · {p.title} · {when(p.startsAt)}
+                    · {p.reason ?? terms.checkIn}{money(p.amountCents)} · {when(p.startsAt)}
                   </span>
                 </span>
                 <span className="flex flex-wrap gap-1.5">
-                  <button type="button" disabled={busy} onClick={() => answer(p, "happened")} className={chip} title={`Log the ${terms.checkInLower} and write the note`}>
-                    ✓ Happened
+                  <button type="button" disabled={busy} onClick={() => setNote({ personId: p.personId, name: p.personName, checkInId: p.checkInId })} className={chip}>
+                    Add a note
                   </button>
-                  <button type="button" disabled={busy} onClick={() => answer(p, "no_show")} className={chip} title="Mark as a no-show and add a reschedule task">
-                    ✗ No-show
-                  </button>
-                  <button type="button" disabled={busy} onClick={() => answer(p, "dismissed")} aria-label="Don't ask about this one" className="px-1 text-text-faint hover:text-text">
-                    ×
+                  <button type="button" disabled={busy} onClick={() => noShow(p)} className={chip} title={`Remove this ${terms.checkInLower} and add a reschedule task`}>
+                    No-show
                   </button>
                 </span>
               </li>
@@ -140,7 +139,7 @@ export function StartMyDay({
       )}
       {msg && (
         <p role="status" className="text-sm text-accent">
-          ✓ {msg}
+          {msg}
         </p>
       )}
       {note && <WriteUp open onClose={() => setNote(null)} personId={note.personId} personName={note.name} checkInId={note.checkInId} />}

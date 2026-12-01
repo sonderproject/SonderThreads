@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { reportableOrg } from "@/lib/actions/metrics";
 import { getMembership } from "@/lib/org";
 import { ImpactDashboard } from "@/components/impact/ImpactDashboard";
+import { AutoLogAppointments } from "@/components/home/AutoLogAppointments";
 
 /** Impact: the dashboard that tells the story of the work, with a designed PDF export. */
 export default async function ImpactPage() {
@@ -14,6 +15,7 @@ export default async function ImpactPage() {
   const programs = org ? (await listPrograms()).map((g) => ({ id: g.id, name: g.name })) : [];
   return (
     <>
+      <AutoLogAppointments />
       {m?.active && (
         <div className="mb-4">
           <InsightsTabs current="overview" />

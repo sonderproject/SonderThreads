@@ -5,111 +5,87 @@ import { unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/current-user";
 import { query, queryOne } from "@/lib/db/client";
 import { getTimeZone } from "@/lib/timezone";
-import { createCheckIn } from "./check-ins";
+import { createCheckIn, deleteCheckIn } from "./check-ins";
 import { createTask } from "./tasks";
+import { autoLogFor } from "@/lib/auto-log";
 
 /**
- * Start my day (Nov 30, 2026): "Did it happen?" for appointments that just ended, and moving all
- * overdue tasks in one tap. Only the signed-in person's own bookings, events and tasks.
+ * Start my day (Nov 30, 2026): finished appointments become visits by themselves (Dec 1, 2026), and
+ * all overdue tasks move in one tap. Only the signed-in person's own bookings, events and tasks.
  */
 
-export type PendingAppointment = {
+/** Appointments the app logged as visits by itself, shown on Home for a day with a "No-show" undo. */
+export type AutoLogged = {
   source: "booking" | "invite";
   sourceId: string;
   personId: string;
   personName: string;
-  title: string;
+  checkInId: string;
   startsAt: string;
+  reason: string | null;
+  amountCents: number | null;
 };
 
 /**
- * Appointments with a person that ended in the last 7 days, not answered yet, and with no visit
- * logged for that person around that time. At most 5, newest first.
+ * Logs finished appointments as visits without asking (Dec 1, 2026; replaces "Did these happen?").
+ * The rules live in lib/auto-log.ts. Called from the browser (components/home/AutoLogAppointments.tsx),
+ * not while a page renders, because logging a visit refreshes cached pages.
  */
-export async function pendingAppointments(): Promise<PendingAppointment[]> {
+export async function autoLogAppointments(): Promise<{ logged: number }> {
+  try {
+    const userId = await requireUserId();
+    const logged = await autoLogFor(userId, async (visit) => {
+      // A service that's since been removed from the list: log the visit without it.
+      const saved = await createCheckIn(visit).catch(() => createCheckIn({ ...visit, serviceId: null }));
+      return saved.id;
+    });
+    if (logged) revalidatePath("/");
+    return { logged };
+  } catch (err) {
+    unstable_rethrow(err);
+    return { logged: 0 };
+  }
+}
+
+/** Visits logged automatically in the last 24 hours that are still on the record, newest first. */
+export async function recentAutoLogged(): Promise<AutoLogged[]> {
   const userId = await requireUserId();
-  return query<PendingAppointment>(
-    `with appts as (
-       select 'booking'::text as source, b.id as source_id, b.person_id, 'Appointment'::text as title, b.starts_at
-         from bookings b
-        where b.user_id = $1 and b.canceled_at is null and b.person_id is not null
-          and b.starts_at between now() - interval '7 days' and now() - interval '15 minutes'
-       union all
-       select 'invite', i.id, a.person_id, i.title, i.starts_at
-         from calendar_invites i
-         join calendar_invite_attendees a on a.invite_id = i.id
-        where i.organizer_user_id = $1 and i.status = 'active' and a.person_id is not null
-          and a.removed_at is null and a.rsvp_status <> 'declined'
-          and i.ends_at between now() - interval '7 days' and now()
-     )
-     select x.source, x.source_id as "sourceId", x.person_id as "personId", p.display_name as "personName", x.title, x.starts_at as "startsAt"
-       from appts x
-       join people p on p.id = x.person_id and p.deleted_at is null and p.exited_on is null
-      where not exists (select 1 from appointment_outcomes o where o.source = x.source and o.source_id = x.source_id and o.person_id = x.person_id)
-        and not exists (
-          select 1 from check_ins c
-           where c.person_id = x.person_id and c.deleted_at is null
-             and c.checked_in_at between x.starts_at - interval '12 hours' and x.starts_at + interval '12 hours')
-      order by x.starts_at desc
-      limit 5`,
+  return query<AutoLogged>(
+    `select o.source, o.source_id as "sourceId", o.person_id as "personId", p.display_name as "personName",
+            c.id as "checkInId", c.checked_in_at as "startsAt", c.reason, c.amount_cents as "amountCents"
+       from appointment_outcomes o
+       join check_ins c on c.id = o.check_in_id and c.deleted_at is null
+       join people p on p.id = o.person_id and p.deleted_at is null
+      where o.user_id = $1 and o.auto_logged and o.outcome = 'happened' and o.created_at > now() - interval '24 hours'
+      order by c.checked_in_at desc
+      limit 10`,
     [userId],
   );
 }
 
 type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 
-/** ✓ Happened (logs the visit at the appointment time), ✗ No-show (adds a "Reschedule" task), or dismiss. */
-export async function answerAppointment(input: {
-  source: string;
-  sourceId: string;
-  personId: string;
-  outcome: "happened" | "no_show" | "dismissed";
-}): Promise<Result<{ checkInId: string | null; message: string }>> {
+/** Undo an automatic visit: it was a no-show. Removes the visit and adds "Reschedule with …" for tomorrow 9 AM. */
+export async function markAutoLoggedNoShow(input: { source: string; sourceId: string; personId: string }): Promise<Result<{ message: string }>> {
   try {
     const userId = await requireUserId();
-    if (!["booking", "invite"].includes(input.source) || !["happened", "no_show", "dismissed"].includes(input.outcome)) {
-      return { ok: false, error: "Something's off with that appointment." };
-    }
-    // The appointment must be this user's own, with this person on it.
-    const appt =
-      input.source === "booking"
-        ? await queryOne<{ starts_at: string; title: string; name: string }>(
-            `select b.starts_at, 'Appointment' as title, p.display_name as name from bookings b join people p on p.id = b.person_id
-              where b.id = $1 and b.user_id = $2 and b.person_id = $3`,
-            [input.sourceId, userId, input.personId],
-          )
-        : await queryOne<{ starts_at: string; title: string; name: string }>(
-            `select i.starts_at, i.title, p.display_name as name from calendar_invites i
-               join calendar_invite_attendees a on a.invite_id = i.id join people p on p.id = a.person_id
-              where i.id = $1 and i.organizer_user_id = $2 and a.person_id = $3`,
-            [input.sourceId, userId, input.personId],
-          );
-    if (!appt) return { ok: false, error: "Couldn't find that appointment." };
-
-    let checkInId: string | null = null;
-    let message = "Got it.";
-    if (input.outcome === "happened") {
-      const visit = await createCheckIn({
-        personId: input.personId,
-        checkedInAt: new Date(appt.starts_at).toISOString(),
-        reason: input.source === "invite" ? appt.title.slice(0, 200) : null,
-      });
-      checkInId = visit.id;
-      message = `Logged the visit with ${appt.name}.`;
-    } else if (input.outcome === "no_show") {
-      // Tomorrow at 9 AM in the user's own time zone.
-      const tz = await getTimeZone();
-      const due = await queryOne<{ at: string }>(`select ((((now() at time zone $1)::date + 1) + time '09:00') at time zone $1) as at`, [tz]);
-      await createTask({ title: `Reschedule with ${appt.name.split(" ")[0]}`, personId: input.personId, dueAt: due ? new Date(due.at).toISOString() : null });
-      message = `Marked as a no-show. Added "Reschedule with ${appt.name.split(" ")[0]}" for tomorrow.`;
-    }
-    await query(
-      `insert into appointment_outcomes (user_id, source, source_id, person_id, outcome, check_in_id)
-       values ($1, $2, $3, $4, $5, $6) on conflict (source, source_id, person_id) do nothing`,
-      [userId, input.source, input.sourceId, input.personId, input.outcome, checkInId],
+    const row = await queryOne<{ check_in_id: string | null; name: string }>(
+      `select o.check_in_id, p.display_name as name from appointment_outcomes o join people p on p.id = o.person_id
+        where o.source = $1 and o.source_id = $2 and o.person_id = $3 and o.user_id = $4 and o.auto_logged and o.outcome = 'happened'`,
+      [input.source, input.sourceId, input.personId, userId],
     );
+    if (!row) return { ok: false, error: "Couldn't find that visit." };
+    if (row.check_in_id) await deleteCheckIn(row.check_in_id);
+    await query(
+      `update appointment_outcomes set outcome = 'no_show', check_in_id = null where source = $1 and source_id = $2 and person_id = $3`,
+      [input.source, input.sourceId, input.personId],
+    );
+    const first = row.name.split(" ")[0];
+    const tz = await getTimeZone();
+    const due = await queryOne<{ at: string }>(`select ((((now() at time zone $1)::date + 1) + time '09:00') at time zone $1) as at`, [tz]);
+    await createTask({ title: `Reschedule with ${first}`, personId: input.personId, dueAt: due ? new Date(due.at).toISOString() : null });
     revalidatePath("/");
-    return { ok: true, data: { checkInId, message } };
+    return { ok: true, data: { message: `Marked as a no-show. Added "Reschedule with ${first}" for tomorrow.` } };
   } catch (err) {
     unstable_rethrow(err);
     return { ok: false, error: err instanceof Error ? err.message : "Couldn't save that." };
