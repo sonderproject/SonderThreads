@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/Button";
 import { addGuestInviteToCalendar, rsvpExternal } from "@/lib/actions/calendar-invites";
 import { allowCalendarRsvp, publicCalendarInvite, validRsvpToken } from "@/lib/calendar-invites";
 import { CALENDAR_INVITE_SIGNUP, RSVP_CHOICES, RSVP_LABEL, isRsvpChoice } from "@/lib/calendar-invite-types";
-import { googleInviteUrl } from "@/lib/ics-invite";
+import { googleEventUrl } from "@/lib/ics-invite";
 import { getSessionUser } from "@/lib/session";
 import { GuestInviteTime } from "./GuestInviteTime";
 
@@ -37,7 +37,7 @@ export default async function GuestInvite({ params, searchParams }: {
       {notice && <p className="flag" role="status">{notice}</p>}
       {active && (
         <section className="card space-y-4 p-5">
-          <GuestInviteTime start={event.startsAt} end={event.endsAt} organizerZone={event.timezone} />
+          <GuestInviteTime start={event.startsAt} end={event.endsAt} organizerZone={event.timezone} openEnded={event.openEnded} />
           {event.location && <p className="break-words text-sm"><strong>Location</strong> · {event.location}</p>}
           {event.description && <p className="whitespace-pre-wrap break-words text-sm">{event.description}</p>}
           {sp.saved === "1" && event.rsvp !== "pending"
@@ -48,8 +48,10 @@ export default async function GuestInvite({ params, searchParams }: {
             {RSVP_CHOICES.map((choice) => <Button className="min-h-11" key={choice} type="submit" name="response" value={choice}
               variant={choice === (requested ?? "accepted") ? "primary" : "ghost"}>{labels[choice]}</Button>)}
           </form>}
-          <a className="inline-block text-sm text-accent hover:underline"
-            href={googleInviteUrl(event)} rel="noreferrer">Add to Google Calendar</a>
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+            <a className="text-accent hover:underline" href={`/invite/${token}/ics`}>Add to Apple or Outlook calendar</a>
+            <a className="text-accent hover:underline" href={googleEventUrl(event)} rel="noreferrer">Add to Google Calendar</a>
+          </div>
           {viewer && <form action={addGuestInviteToCalendar.bind(null, token)}>
             <Button type="submit" variant="ghost" className="min-h-11">Add to my Surfdesk calendar</Button>
           </form>}

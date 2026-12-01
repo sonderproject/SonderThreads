@@ -22,6 +22,8 @@ export type InviteFields = {
   startsAt: string;
   endsAt: string;
   timezone: string;
+  /** No end time chosen: stored as one hour for calendars, shown as the start time only. */
+  openEnded: boolean;
 };
 export type InviteEvent = InviteFields & {
   id: string;
@@ -33,6 +35,8 @@ export type OrganizerAttendee = {
   id: string;
   type: InviteCandidate["type"];
   candidateId: string | null;
+  /** Guests invited by typing an email address (no contact): kept when the invitation is edited. */
+  email: string | null;
   name: string;
   rsvp: RsvpStatus;
 };

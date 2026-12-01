@@ -75,18 +75,9 @@ function mailbox(email: string): string {
   return `mailto:${encodeURIComponent(email).replace("%40", "@")}`;
 }
 
-/** One private iTIP attachment per recipient. Event details stay on its private RSVP page. */
-export function makeCalendarInviteIcs(
-  event: InviteEvent,
-  organizer: string,
-  attendee: string,
-  method: InviteMethod,
-  now = new Date(),
-): string {
-  const start = new Date(event.startsAt);
-  const end = new Date(event.endsAt);
-  const tz = isValidTimeZone(event.timezone)
-    ? new Intl.DateTimeFormat("en", { timeZone: event.timezone }).resolvedOptions().timeZone
+function zoneLines(timezone: string) {
+  const tz = isValidTimeZone(timezone)
+    ? new Intl.DateTimeFormat("en", { timeZone: timezone }).resolvedOptions().timeZone
     : "UTC";
   const dateLine = (name: string, date: Date) => {
     const offset = zoneOffsetMs(date, tz);
@@ -97,6 +88,60 @@ export function makeCalendarInviteIcs(
     }
     return `${name};TZID=${tz}:${wall(date, offset)}`;
   };
+  return { tz, dateLine };
+}
+
+/** RFC 5545 text value: escape backslashes, separators and line breaks. */
+function icsText(value: string): string {
+  return value.replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n");
+}
+
+/**
+ * A plain calendar file for "Add to Apple / Outlook calendar" on the guest and share pages.
+ * The person asked for it from a page that already shows the details, so it carries the real
+ * title, place and notes (unlike the emailed attachment), and no attendees.
+ */
+export function makeEventDownloadIcs(
+  event: Pick<InviteEvent, "id" | "sequence" | "title" | "description" | "location" | "startsAt" | "endsAt" | "timezone">,
+  now = new Date(),
+): string {
+  const start = new Date(event.startsAt);
+  const { tz, dateLine } = zoneLines(event.timezone);
+  return [
+    "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Surfdesk//Calendar Invites//EN", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+    ...(tz === "UTC" ? [] : timezoneLines(tz, start.getUTCFullYear())),
+    "BEGIN:VEVENT", `UID:${event.id}@thesurfdesk.app`, `SEQUENCE:${event.sequence}`, `DTSTAMP:${utc(now)}`,
+    dateLine("DTSTART", start), dateLine("DTEND", new Date(event.endsAt)),
+    `SUMMARY:${icsText(event.title)}`,
+    ...(event.location ? [`LOCATION:${icsText(event.location)}`] : []),
+    ...(event.description ? [`DESCRIPTION:${icsText(event.description)}`] : []),
+    "STATUS:CONFIRMED", "BEGIN:VALARM", "ACTION:DISPLAY", "TRIGGER:-PT15M", `DESCRIPTION:${icsText(event.title)}`, "END:VALARM",
+    "END:VEVENT", "END:VCALENDAR", "",
+  ].map(fold).join("\r\n");
+}
+
+/** Google Calendar link with the real details, for pages that already show them. */
+export function googleEventUrl(event: Pick<InviteEvent, "title" | "description" | "location" | "startsAt" | "endsAt" | "timezone">): string {
+  const params = new URLSearchParams({
+    action: "TEMPLATE", text: event.title, ctz: event.timezone,
+    dates: `${utc(new Date(event.startsAt))}/${utc(new Date(event.endsAt))}`,
+  });
+  if (event.location) params.set("location", event.location);
+  if (event.description) params.set("details", event.description);
+  return `https://calendar.google.com/calendar/render?${params}`;
+}
+
+/** One private iTIP attachment per recipient. Event details stay on its private RSVP page. */
+export function makeCalendarInviteIcs(
+  event: InviteEvent,
+  organizer: string,
+  attendee: string,
+  method: InviteMethod,
+  now = new Date(),
+): string {
+  const start = new Date(event.startsAt);
+  const end = new Date(event.endsAt);
+  const { tz, dateLine } = zoneLines(event.timezone);
   return [
     "BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Surfdesk//Calendar Invites//EN", "CALSCALE:GREGORIAN", `METHOD:${method}`,
     ...(tz === "UTC" ? [] : timezoneLines(tz, start.getUTCFullYear())),

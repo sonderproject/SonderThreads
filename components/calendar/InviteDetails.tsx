@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/Button";
 import { InviteEditor } from "./InviteEditor";
 import { InviteRsvpButtons } from "./InviteRsvpButtons";
 import { cancelInvite } from "@/lib/actions/calendar-invites";
+import { ShareInvite } from "./ShareInvite";
 import { RSVP_LABEL, type InviteCandidate, type InviteEvent, type OrganizerAttendee, type RsvpStatus } from "@/lib/calendar-invite-types";
 import { dayKey } from "@/lib/tz";
 
@@ -17,11 +18,10 @@ export function InviteDetails({ event, organizer, roster, rsvp, candidates }: {
   const [error, setError] = useState("");
   const [pending, start] = useTransition();
   const router = useRouter();
-  const when = new Intl.DateTimeFormat("en-US", {
-    dateStyle: "medium", timeStyle: "short", timeZone: event.timezone,
-  }).formatRange(new Date(event.startsAt), new Date(event.endsAt));
+  const format = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short", timeZone: event.timezone });
+  const when = event.openEnded ? format.format(new Date(event.startsAt)) : format.formatRange(new Date(event.startsAt), new Date(event.endsAt));
   if (editing) return <InviteEditor key={event.sequence} event={event} day={dayKey(event.startsAt, event.timezone)}
-    timezone={event.timezone} candidates={candidates} draft={{ ids: roster.flatMap((row) => row.candidateId ? [row.candidateId] : []) }}
+    timezone={event.timezone} candidates={candidates} draft={{ ids: roster.flatMap((row) => row.candidateId ? [row.candidateId] : []), emails: roster.flatMap((row) => row.email ? [row.email] : []) }}
     onSaved={() => { setEditing(false); router.refresh(); }} />;
 
   return (
@@ -40,6 +40,7 @@ export function InviteDetails({ event, organizer, roster, rsvp, candidates }: {
           </li>)}
         </ul>
       </div>}
+      {organizer && event.status === "active" && <ShareInvite id={event.id} title={event.title} />}
       {organizer && event.status === "active" && (
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" type="button" onClick={() => setEditing(true)} disabled={pending}>Edit invitation</Button>

@@ -13,7 +13,7 @@ async function rows<T>(sql: Sql, text: string, params: unknown[] = []): Promise<
 
 type EventRow = {
   id: string; organizer_user_id: string; title: string; description: string | null; location: string | null;
-  starts_at: Date; ends_at: Date; timezone: string; sequence: number; status: InviteEvent["status"];
+  starts_at: Date; ends_at: Date; timezone: string; sequence: number; status: InviteEvent["status"]; open_ended: boolean;
 };
 type Attendee = {
   id: string; attendee_type: InviteCandidate["type"]; user_id: string | null; person_id: string | null;
@@ -23,14 +23,14 @@ type Attendee = {
 type CandidateRow = { id: string; name: string; type: InviteCandidate["type"]; email: string | null };
 type Organizer = { email: string; org_id: string | null };
 
-const eventFields = "i.id, i.organizer_user_id, i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.sequence, i.status";
+const eventFields = "i.id, i.organizer_user_id, i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.sequence, i.status, i.open_ended";
 const attendeeFields = "id, attendee_type, user_id, person_id, guest_name, guest_email, rsvp_status, removed_at";
 
 function toEvent(row: EventRow): InviteEvent {
   return {
     id: row.id, organizerId: row.organizer_user_id, title: row.title, description: row.description, location: row.location,
     startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(), timezone: row.timezone,
-    sequence: row.sequence, status: row.status,
+    sequence: row.sequence, status: row.status, openEnded: row.open_ended,
   };
 }
 
@@ -89,6 +89,7 @@ export async function calendarInviteDetail(userId: string, id: string) {
   const nameById = new Map(names.map((entry) => [entry.id, entry.name]));
   const roster: OrganizerAttendee[] = organizer ? attendees.map((attendee) => ({
     id: attendee.id, type: attendee.attendee_type, candidateId: attendee.user_id ?? attendee.person_id,
+    email: attendee.attendee_type === "external_person" && !attendee.person_id ? attendee.guest_email : null,
     name: attendee.guest_name ?? (attendee.user_id ? nameById.get(attendee.user_id) : null) ?? "Teammate",
     rsvp: attendee.rsvp_status,
   })) : [];
@@ -114,9 +115,13 @@ function validGuestEmail(email: string | null): email is string {
   return Boolean(email && email.length <= 254 && /^[^\s@<>:;,"\\]+@[^\s@<>:;,"\\]+\.[^\s@<>:;,"\\]+$/.test(email));
 }
 
-export type CalendarInviteInput = InviteFields & {
+export type CalendarInviteInput = Omit<InviteFields, "openEnded"> & {
+  /** No end time chosen (shown as the start time only). */
+  openEnded?: boolean;
   internalIds: string[];
   personIds: string[];
+  /** Guests typed as an email address, not saved as contacts. */
+  guestEmails?: string[];
   inviteId?: string;
   expectedSequence?: number;
 };
@@ -138,8 +143,12 @@ function validateInvite(input: CalendarInviteInput): void {
     throw new CalendarInviteError("Choose a valid time range of up to 31 days.");
   }
   const ids = [...input.internalIds, ...input.personIds];
-  if (ids.length > MAX_CALENDAR_ATTENDEES || ids.some((id) => !isUuid(id))) {
+  const emails = input.guestEmails ?? [];
+  if (ids.length + emails.length > MAX_CALENDAR_ATTENDEES || ids.some((id) => !isUuid(id))) {
     throw new CalendarInviteError(`Choose up to ${MAX_CALENDAR_ATTENDEES} attendees.`);
+  }
+  if (emails.some((email) => !validGuestEmail(email))) {
+    throw new CalendarInviteError("Check the email addresses you typed.");
   }
 }
 
@@ -206,18 +215,26 @@ export async function saveCalendarInvite(userId: string, input: CalendarInviteIn
       const old = byRecipient.get(key);
       desired.set(key, { ...fields, old, rsvp_token: contact ? old?.rsvp_token ?? randomBytes(32).toString("base64url") : null });
     }
+    for (const raw of input.guestEmails ?? []) {
+      const email = raw.trim().toLowerCase();
+      const fields = { attendee_type: "external_person" as const, user_id: null, person_id: null, guest_name: email, guest_email: email };
+      const key = recipientKey(fields);
+      if (desired.has(key)) continue; // already invited as a contact with this email
+      const old = byRecipient.get(key);
+      desired.set(key, { ...fields, old, rsvp_token: old?.rsvp_token ?? randomBytes(32).toString("base64url") });
+    }
     const removed = existing.filter((item) => !item.removed_at && !desired.has(recipientKey(item)));
     await requireInviteQuota(sql, userId, desired.size + removed.length);
     await lockCalendarAvailability(sql, userId);
 
-    const values = [input.title.trim(), input.description, input.location, input.startsAt, input.endsAt, input.timezone];
+    const values = [input.title.trim(), input.description, input.location, input.startsAt, input.endsAt, input.timezone, Boolean(input.openEnded)];
     const [row] = previous
       ? await rows<EventRow>(sql,
-        `update calendar_invites i set title=$1, description=$2, location=$3, starts_at=$4, ends_at=$5, timezone=$6,
-           sequence=sequence+1, updated_at=now() where id=$7 returning ${eventFields}`, [...values, previous.id])
+        `update calendar_invites i set title=$1, description=$2, location=$3, starts_at=$4, ends_at=$5, timezone=$6, open_ended=$7,
+           sequence=sequence+1, updated_at=now() where id=$8 returning ${eventFields}`, [...values, previous.id])
       : await rows<EventRow>(sql,
-        `insert into calendar_invites as i (title, description, location, starts_at, ends_at, timezone, organizer_user_id, org_id)
-         values ($1,$2,$3,$4,$5,$6,$7,$8) returning ${eventFields}`, [...values, userId, organizer.org_id]);
+        `insert into calendar_invites as i (title, description, location, starts_at, ends_at, timezone, open_ended, organizer_user_id, org_id)
+         values ($1,$2,$3,$4,$5,$6,$7,$8,$9) returning ${eventFields}`, [...values, userId, organizer.org_id]);
 
     const moved = previous && (previous.starts_at.getTime() !== row.starts_at.getTime() || previous.ends_at.getTime() !== row.ends_at.getTime());
     const updated = [...desired.values()].flatMap(({ old, person_id, guest_name }) => old ? [{ id: old.id, person_id, guest_name }] : []);
@@ -292,9 +309,9 @@ export async function allowCalendarRsvp(network: string): Promise<boolean> {
 export type PublicCalendarInvite = InviteFields & { status: InviteEvent["status"]; rsvp: RsvpStatus };
 export async function publicCalendarInvite(token: string): Promise<PublicCalendarInvite | null> {
   if (!validRsvpToken(token)) return null;
-  const row = await queryOne<Pick<EventRow, "title" | "description" | "location" | "starts_at" | "ends_at" | "timezone" | "status">
+  const row = await queryOne<Pick<EventRow, "title" | "description" | "location" | "starts_at" | "ends_at" | "timezone" | "status" | "open_ended">
     & { rsvp_status: RsvpStatus; removed_at: Date | null }>(
-    `select i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.status, a.rsvp_status, a.removed_at
+    `select i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.status, i.open_ended, a.rsvp_status, a.removed_at
        from calendar_invite_attendees a join calendar_invites i on i.id=a.invite_id
       where a.rsvp_token=$1 and a.attendee_type='external_person'`, [token]);
   if (!row) return null;
@@ -302,8 +319,23 @@ export async function publicCalendarInvite(token: string): Promise<PublicCalenda
   return {
     title: cancelled ? "Calendar invitation cancelled" : row.title,
     description: cancelled ? null : row.description, location: cancelled ? null : row.location,
-    startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(), timezone: row.timezone,
+    startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(), timezone: row.timezone, openEnded: row.open_ended,
     status: cancelled ? "cancelled" : "active", rsvp: row.rsvp_status,
+  };
+}
+
+/** A guest's "Add to Apple or Outlook calendar" file: the event plus its id and version, nothing about other guests. */
+export async function guestInviteDownload(token: string): Promise<SharedCalendarInvite | null> {
+  if (!validRsvpToken(token)) return null;
+  const row = await queryOne<Omit<EventRow, "organizer_user_id"> & { removed_at: Date | null }>(
+    `select i.id, i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.sequence, i.status, i.open_ended, a.removed_at
+       from calendar_invite_attendees a join calendar_invites i on i.id=a.invite_id
+      where a.rsvp_token=$1 and a.attendee_type='external_person'`, [token]);
+  if (!row || row.removed_at) return null;
+  return {
+    id: row.id, sequence: row.sequence, title: row.title, description: row.description, location: row.location,
+    startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(), timezone: row.timezone, openEnded: row.open_ended,
+    status: row.status,
   };
 }
 
@@ -345,8 +377,8 @@ export async function respondToInvite(
 export async function saveGuestCalendarCopy(userId: string, token: string): Promise<string | null> {
   if (!validRsvpToken(token)) return null;
   const copy = await queryOne<{ id: string }>(
-    `insert into calendar_invites (organizer_user_id,title,description,location,starts_at,ends_at,timezone,saved_from_attendee_id)
-     select $1,i.title,i.description,i.location,i.starts_at,i.ends_at,i.timezone,a.id
+    `insert into calendar_invites (organizer_user_id,title,description,location,starts_at,ends_at,timezone,open_ended,saved_from_attendee_id)
+     select $1,i.title,i.description,i.location,i.starts_at,i.ends_at,i.timezone,i.open_ended,a.id
        from calendar_invite_attendees a join calendar_invites i on i.id=a.invite_id
       where a.rsvp_token=$2 and a.attendee_type='external_person' and a.removed_at is null and i.status='active'
      on conflict (organizer_user_id,saved_from_attendee_id)
@@ -370,4 +402,31 @@ export function calendarBusyIntervals(userId: string, from: Date, to: Date) {
   return query<{ starts_at: Date; ends_at: Date }>(
     `select i.starts_at, i.ends_at from calendar_invites i where i.ends_at>$2 and i.starts_at<$3
       and ${inviteBusyFilter("$1")} order by i.starts_at`, [userId, from, to]);
+}
+
+/** The organizer's share link for an invitation (to send by text or any app), made on first use. */
+export async function inviteShareToken(userId: string, id: string): Promise<string | null> {
+  if (!isUuid(id)) return null;
+  const row = await queryOne<{ share_token: string }>(
+    `update calendar_invites set share_token = coalesce(share_token, $3)
+      where id=$1 and organizer_user_id=$2 and status='active' and saved_from_attendee_id is null
+      returning share_token`, [id, userId, randomBytes(32).toString("base64url")]);
+  return row?.share_token ?? null;
+}
+
+export type SharedCalendarInvite = InviteFields & { id: string; sequence: number; status: InviteEvent["status"] };
+/** What anyone with the share link sees: the event only, never who else is invited. */
+export async function sharedCalendarInvite(token: string): Promise<SharedCalendarInvite | null> {
+  if (!validRsvpToken(token)) return null;
+  const row = await queryOne<Omit<EventRow, "organizer_user_id">>(
+    `select i.id, i.title, i.description, i.location, i.starts_at, i.ends_at, i.timezone, i.sequence, i.status, i.open_ended
+       from calendar_invites i where i.share_token=$1 and i.saved_from_attendee_id is null`, [token]);
+  if (!row) return null;
+  const cancelled = row.status === "cancelled";
+  return {
+    id: row.id, sequence: row.sequence, title: cancelled ? "Calendar invitation cancelled" : row.title,
+    description: cancelled ? null : row.description, location: cancelled ? null : row.location,
+    startsAt: row.starts_at.toISOString(), endsAt: row.ends_at.toISOString(), timezone: row.timezone, openEnded: row.open_ended,
+    status: row.status,
+  };
 }

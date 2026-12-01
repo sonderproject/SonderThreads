@@ -160,11 +160,17 @@ export default function PrivacyPage() {
       <LegalSection title="Calendar invitations" id="invitations">
         <ul>
           <li>
-            <strong>Inviting someone:</strong> when you invite a contact who isn&apos;t on your team, we email them a
+            <strong>Inviting someone:</strong> when you invite a contact, or an email address you type, who isn&apos;t on your team, we email them a
             calendar invitation from Surfdesk on your behalf. The email shows the date and time, lists your email address as
             the organizer and for replies, and includes a calendar file and a private link. The link opens a page with the
             event&apos;s title, place and description, where they can accept, decline or answer maybe. Teammates get an in-app
             notice instead of an email.
+          </li>
+          <li>
+            <strong>Share links:</strong> you can also share an invitation by text or any app. Anyone with that link can see
+            the event&apos;s title, time, place and description and add it to their own calendar; they don&apos;t see who else
+            is invited and don&apos;t need an account. The page has a small, optional link to sign up. Cancelling the event
+            closes the link.
           </li>
           <li>
             <strong>What we keep:</strong> the invited person&apos;s name, email address and reply, for that event only. We

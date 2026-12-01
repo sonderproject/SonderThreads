@@ -7,9 +7,10 @@ import { SCHEMA_SQL } from "@/lib/db/schema";
 import { calendarInviteEmail } from "@/lib/calendar-invite-email";
 import {
   allowCalendarRsvp, calendarBusyIntervals, calendarInviteDetail, calendarInvitesFor, cancelCalendarInvite,
-  inviteWallTime, publicCalendarInvite, respondToInvite, saveCalendarInvite, saveGuestCalendarCopy,
+  inviteShareToken, inviteWallTime, publicCalendarInvite, respondToInvite, saveCalendarInvite, saveGuestCalendarCopy,
+  sharedCalendarInvite, validRsvpToken,
 } from "@/lib/calendar-invites";
-import { makeCalendarInviteIcs } from "@/lib/ics-invite";
+import { makeCalendarInviteIcs, makeEventDownloadIcs } from "@/lib/ics-invite";
 import { USAGE_LIMITS } from "@/lib/usage";
 import { openBookingSlots, type BookingPage } from "@/lib/booking";
 import { memberBusyMonth } from "@/lib/team-calendar";
@@ -90,7 +91,7 @@ async function main() {
   const publicEvent = await publicCalendarInvite(firstGuest.token);
   assert.equal(publicEvent?.title, input.title);
   assert.deepEqual(Object.keys(publicEvent ?? {}).sort(),
-    ["description","endsAt","location","rsvp","startsAt","status","timezone","title"]);
+    ["description","endsAt","location","openEnded","rsvp","startsAt","status","timezone","title"]);
   assert.equal(await publicCalendarInvite("not-a-token"), null);
   assert.equal(await respondToInvite({ token: firstGuest.token }, "accepted"), true);
   assert.equal(await respondToInvite({ token: firstGuest.token }, "accepted"), true);
@@ -141,6 +142,46 @@ async function main() {
   assert.equal(inviteWallTime("2027-03-14T02:15", "America/Los_Angeles"), null);
   assert.equal(inviteWallTime("2027-11-07T01:30", "America/Los_Angeles"), "2027-11-07T08:30:00.000Z");
   console.log("PASS RFC 5545 request/cancel, attachment privacy, attribution and DST");
+
+  // Dec 1, 2026: no end time, guests typed as an email address, share link and calendar download.
+  await query("delete from usage_counters where user_id=$1 and kind='calendar_invite'", [organizer]);
+  const hangoutInput = {
+    title: "Hang out", description: null, location: "Park; north gate", timezone: "America/Los_Angeles",
+    startsAt: start.toISOString(), endsAt: end.toISOString(), openEnded: true, internalIds: [], personIds: [guest.id],
+    guestEmails: ["Friend@Example.com", "invitee@example.com"],
+  };
+  const hangout = await saveCalendarInvite(organizer, hangoutInput);
+  assert.equal(hangout.event.openEnded, true);
+  assert.equal(hangout.guests.length, 2, "a typed email that matches an invited contact isn't added twice");
+  const hangoutRoster = (await calendarInviteDetail(organizer, hangout.event.id))!.roster;
+  assert.deepEqual(hangoutRoster.map((row) => row.email).sort(), ["friend@example.com", null]);
+  await assert.rejects(saveCalendarInvite(organizer, { ...hangoutInput, guestEmails: ["not-an-email"] }), /email/);
+  const shareToken = await inviteShareToken(organizer, hangout.event.id);
+  assert.ok(shareToken && validRsvpToken(shareToken));
+  assert.equal(await inviteShareToken(organizer, hangout.event.id), shareToken, "the share link stays the same");
+  assert.equal(await inviteShareToken(teammate, hangout.event.id), null, "only the organizer can share");
+  const shared = await sharedCalendarInvite(shareToken!);
+  assert.equal(shared?.title, "Hang out");
+  assert.equal(shared?.openEnded, true);
+  assert.ok(!("rsvp" in (shared ?? {})), "the share page never sees attendees");
+  const download = makeEventDownloadIcs(shared!);
+  assert.match(download, /METHOD:PUBLISH/);
+  assert.match(download, /SUMMARY:Hang out/);
+  assert.match(download, /LOCATION:Park\\; north gate/);
+  assert.doesNotMatch(download, /ATTENDEE|ORGANIZER|invitee@example.com|friend@example.com/);
+  const downloaded = new ICAL.Event(new ICAL.Component(ICAL.parse(download)).getFirstSubcomponent("vevent")!);
+  assert.equal(downloaded.summary, "Hang out");
+  assert.equal(downloaded.location, "Park; north gate");
+  assert.equal(downloaded.startDate.toJSDate().getTime(), start.getTime());
+  const edited = await saveCalendarInvite(organizer, {
+    ...hangoutInput, inviteId: hangout.event.id, expectedSequence: 0, openEnded: false, guestEmails: ["friend@example.com"],
+  });
+  assert.equal(edited.guests.filter((row) => row.cancelled).length, 0, "editing keeps typed guests");
+  assert.equal(edited.event.openEnded, false);
+  await cancelCalendarInvite(organizer, hangout.event.id, 1);
+  assert.equal((await sharedCalendarInvite(shareToken!))?.status, "cancelled");
+  assert.equal(await inviteShareToken(organizer, hangout.event.id), null, "a cancelled invitation can't be shared");
+  console.log("PASS no end time, typed guests, share link and calendar download");
 
   await query("delete from usage_counters where user_id=$1 and kind='calendar_invite'", [organizer]);
   await query(

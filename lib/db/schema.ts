@@ -2225,6 +2225,11 @@ alter table public.calendar_rsvp_limits enable row level security;
 revoke all on public.calendar_rsvp_limits from public;
 create index if not exists calendar_rsvp_limits_hour_idx on public.calendar_rsvp_limits (hour);
 
+-- Dec 1, 2026: events without an end time (stored as one hour, shown as start only) and a share link for texting.
+alter table public.calendar_invites add column if not exists open_ended boolean not null default false;
+alter table public.calendar_invites add column if not exists share_token text;
+create unique index if not exists calendar_invites_share_token_idx on public.calendar_invites (share_token) where share_token is not null;
+
 -- "Did it happen?" (lib/actions/day.ts): one answer per appointment and person, so we only ask once. Server-only.
 create table if not exists appointment_outcomes (
   user_id uuid not null references users(id) on delete cascade,
