@@ -6,6 +6,7 @@
 - In any copy: lead with everyday organization for professionals and entrepreneurs. The owner describes things casually for context; never quote their wording in copy, write polished marketing copy that means the same thing. Never describe Surfdesk as a case-management, nonprofit-only or client-tracker-only tool; nonprofits are one audience, never the headline.
 
 - Full product reference (every feature, safeguard, friction fix and status, written from the code): `docs/PRODUCT.md`. Update it when a feature ships or changes.
+- **Effortless beats more features (owner's decision, Dec 1, 2026).** The owner would trade any feature for the app feeling seamless and close to automatic. Before building anything, ask: does it remove a step the user does today? Prefer filling things in from data we already have (calendar, bookings, payments, past entries) over asking; sensible defaults over settings; one tap over a form; never ask what can be inferred. A new feature that adds steps or settings needs a strong reason.
 
 ## Landing pages
 - Audience pages: `/individuals`, `/business`, `/nonprofits` (`app/<page>/page.tsx`, shared pieces in `components/marketing/landing/`). They replaced `/for/nonprofits` and `/for/small-business` (permanent redirects in `next.config.mjs`). Start-trial is the main button everywhere; "Book a demo" is a small option for large organizations only (owner wants self-serve sales, Nov 23, 2026).
