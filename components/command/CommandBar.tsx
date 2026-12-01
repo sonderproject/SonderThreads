@@ -330,7 +330,19 @@ export function CommandBar({
 
       {pending && <p className="mt-2 tabular-nums text-xs text-text-faint">Working...</p>}
 
-      {result && <ResultView result={result} onClose={() => setResult(null)} />}
+      {result && (
+        <ResultView
+          result={result}
+          onClose={() => setResult(null)}
+          onChoose={(input, picks) => {
+            setResult(null);
+            startTransition(async () => {
+              setResult(await executeCommand(input, tzOffset(), picks));
+              router.refresh();
+            });
+          }}
+        />
+      )}
     </div>
   );
 }
@@ -367,12 +379,14 @@ function OutcomeOffer({ personId, outcomeId, name }: { personId: string; outcome
   );
 }
 
-function ResultView({ result, onClose }: { result: CommandResult; onClose: () => void }) {
+type Choose = (input: string, picks: Record<string, string>) => void;
+
+function ResultView({ result, onClose, onChoose }: { result: CommandResult; onClose: () => void; onChoose: Choose }) {
   if (result.kind === "batch") {
     return (
       <div className="mt-2 space-y-0.5">
         {result.results.map((r, i) => (
-          <ResultView key={i} result={r} onClose={onClose} />
+          <ResultView key={i} result={r} onClose={onClose} onChoose={onChoose} />
         ))}
       </div>
     );
@@ -394,5 +408,20 @@ function ResultView({ result, onClose }: { result: CommandResult; onClose: () =>
     );
   }
   if (result.kind === "error") return <p className="mt-2 tabular-nums text-xs text-danger">{result.message}</p>;
+  if (result.kind === "choose") {
+    return (
+      <div className="mt-2 space-y-1.5">
+        <p className="text-xs text-text">{result.message}</p>
+        <div className="flex flex-wrap gap-1.5">
+          {result.options.map((o) => (
+            <button key={o.label} type="button" onClick={() => onChoose(result.input, o.picks)}
+              className="rounded-full border border-border px-3 py-1 text-xs text-text hover:border-accent hover:text-accent">
+              {o.label}
+            </button>
+          ))}
+        </div>
+      </div>
+    );
+  }
   return <SearchResultsPanel query={result.query} results={result.results} onClose={onClose} />;
 }

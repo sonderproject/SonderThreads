@@ -10,13 +10,14 @@ import { OPEN_COMMAND_EVENT } from "@/components/command/Directory";
 import { useVoiceInput } from "@/components/voice/useVoiceInput";
 import { VoiceOrb, type OrbState } from "@/components/voice/VoiceOrb";
 
-type Line = { message: string; href?: string; error?: boolean };
+type Line = { message: string; href?: string; error?: boolean; choose?: { input: string; options: { label: string; picks: Record<string, string> }[] } };
 
 /** Flattens what a command did into short lines for the voice screen. */
 function lines(result: CommandResult): Line[] {
   if (result.kind === "batch") return result.results.flatMap(lines);
   if (result.kind === "confirmation") return [{ message: result.message, href: result.href }];
   if (result.kind === "error") return [{ message: result.message, error: true }];
+  if (result.kind === "choose") return [{ message: result.message, choose: { input: result.input, options: result.options } }];
   return [{ message: `Searched for "${result.query}". Use the search box to see the results.` }];
 }
 
@@ -128,7 +129,29 @@ export function VoiceCapture() {
                 <ul className="space-y-2 text-left">
                   {done.map((l, i) => (
                     <li key={i} className={`card px-4 py-3 text-sm ${l.error ? "text-danger" : "text-text"}`}>
-                      {l.href ? (
+                      {l.choose ? (
+                        <div className="space-y-2">
+                          <p>{l.message}</p>
+                          <div className="flex flex-wrap gap-1.5">
+                            {l.choose.options.map((o) => (
+                              <button key={o.label} type="button" disabled={working}
+                                onClick={() => {
+                                  const choice = l.choose!;
+                                  setDone(null);
+                                  start(async () => {
+                                    const res = await executeCommand(choice.input, new Date().getTimezoneOffset(), o.picks)
+                                      .catch(() => ({ kind: "error", message: "Couldn't do that. Try again." }) as CommandResult);
+                                    setDone(lines(res));
+                                    router.refresh();
+                                  });
+                                }}
+                                className="rounded-full border border-accent/40 bg-accent-soft px-3 py-1.5 text-accent">
+                                {o.label}
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      ) : l.href ? (
                         <Link href={l.href} onClick={close} className="block hover:text-accent">
                           {l.message}
                         </Link>

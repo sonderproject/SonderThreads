@@ -1,6 +1,7 @@
 "use server";
 
 import { unstable_rethrow } from "next/navigation";
+import { after } from "next/server";
 import { listOutcomes } from "@/lib/outcomes";
 import { matchOutcome } from "@/lib/outcome-match";
 import { takeQuota } from "@/lib/usage";
@@ -18,7 +19,9 @@ import { createCheckIn } from "./check-ins";
 import { listPeople } from "./people";
 import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
-import { calendarInviteCandidates, saveCalendarInvite } from "@/lib/calendar-invites";
+import { calendarInviteCandidates, inviteeDirectory, saveCalendarInvite } from "@/lib/calendar-invites";
+import { deliverCalendarInvite } from "@/lib/calendar-invite-email";
+import { matchName, parseInviteRequest, type InviteRequest } from "@/lib/ai/invite-request";
 import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
 import { getTerms } from "@/lib/terms-server";
 import { planWithAi } from "@/lib/ai/planner";
@@ -59,6 +62,8 @@ export type CommandResult =
     }
   | { kind: "batch"; results: CommandResult[] }
   | { kind: "search_results"; query: string; results: SearchResults }
+  /** Not sure who was meant: one button per person; tapping runs the same words again with that choice. */
+  | { kind: "choose"; message: string; input: string; options: { label: string; picks: Record<string, string> }[] }
   | { kind: "error"; message: string };
 
 function formatDateShort(iso: string | null): string {
@@ -215,11 +220,81 @@ async function previewOne(input: string, context: ParserContext): Promise<Comman
  * sentences ("Call Marcus Friday. Buy printer ink.") runs as one command
  * per piece and returns a batch result.
  */
-export async function executeCommand(input: string, tzOffset = 0): Promise<CommandResult> {
+/**
+ * A spoken or typed calendar invitation (lib/ai/invite-request.ts). Every name must point to exactly one
+ * teammate or contact with email (or be an email address). If one fits several people it asks which,
+ * with a button each; if nobody fits, or there's no time, it says what's missing. It never guesses.
+ * Clear requests are sent right away: teammates get an in-app invitation, contacts the usual email.
+ */
+async function sendInviteRequest(req: InviteRequest, input: string, tzOffset: number, picks: Record<string, string>): Promise<CommandResult> {
+  try {
+    const userId = await requireUserId();
+    if (!req.names.length) return { kind: "error", message: "Who should get it? Say a name, like: send an invite to Sam tomorrow at 9." };
+    if (req.names.length > 20) return { kind: "error", message: "That's more than 20 people. Send it from Calendar instead." };
+    const directory = await inviteeDirectory(userId);
+    const internalIds: string[] = [];
+    const personIds: string[] = [];
+    const guestEmails: string[] = [];
+    const names: string[] = [];
+    for (const spoken of req.names) {
+      if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(spoken)) {
+        guestEmails.push(spoken.toLowerCase());
+        names.push(spoken.toLowerCase());
+        continue;
+      }
+      const chosen = picks[spoken.toLowerCase()];
+      const pickedOne = chosen ? directory.find((d) => `${d.type}:${d.id}` === chosen) : null;
+      const found = pickedOne ? { kind: "one" as const, candidate: pickedOne } : matchName(spoken, directory);
+      if (found.kind === "none") {
+        return { kind: "error", message: `I couldn't find "${spoken}" among your teammates or contacts with an email. Say their full name or their email address.` };
+      }
+      if (found.kind === "several") {
+        return {
+          kind: "choose",
+          message: `Which "${spoken}" did you mean?`,
+          input,
+          options: found.options.map((o) => ({
+            label: `${o.name}${o.type === "internal_user" ? " (teammate)" : ""}`,
+            picks: { ...picks, [spoken.toLowerCase()]: `${o.type}:${o.id}` },
+          })),
+        };
+      }
+      (found.candidate.type === "internal_user" ? internalIds : personIds).push(found.candidate.id);
+      names.push(found.candidate.name);
+    }
+    const zone = await getTimeZone();
+    if (!req.date) {
+      // No time said: open the invitation with everyone filled in, ready to pick a time and send.
+      const params = new URLSearchParams({ compose: "invite", title: req.title, attendees: [...internalIds, ...personIds].join(",") });
+      return { kind: "confirmation", message: `When should it be? Pick a time and send the invitation to ${names.join(", ")}.`, href: `/calendar?${params}` };
+    }
+    if (new Date(req.date).getTime() < Date.now() - 5 * 60_000) {
+      return { kind: "error", message: "That time has already passed. Say a time that's still ahead." };
+    }
+    const delivery = await saveCalendarInvite(userId, {
+      title: req.title, description: null, location: null,
+      startsAt: req.date, endsAt: new Date(new Date(req.date).getTime() + 3_600_000).toISOString(),
+      timezone: zone, openEnded: true,
+      internalIds: [...new Set(internalIds)], personIds: [...new Set(personIds)], guestEmails,
+    });
+    after(() => deliverCalendarInvite(delivery));
+    const when = new Date(req.date).toLocaleString("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+    return { kind: "confirmation", message: `✓ Invitation sent to ${names.join(", ")}: ${req.title}, ${when}`, href: `/calendar/invites/${delivery.event.id}` };
+  } catch (err) {
+    unstable_rethrow(err);
+    return { kind: "error", message: err instanceof Error ? err.message : "Couldn't send that invitation." };
+  }
+}
+
+export async function executeCommand(input: string, tzOffset = 0, picks: Record<string, string> = {}): Promise<CommandResult> {
   const trimmed = input.trim();
   if (!trimmed) {
     return { kind: "error", message: "Type something first." };
   }
+
+  // "Send a calendar invite to sjohnson tomorrow at 9": sent when everyone is clear, asked when not.
+  const inviteRequest = parseInviteRequest(trimmed, new Date(), tzOffset);
+  if (inviteRequest) return sendInviteRequest(inviteRequest, trimmed, tzOffset, picks);
 
   if (/^invite\b/i.test(trimmed)) return openInviteDraft(calendarInviteCommand(trimmed, tzOffset));
   const segments = splitCommands(trimmed);

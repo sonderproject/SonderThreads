@@ -430,3 +430,17 @@ export async function sharedCalendarInvite(token: string): Promise<SharedCalenda
     status: row.status,
   };
 }
+
+/** Everyone the user can invite by name, with their email: teammates and contacts with a valid email. */
+export async function inviteeDirectory(userId: string): Promise<{ id: string; type: InviteCandidate["type"]; name: string; email: string | null }[]> {
+  const rows = await query<CandidateRow>(
+    `select u.id, coalesce(nullif(u.name, ''), u.email) as name, 'internal_user' as type, lower(u.email) as email
+       from memberships own join memberships m on m.org_id = own.org_id and m.active
+       join users u on u.id = m.user_id
+      where own.user_id = $1 and own.active and u.id <> $1 and u.suspended_at is null
+     union all
+     select p.id, p.display_name as name, 'external_person' as type, lower(trim(p.email)) as email
+       from people p where p.deleted_at is null and nullif(trim(p.email), '') is not null and ${mineOrOrg("$1", "p.")}`,
+    [userId]);
+  return rows.filter((r) => r.type === "internal_user" || validGuestEmail(r.email));
+}

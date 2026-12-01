@@ -7,7 +7,7 @@ import { SCHEMA_SQL } from "@/lib/db/schema";
 import { calendarInviteEmail } from "@/lib/calendar-invite-email";
 import {
   allowCalendarRsvp, calendarBusyIntervals, calendarInviteDetail, calendarInvitesFor, cancelCalendarInvite,
-  inviteShareToken, inviteWallTime, publicCalendarInvite, respondToInvite, saveCalendarInvite, saveGuestCalendarCopy,
+  inviteeDirectory, inviteShareToken, inviteWallTime, publicCalendarInvite, respondToInvite, saveCalendarInvite, saveGuestCalendarCopy,
   sharedCalendarInvite, validRsvpToken,
 } from "@/lib/calendar-invites";
 import { makeCalendarInviteIcs, makeEventDownloadIcs } from "@/lib/ics-invite";
@@ -182,6 +182,13 @@ async function main() {
   assert.equal((await sharedCalendarInvite(shareToken!))?.status, "cancelled");
   assert.equal(await inviteShareToken(organizer, hangout.event.id), null, "a cancelled invitation can't be shared");
   console.log("PASS no end time, typed guests, share link and calendar download");
+
+  // Voice invitations look people up here: teammates (with their email) and contacts with an email.
+  const directory = await inviteeDirectory(organizer);
+  assert.ok(directory.some((d) => d.type === "internal_user" && d.id === teammate && d.email === "friend@example.com"));
+  assert.ok(directory.some((d) => d.type === "external_person" && d.id === guest.id && d.email === "invitee@example.com"));
+  assert.ok(!directory.some((d) => d.id === organizer), "never yourself");
+  console.log("PASS invitee directory for spoken invitations");
 
   await query("delete from usage_counters where user_id=$1 and kind='calendar_invite'", [organizer]);
   await query(
