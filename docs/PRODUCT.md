@@ -362,7 +362,6 @@ Private to the owner (see Security). Counts only, never client records.
 - support@thesurfdesk.app forwarding.
 
 **Built, waiting on setup:**
-- **Push notifications**: needs VAPID keys in Vercel.
 - **Text reminders**: needs a Twilio account and carrier (10DLC) registration.
 - **Apple sign-in**: needs the Apple Developer Program ($99/yr); its secret expires every 6 months.
 - **Day-3 tip email**: needs a mailing address set.
@@ -380,7 +379,6 @@ Private to the owner (see Security). Counts only, never client records.
 
 - **Rotate the keys pasted in chat:** Stripe live secret, Resend key (and the Supabase SMTP password), and delete the Supabase setup token. Also delete the disabled old Stripe webhook.
 - Set **`POSTAL_ADDRESS`** in Vercel (turns the day-3 tip email back on).
-- **Turn on push notifications** (VAPID keys).
 - **One real test purchase** each of Individual and Business, then refund.
 - **Lawyer review** of `/terms` and `/privacy`, including the one-line consent under sign-in, the organization consent wording, the "Talk to us" form, the cancel offer and California auto-renewal rules.
 - **Trademark** "Surfdesk" (USPTO classes 9 and 42), ideally in the LLC's name; file a California DBA for "Sonder Project" if trading under it before January.
