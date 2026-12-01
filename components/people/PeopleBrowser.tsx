@@ -109,8 +109,9 @@ export function PeopleBrowser({
 
   return (
     <div className="space-y-4">
-      <div className="flex gap-2">
-        <Dictate value={query} onChange={setQuery}>
+      {/* Phones: search gets its own full row, filters and buttons wrap below it. */}
+      <div className="flex flex-wrap gap-2 sm:flex-nowrap">
+        <Dictate value={query} onChange={setQuery} className="basis-full sm:basis-auto">
           <input
             {...SEARCH_INPUT}
             value={query}
@@ -146,7 +147,9 @@ export function PeopleBrowser({
             <option value="all">Everyone</option>
           </select>
         )}
-        <ImportPeopleButton />
+        <div className="ml-auto flex shrink-0 gap-2">
+          <ImportPeopleButton />
+        </div>
         <Button onClick={() => setModalOpen(true)} className="shrink-0">
           + New
         </Button>
