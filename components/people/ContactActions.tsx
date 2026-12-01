@@ -1,5 +1,6 @@
 "use client";
 
+import { MessageSquare, Phone } from "lucide-react";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { createCheckInSafe } from "@/lib/actions/check-ins";
@@ -37,10 +38,10 @@ export function ContactActions({ personId, phone, email }: { personId: string; p
         {tel && (
           <>
             <a href={`tel:${tel}`} onClick={() => setOffer("Phone call")} className={btn}>
-              <span aria-hidden>📞</span> Call
+              <Phone className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Call
             </a>
             <a href={`sms:${tel}`} onClick={() => setOffer("Text message")} className={btn}>
-              <span aria-hidden>💬</span> Text
+              <MessageSquare className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Text
             </a>
           </>
         )}

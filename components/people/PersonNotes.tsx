@@ -108,7 +108,7 @@ export function PersonNotes({
       )}
 
       {notes.length === 0 ? (
-        <EmptyState message="No notes yet." />
+        <EmptyState message="No notes about them yet." />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {notes.map((note) => (

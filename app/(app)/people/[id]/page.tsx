@@ -1,4 +1,5 @@
 import { query, queryOne } from "@/lib/db/client";
+import { Avatar } from "@/components/ui/Avatar";
 import { PersonReferralCard } from "@/components/people/PersonReferralCard";
 import { REFERRAL_STATUSES } from "@/lib/referrals-program";
 import { orgPlan } from "@/lib/org-plan";
@@ -163,7 +164,8 @@ export default async function PersonProfilePage({
     <div className="space-y-8">
       <RefreshOnShow />
       <div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
+          <Avatar name={person.display_name} id={person.id} size="lg" />
           <h1>
             <EditableField
               personId={person.id}
@@ -335,7 +337,7 @@ export default async function PersonProfilePage({
           <CheckInForm personId={person.id} personName={person.display_name} noteAfter reasons={reasons} services={services} canAddService={scope.canManage} programs={programs} />
           <ServiceUsage checkIns={checkIns} formatDate={(iso) => shortDate(iso, tz)} />
           {checkIns.length === 0 ? (
-            <EmptyState message={`No ${terms.checkInsLower} yet.`} />
+            <EmptyState message={`No ${terms.checkInsLower} yet. The first one starts their history.`} />
           ) : (
             <div className="divide-y divide-border-subtle card">
               {checkIns.map((c) => (
@@ -365,7 +367,7 @@ export default async function PersonProfilePage({
 
       <Section title="Tasks">
         {openTasks.length === 0 ? (
-          <EmptyState message="No open tasks." />
+          <EmptyState message="No open tasks for them. All caught up." />
         ) : (
           <div className="divide-y divide-border-subtle card">
             {openTasks.map((task) => (

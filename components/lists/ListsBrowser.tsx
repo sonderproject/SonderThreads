@@ -49,7 +49,7 @@ export function ListsBrowser({
       </div>
 
       {filtered.length === 0 ? (
-        <EmptyState message={lists.length === 0 ? "No lists yet." : "No matches."} />
+        <EmptyState message={lists.length === 0 ? "No lists yet. Make one for a project, an errand run or a group of clients." : "No matches."} />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {filtered.map((list) => (

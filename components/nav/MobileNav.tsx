@@ -16,6 +16,7 @@ import { OPEN_SEARCH_EVENT } from "@/components/search/SearchPalette";
 import { OPEN_COMMAND_EVENT, VOICE_STOP_EVENT, type OpenCommandDetail } from "@/components/command/Directory";
 import { CheckInIcon, HomeIcon, MoreIcon, PeopleIcon, PlusIcon, TasksIcon } from "@/components/ui/icons";
 import type { Person } from "@/lib/types";
+import { NavIcon } from "@/components/nav/nav-icons";
 
 const TABS = [
   { href: "/", label: "Home", Icon: HomeIcon },
@@ -216,12 +217,14 @@ export function MobileNav({
               setSheet(null);
               window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
             }}
-            className="flex h-12 w-full items-center px-4 text-left text-base text-text"
+            className="flex h-12 w-full items-center gap-3 px-4 text-left text-base text-text"
           >
+            <NavIcon href="/search" className="h-5 w-5 text-text-muted" />
             Search
           </button>
           {moreLinks.map((l) => (
-            <Link key={l.href} href={l.href} className="flex h-12 items-center px-4 text-base text-text">
+            <Link key={l.href} href={l.href} className="flex h-12 items-center gap-3 px-4 text-base text-text">
+              <NavIcon href={l.href} className="h-5 w-5 text-text-muted" />
               {l.label}
             </Link>
           ))}

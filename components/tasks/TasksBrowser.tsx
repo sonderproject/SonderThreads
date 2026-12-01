@@ -16,7 +16,10 @@ export function TasksBrowser({
   sections,
   personNames,
   newButton,
+  banner = null,
 }: {
+  /** Shown under the title, e.g. the "Today is clear" card. */
+  banner?: React.ReactNode;
   sections: TaskSectionData[];
   personNames: Record<string, string>;
   newButton: React.ReactNode;
@@ -86,7 +89,8 @@ export function TasksBrowser({
         </div>
       )}
 
-      {!hasTasks && <EmptyState message="No tasks yet. Tap + New to add one." />}
+      {banner}
+      {!hasTasks && <EmptyState message="No tasks yet. Add your first one with + New and it'll show up here." />}
 
       {sections.filter(({ tasks }) => tasks.length > 0).map(({ title, tasks }) => {
         const ids = tasks.map((t) => t.id);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avatar } from "@/components/ui/Avatar";
 import { SeatSummary } from "@/components/org/SeatSummary";
 import { seatUsage } from "@/lib/billing";
 import { asUser } from "@/lib/db/as-user";
@@ -120,10 +121,13 @@ export default async function TeamPage() {
             {staff.map((r) => (
               <tr key={r.user_id} className="hover:bg-bg-hover">
                 <td className="px-4 py-3">
-                  <Link href={`/team/${r.user_id}`} className="block">
-                    <span className="font-semibold text-text">{r.name || r.email}</span>
-                    {r.user_id === viewer.userId && <span className="text-text-muted"> (you)</span>}
-                    <span className="block text-xs text-text-muted">{ROLE_LABELS[r.role]}</span>
+                  <Link href={`/team/${r.user_id}`} className="flex items-center gap-3">
+                    <Avatar name={r.name || r.email} id={r.user_id} />
+                    <span className="min-w-0">
+                      <span className="font-semibold text-text">{r.name || r.email}</span>
+                      {r.user_id === viewer.userId && <span className="text-text-muted"> (you)</span>}
+                      <span className="block text-xs text-text-muted">{ROLE_LABELS[r.role]}</span>
+                    </span>
                   </Link>
                 </td>
                 <td className="px-3 py-3 text-right tabular-nums">{r.clients}</td>

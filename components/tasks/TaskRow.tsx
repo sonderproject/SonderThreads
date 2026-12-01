@@ -42,6 +42,7 @@ export function TaskRow({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [swipeX, setSwipeX] = useState(0);
+  const [justDone, setJustDone] = useState(false);
   // Overdue/today depends on the viewer's clock and time zone, so decide it after mount.
   const [now, setNow] = useState<Date | null>(null);
   useEffect(() => setNow(new Date()), []);
@@ -55,8 +56,11 @@ export function TaskRow({
 
   function setDone(next: boolean) {
     setCompleted(next);
+    setJustDone(next);
+    if (next) navigator.vibrate?.(12);
     startTransition(async () => {
-      await setTaskCompleted(task.id, next);
+      // Let the check animation play before the row moves or leaves the list.
+      await Promise.all([setTaskCompleted(task.id, next), next ? new Promise((r) => setTimeout(r, 450)) : null]);
       router.refresh();
     });
     if (next) {
@@ -232,10 +236,11 @@ export function TaskRow({
           checked={completed}
           onChange={() => setDone(!completed)}
           disabled={pending}
-          className="mt-0.5 h-5 w-5 shrink-0 accent-accent sm:h-4 sm:w-4"
+          onAnimationEnd={() => setJustDone(false)}
+          className={`mt-0.5 h-5 w-5 shrink-0 accent-accent sm:h-4 sm:w-4 ${justDone ? "check-pop" : ""}`}
         />
         <div className="min-w-0 flex-1">
-          <p className={`text-sm ${completed ? "text-text-faint line-through" : "text-text"}`}>
+          <p className={`text-sm transition-colors duration-300 ${completed ? "text-text-faint line-through" : "text-text"}`}>
             {task.title}
           </p>
           <div className="mt-0.5 flex flex-wrap gap-2 text-xs text-text-muted">

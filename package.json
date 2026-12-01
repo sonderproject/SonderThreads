@@ -20,6 +20,7 @@
     "@vercel/analytics": "^1.6.1",
     "exceljs": "^4.4.0",
     "ical.js": "^2.2.1",
+    "lucide-react": "^0.468.0",
     "next": "^15.5.29",
     "pdfkit": "^0.20.2",
     "pg": "^8.13.1",

@@ -384,7 +384,7 @@ export function ListDetail({
       {addError && <p className="text-xs text-red-400">{addError}</p>}
 
       {localItems.length === 0 ? (
-        <EmptyState message="No items yet." />
+        <EmptyState message="This list is empty. Add the first item and keep going." />
       ) : (
         <div className="divide-y divide-border-subtle card">
           {localItems.map((item) => (

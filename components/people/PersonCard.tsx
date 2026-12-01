@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
+import { Avatar } from "@/components/ui/Avatar";
 import { isStale } from "@/lib/stale";
 import { isNew } from "@/lib/urgency";
 import type { Person } from "@/lib/types";
@@ -26,9 +27,10 @@ export function PersonCard({ person, exitedWord = "exited" }: { person: Person; 
   const flag = person.exited_on ? "" : person.needs_followup || stale ? "flag-attention" : fresh ? "flag-new" : "";
   return (
     <Link href={`/people/${person.id}`}>
-      <Card className={`p-4 transition-colors hover:border-accent/50 ${flag}`}>
-        <div className="flex items-start justify-between gap-2">
-          <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+      <Card className={`px-4 py-3 transition-colors hover:border-accent/50 ${flag}`}>
+        <div className="flex items-center justify-between gap-2">
+          <Avatar name={person.display_name} id={person.id} />
+          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
             <p className="truncate font-medium text-text">{person.display_name}</p>
             {person.exited_on ? <Badge>{exitedWord}</Badge> : fresh && <Badge tone="new">new</Badge>}
             {!person.exited_on && person.needs_followup && <Badge tone="attention">follow up</Badge>}

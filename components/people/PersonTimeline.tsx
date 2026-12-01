@@ -3,7 +3,7 @@ import type { Activity } from "@/lib/types";
 
 export function PersonTimeline({ activity }: { activity: Activity[] }) {
   if (activity.length === 0) {
-    return <EmptyState message="No activity yet." />;
+    return <EmptyState message="Their story starts here. Notes, visits and tasks show up as you add them." />;
   }
 
   return (

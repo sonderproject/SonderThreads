@@ -202,7 +202,7 @@ export function NotesBrowser({
       )}
 
       {filtered.length === 0 ? (
-        <EmptyState message={notes.length === 0 ? "No notes yet." : "No matches."} />
+        <EmptyState message={notes.length === 0 ? "No notes yet. Ideas, call recaps, things to remember: they all land here." : "No matches."} />
       ) : (
         <div className="space-y-4">
           {groups.map((g) => (

@@ -17,6 +17,7 @@ import { TeamProvider } from "@/components/messages/TeamContext";
 import { BellIcon, DownloadIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
 import { NavMenu } from "@/components/nav/NavMenu";
 import { isActive, navModel, type NavTools } from "@/lib/nav";
+import { NavIcon } from "@/components/nav/nav-icons";
 
 
 
@@ -76,7 +77,7 @@ export function AppShell({
               </Link>
               <div className="flex items-center">
                 <div className="hidden items-center gap-2 sm:flex">
-                  <nav className="flex items-center gap-1" aria-label="Main">
+                  <nav className="flex items-center gap-0.5" aria-label="Main">
                     {nav.primary.map((item) => {
                       const on = isActive(pathname, item);
                       return (
@@ -84,11 +85,14 @@ export function AppShell({
                           key={item.href}
                           href={item.href}
                           aria-current={on ? "page" : undefined}
-                          className={`whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors ${
+                          title={item.label}
+                          aria-label={item.label}
+                          className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm transition-colors lg:px-2 ${
                             on ? "bg-accent-soft font-medium text-accent" : "text-text-muted hover:bg-bg-hover hover:text-text"
                           }`}
                         >
-                          {item.label}
+                          <NavIcon href={item.href} />
+                          <span className="hidden lg:inline">{item.label}</span>
                         </Link>
                       );
                     })}
@@ -131,6 +135,24 @@ export function AppShell({
                     </button>
                   </form>
                 </div>
+                {messageCount !== null && (
+                  <Link
+                    href="/messages"
+                    title="Messages"
+                    aria-label={messageCount ? `Messages (${messageCount} unread)` : "Messages"}
+                    aria-current={pathname.startsWith("/messages") ? "page" : undefined}
+                    className={`relative rounded-full p-2 transition-colors hover:bg-bg-hover sm:ml-1 ${
+                      pathname.startsWith("/messages") ? "text-accent" : "text-text-muted hover:text-text"
+                    }`}
+                  >
+                    <NavIcon href="/messages" className="h-5 w-5" />
+                    {messageCount > 0 && (
+                      <span className="absolute right-0.5 top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-urgent px-1 tabular-nums text-[10px] font-semibold leading-none text-bg-raised">
+                        {messageCount > 99 ? "99+" : messageCount}
+                      </span>
+                    )}
+                  </Link>
+                )}
                 <Link
                   href="/notifications"
                   title="Notifications"

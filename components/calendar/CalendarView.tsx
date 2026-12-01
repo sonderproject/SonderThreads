@@ -180,7 +180,7 @@ export function CalendarView({
           />
           <section aria-label={longDayLabel(selected)} className="space-y-2">
             <DayHeader day={selected} today={today} onAdd={() => setAdding(selected)} />
-            <DayItems items={byDay[selected] ?? []} {...listProps} emptyText="Nothing on this day." />
+            <DayItems items={byDay[selected] ?? []} {...listProps} emptyText="A free day." />
           </section>
         </div>
       )}
@@ -211,7 +211,7 @@ export function CalendarView({
       >
         {dayOpen && (
           <div className="space-y-3">
-            <DayItems items={byDay[dayOpen] ?? []} {...listProps} emptyText="Nothing on this day yet." />
+            <DayItems items={byDay[dayOpen] ?? []} {...listProps} emptyText="Nothing planned yet." />
             <Button onClick={() => setAdding(dayOpen)} className="w-full">
               + Add to this day
             </Button>

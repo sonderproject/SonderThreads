@@ -125,7 +125,7 @@ export function NotificationsFeed({
 
   return (
     <div className="space-y-8">
-      {nothing && <EmptyState message="You're all caught up." />}
+      {nothing && <EmptyState message="You're all caught up. We'll let you know when something needs you." />}
 
       {suggestions.length > 0 && (
         <Section

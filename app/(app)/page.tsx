@@ -8,7 +8,8 @@ import { TaskRow } from "@/components/tasks/TaskRow";
 import { MiniCalendar } from "@/components/calendar/MiniCalendar";
 import { SkyCard } from "@/components/home/SkyCard";
 import { ImpactTeaser } from "@/components/impact/ImpactTeaser";
-import { EmptyState } from "@/components/ui/EmptyState";
+import { DayCleared } from "@/components/home/DayCleared";
+import { WeekRecap } from "@/components/home/WeekRecap";
 import { WelcomeChecklist } from "@/components/home/WelcomeChecklist";
 import { FromLanding } from "@/components/home/FromLanding";
 import { SampleData } from "@/components/home/SampleData";
@@ -51,6 +52,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
   const openTasks = tasks.filter((t) => !t.completed);
   const todayTasks = openTasks.filter((t) => t.due_at && dayKey(t.due_at, timeZone) <= todayKey);
   const recentPeople = people.filter((p) => !p.exited_on).slice(0, 5);
+  const doneToday = tasks.filter((t) => t.completed && t.completed_at && dayKey(t.completed_at, timeZone) === todayKey).length;
   const overdueCount = openTasks.filter((t) => t.due_at && dayKey(t.due_at, timeZone) < todayKey).length;
   const birthdaysToday = people
     .filter((p) => !p.exited_on && birthdayMonthDay(p.birthday) === todayKey.slice(5, 10))
@@ -79,6 +81,8 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
         <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />
       </section>
 
+      {!starting && <WeekRecap />}
+
       {!starting && (
         <Section title="Calendar" href="/calendar">
           <div className="grid gap-3 sm:grid-cols-2">
@@ -91,7 +95,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
 
       <Section title="Today">
         {todayTasks.length === 0 ? (
-          <EmptyState message="Nothing due today." />
+          <DayCleared doneToday={doneToday} hasAnyTasks={tasks.length > 0} />
         ) : (
           <div className="divide-y divide-border-subtle card">
             {todayTasks.map((task) => (

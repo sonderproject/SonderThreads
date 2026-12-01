@@ -1,5 +1,6 @@
 "use client";
 
+import { Mic, Wand2 } from "lucide-react";
 import { useCallback, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -180,8 +181,8 @@ export function WriteUp({
                   ↺ Same as last time
                 </button>
               )}
-              <button type="button" onClick={() => setDescribing(true)} className="rounded-full border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-hover">
-                🎤 Describe it instead
+              <button type="button" onClick={() => setDescribing(true)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm text-text hover:bg-bg-hover">
+                <Mic className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Describe it instead
               </button>
             </div>
             <p className="text-sm text-text-muted">
@@ -258,8 +259,8 @@ export function WriteUp({
             {/* Pinned to the bottom of the box so Save is always in reach, however long the note. */}
             <div className="sticky -bottom-5 -mx-5 flex flex-wrap items-center justify-end gap-2 border-t border-border-subtle bg-bg-raised px-5 py-3">
               {ctx.aiOn && (
-                <button type="button" onClick={polish} disabled={pending} className="mr-auto text-sm text-accent hover:underline disabled:opacity-50">
-                  {pending ? "Working…" : "✨ Polish the wording"}
+                <button type="button" onClick={polish} disabled={pending} className="mr-auto inline-flex items-center gap-1.5 text-sm text-accent hover:underline disabled:opacity-50">
+                  {pending ? "Working…" : <><Wand2 className="h-4 w-4" strokeWidth={1.8} aria-hidden /> Polish the wording</>}
                 </button>
               )}
               <Button type="button" variant="ghost" onClick={close} disabled={pending}>

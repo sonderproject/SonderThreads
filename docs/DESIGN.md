@@ -4,7 +4,9 @@ Use this file as the visual source of truth for Surfdesk. Match it exactly unles
 
 ## Feel
 
-Sonder Studio style, tuned for a tool people read all day: calm warm neutrals (sand by day, obsidian by night), one surf-blue accent, airy geometric headings, rounded surfaces with hairline borders, and frosted glass only on floating chrome (header, tab bar, sheets). No heavy shadows, no emoji as icons. Body text stays at a normal weight and size so lists scan fast.
+Sonder Studio style, tuned for a tool people read all day: calm warm neutrals (sand by day, obsidian by night), one surf-blue accent, airy geometric headings, rounded surfaces with hairline borders, and frosted glass only on floating chrome (header, tab bar, sheets). No heavy shadows. Body text stays at a normal weight and size so lists scan fast.
+
+Calm, but alive: every page has line icons, every person has a face (avatar), and finishing something gets a small reaction. No emoji anywhere in the app (owner's decision, Dec 1, 2026); use line icons instead.
 
 ## Tokens
 
@@ -112,20 +114,37 @@ Three meanings, used the same way everywhere (rules in `lib/urgency.ts`):
 - `<Badge tone="urgent|attention|new">` for the pill; plain `<Badge>` for neutral labels.
 - `.flag-urgent` / `.flag-attention` / `.flag-new` put a 3px stripe on the left edge of the row or card.
 - Overdue due-dates read "Overdue · …" in `--urgent`; due today in `--warn`.
-Green stays the brand/action color; never use these three for decoration.
+Surf blue (`--accent`) stays the brand/action color; never use these three for decoration.
 
 ### Charts (Metrics)
-Single-series charts use `--chart-1` (brand green adjusted to pass the dataviz color checks: `#1a7f56` light, `#45a97f` dark). Columns ≤24px with 4px rounded tops on one baseline, hairline `--line-subtle` grid, value label on the tallest mark only, hover tooltip per mark, and a "View as table" under every chart. Text never uses the chart color. Components: `components/metrics/`.
+Single-series charts use `--chart-1` (brand blue: `#1c77b5` light, `#3e9bd4` dark). Columns ≤24px with 4px rounded tops on one baseline, hairline `--line-subtle` grid, value label on the tallest mark only, hover tooltip per mark, and a "View as table" under every chart. Text never uses the chart color. Components: `components/metrics/`.
 
 Categorical charts use `--chart-1` (blue), `--chart-2` (orange) and `--chart-3` (aqua: `#1baf7a` light, `#199e70` dark) in that set, validated together for color-blind separation and contrast in both themes (Nov 23, 2026). Exits use positive = chart-1, neutral = chart-3, unplanned = chart-2, always with a text label.
 
 ### Calendar
 Colored dots mark what an item is (components/calendar/): tasks `--fg` (overdue `--urgent`), birthdays `--cal-birthday`, and linked outside calendars one of `--cal-ext-1`…`--cal-ext-4` (teal, brown, green, slate; stored as the number, never a hex). A legend sits above the calendar. Dots only; text stays `--fg`/`--muted`.
 
+### Icons
+Line icons from `lucide-react`, `strokeWidth={1.8}`, colored by `currentColor`, always `aria-hidden` next to a text label (or with an `aria-label` when alone). Page icons come from one map, `components/nav/nav-icons.tsx` (`<NavIcon href>`), used by the top bar, the Workspace menu and the phone menu; add new pages there. The older hand-drawn set in `components/ui/icons.tsx` stays for the phone tab bar. Never emoji.
+
+The top bar shows icon + label for the main pages, the Workspace menu as an icon with its badge, and Messages as a mail icon with the unread count next to the bell (organization members, also on phones).
+
+### Avatars
+`<Avatar name id size>` (`components/ui/Avatar.tsx`): initials on a soft tint, color picked from the id so a person keeps their color. Six pairs, `--av-1-bg/fg` … `--av-6-bg/fg` in `globals.css`, light and dark. Used for people (cards, list, profile header), teammates (Team) and chats (Messages; channels show `#`). Decoration only: never use avatar colors to mean status.
+
+### Motion and small wins
+- Checking off a task pops the checkbox (`.check-pop`) and waits ~0.45 s before the list refreshes, with a light haptic on phones.
+- When today's tasks are all done, Home and Tasks show "Today is clear." (`components/home/DayCleared.tsx`); a new account sees an inviting empty state instead.
+- Home shows "This week so far" (`components/home/WeekRecap.tsx`): tasks done, visits, and money booked (businesses and individuals) or people served (nonprofits); hidden while the week is empty.
+- Motion only where something was finished or appears; the global `prefers-reduced-motion` rule turns it all off.
+
+### Copy voice
+Empty states say what will live there and invite the next step, warmly and briefly ("No notes yet. Ideas, call recaps, things to remember: they all land here."). Confirmations stay short ("Saved."). No exclamation-mark pile-ups, no emoji.
+
 ## Rules
 
 - Group related content in a `.card` so it separates clearly from the page; headings and section labels sit on the page background between cards. Don't nest cards inside cards.
-- One brand accent (green). Status colors (urgent, attention, new) only to mark state, never decoration.
+- One brand accent (surf blue). Status colors (urgent, attention, new) only to mark state, never decoration.
 - Focus states visible: `outline: 2px solid var(--accent); outline-offset: 2px`.
 - Respect `prefers-reduced-motion` (turn off transitions).
 - Copy is plain and direct. Buttons say exactly what they do.

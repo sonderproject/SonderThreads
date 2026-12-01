@@ -1,5 +1,6 @@
 "use client";
 
+import { Cake, CalendarDays } from "lucide-react";
 import Link from "next/link";
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -61,12 +62,12 @@ export function StartMyDay({
 
   return (
     <section className="card space-y-3 p-4" aria-label="Start my day">
-      <h2 className="text-base font-semibold text-text">{hello}. Here&apos;s your day.</h2>
+      <h2 className="text-base font-semibold text-text">{hello}. Here&apos;s what&apos;s on deck.</h2>
       <ul className="space-y-2.5 text-sm text-text">
         {appointments > 0 && (
           <li className="flex flex-wrap items-center justify-between gap-2">
             <span>
-              📅 {appointments} {appointments === 1 ? "appointment" : "appointments"} today
+              <CalendarDays className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.8} aria-hidden />{appointments} {appointments === 1 ? "appointment" : "appointments"} today
             </span>
             <Link href="/calendar" className="text-accent hover:underline">
               See calendar
@@ -93,7 +94,7 @@ export function StartMyDay({
         )}
         {birthdays.length > 0 && (
           <li>
-            🎂 Birthday today:{" "}
+            <Cake className="mr-1.5 inline h-4 w-4 -translate-y-px text-accent" strokeWidth={1.8} aria-hidden />Birthday today:{" "}
             {birthdays.map((b, i) => (
               <span key={b.id}>
                 {i > 0 && ", "}

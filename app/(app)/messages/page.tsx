@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Avatar } from "@/components/ui/Avatar";
 import { listConversations, messageCtx } from "@/lib/messages";
 import { RefreshOnShow } from "@/components/ui/RefreshOnShow";
 
@@ -34,6 +35,13 @@ export default async function MessagesPage() {
   const Row = ({ c }: { c: (typeof all)[number] }) => (
     <li>
       <Link href={`/messages/${c.id}`} className="flex items-center gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-bg-hover">
+        {c.kind === "channel" ? (
+          <span className="avatar h-8 w-8 bg-bg-hover text-sm text-text-muted" aria-hidden>
+            #
+          </span>
+        ) : (
+          <Avatar name={c.title} id={c.id} />
+        )}
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <span className={`truncate text-sm ${c.unread ? "font-semibold text-text" : "text-text"}`}>{c.title}</span>

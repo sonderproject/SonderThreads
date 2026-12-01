@@ -1,5 +1,6 @@
 "use client";
 
+import { Avatar } from "@/components/ui/Avatar";
 import Link from "next/link";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ChatMessage } from "@/lib/messages";
@@ -318,9 +319,11 @@ export function ChatView({
   return (
     <div className="space-y-3">
       <div className="card max-h-[60vh] min-h-[12rem] space-y-3 overflow-y-auto p-4">
-        {msgs.length === 0 && <p className="text-sm text-text-muted">No messages yet. Say hello.</p>}
+        {msgs.length === 0 && <p className="text-sm text-text-muted">Nothing here yet. Start the conversation.</p>}
         {msgs.map((m) => (
-          <div key={m.id} className="group space-y-0.5">
+          <div key={m.id} className="group flex gap-2.5">
+            <Avatar name={m.authorName} id={m.authorId} size="sm" className="mt-0.5" />
+            <div className="min-w-0 flex-1 space-y-0.5">
             <div className="flex items-baseline gap-2">
               <span className="text-sm font-semibold">{m.mine ? "You" : m.authorName}</span>
               <span className="text-[11px] tabular-nums text-text-faint">{time(m.createdAt)}</span>
@@ -364,6 +367,7 @@ export function ChatView({
                 <ShareCard m={m} />
               </>
             )}
+            </div>
           </div>
         ))}
         <div ref={bottom} />

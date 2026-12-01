@@ -5,6 +5,7 @@ import type { Service } from "@/lib/services";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { PersonCard } from "@/components/people/PersonCard";
+import { Avatar } from "@/components/ui/Avatar";
 import { ImportPeopleButton } from "@/components/lists/ImportPeopleButton";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { Modal } from "@/components/ui/Modal";
@@ -214,7 +215,7 @@ export function PeopleBrowser({
       )}
 
       {filtered.length === 0 ? (
-        <EmptyState message={people.length === 0 ? "No people yet." : show === "exited" && !query ? `No ${terms.exitedLabel.toLowerCase()} people.` : "No matches."} />
+        <EmptyState message={people.length === 0 ? "No one here yet. Add your first client or contact and they'll show up here." : show === "exited" && !query ? `No ${terms.exitedLabel.toLowerCase()} people.` : "No one matches that. Try a shorter search."} />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {filtered.map((person) =>
@@ -231,6 +232,7 @@ export function PeopleBrowser({
                   onChange={() => toggle(person.id)}
                   className="h-4 w-4"
                 />
+                <Avatar name={person.display_name} id={person.id} />
                 <span className="font-medium text-text">{person.display_name}</span>
               </label>
             ) : (

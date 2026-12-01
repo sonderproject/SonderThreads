@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import { isActive, type NavItem } from "@/lib/nav";
+import { NavIcon } from "@/components/nav/nav-icons";
+import { ChevronDown, LayoutGrid } from "lucide-react";
 
 const count = (n: number) => (n > 99 ? "99+" : String(n));
 
@@ -36,19 +38,20 @@ export function NavMenu({ label, items, badge }: { label: string; items: NavItem
         onClick={() => setOpen((o) => !o)}
         aria-expanded={open}
         aria-haspopup="true"
-        className={`flex items-center gap-1 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors ${
+        aria-label={label}
+        title={label}
+        className={`flex items-center gap-1 whitespace-nowrap rounded-full px-2.5 py-1.5 text-sm transition-colors ${
           active ? "bg-accent-soft font-medium text-accent" : "text-text-muted hover:bg-bg-hover hover:text-text"
         }`}
       >
-        {label}
+        <LayoutGrid className="h-4 w-4" strokeWidth={1.8} aria-hidden />
+        <span className="sr-only">{label}</span>
         {badge > 0 && (
           <span className="ml-0.5 rounded-full bg-urgent px-1.5 text-[10px] font-semibold leading-4 text-bg-raised" aria-label={`${badge} new`}>
             {count(badge)}
           </span>
         )}
-        <span aria-hidden className="text-xs">
-          ▾
-        </span>
+        <ChevronDown className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
       </button>
       {open && (
         <div className="card absolute right-0 z-30 mt-2 w-56 overflow-hidden p-1 shadow-lg">
@@ -59,7 +62,10 @@ export function NavMenu({ label, items, badge }: { label: string; items: NavItem
               aria-current={isActive(pathname, i) ? "page" : undefined}
               className={`flex items-center justify-between rounded-lg px-3 py-2 text-sm ${isActive(pathname, i) ? "bg-accent-soft text-accent" : i.muted ? "mt-1 border-t border-border-subtle text-text-muted hover:bg-bg-hover" : "text-text hover:bg-bg-hover"}`}
             >
-              {i.label}
+              <span className="flex items-center gap-2.5">
+                <NavIcon href={i.href} />
+                {i.label}
+              </span>
               {i.badge ? <span className="tag tag-u">{count(i.badge)}</span> : null}
             </Link>
           ))}
