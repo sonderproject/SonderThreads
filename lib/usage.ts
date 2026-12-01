@@ -11,15 +11,15 @@ import { alertOwner, logEvent } from "@/lib/events";
  */
 export const USAGE_LIMITS = {
   /** Voice → text (OpenAI). */
-  transcribe: { perHour: 60, perDay: 300, label: "voice transcription" },
+  transcribe: { perHour: 30, perDay: 60, label: "voice transcription" },
   /** AI reading a command-bar sentence. */
-  "ai.command": { perHour: 120, perDay: 600, label: "AI command parsing" },
+  "ai.command": { perHour: 40, perDay: 80, label: "AI command parsing" },
   /** AI writing a person's summary after a note. */
-  "ai.summary": { perHour: 60, perDay: 300, label: "AI person summaries" },
+  "ai.summary": { perHour: 20, perDay: 40, label: "AI person summaries" },
   /** AI turning a rough recap into a structured note ("Write it up", lib/write-up-shared.ts). */
-  "ai.writeup": { perHour: 30, perDay: 150, label: "AI note write-ups" },
+  "ai.writeup": { perHour: 15, perDay: 30, label: "AI note write-ups" },
   /** AI reading each new note for follow-ups (lib/ai/note-insights.ts). */
-  "ai.note": { perHour: 60, perDay: 300, label: "AI note reading" },
+  "ai.note": { perHour: 20, perDay: 40, label: "AI note reading" },
   /** Text-message reminders (Twilio). */
   sms: { perHour: 10, perDay: 30, label: "text messages" },
   /** Report exports (PDF / Excel / CSV). */
