@@ -51,12 +51,17 @@ export default async function SharedEvent({ params }: { params: Promise<{ token:
           <p className="text-xs text-text-muted">&quot;Add to my calendar&quot; works with iPhone, Mac and Outlook calendars.</p>
         </section>
       )}
-      <p className="text-center text-xs text-text-faint">
-        Sent with Surfdesk, the organizer for your whole day.{" "}
-        <Link href={CALENDAR_INVITE_SIGNUP} className="text-text-muted underline-offset-2 hover:text-accent hover:underline">
-          Try it free
+      <div className="mt-6 flex flex-col items-center gap-2 text-center">
+        <Link href="/?ref=calendar_invite" aria-label="Surfdesk" className="inline-flex items-center gap-2.5">
+          <span className="brand-mark h-6 w-8" aria-hidden />
+          <span className="font-display text-xs font-light uppercase tracking-[0.25em] text-text">Surfdesk</span>
         </Link>
-      </p>
+        <p className="text-sm text-text-muted">Your whole day in one place: tasks, calendar, clients and notes.</p>
+        <Link href={CALENDAR_INVITE_SIGNUP}
+          className="inline-flex min-h-10 items-center gap-1 rounded-full border border-accent/40 px-4 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft">
+          Try it free →
+        </Link>
+      </div>
     </main>
   );
 }
