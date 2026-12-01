@@ -1,5 +1,7 @@
 "use client";
 
+import { FirstRun } from "@/components/ui/FirstRun";
+import { StickyNote } from "lucide-react";
 import { usePageAdd } from "@/components/nav/page-add";
 import { useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -201,8 +203,21 @@ export function NotesBrowser({
         </div>
       )}
 
-      {filtered.length === 0 ? (
-        <EmptyState message={notes.length === 0 ? "No notes yet. Ideas, call recaps, things to remember: they all land here." : "No matches."} />
+      {notes.length === 0 ? (
+        <FirstRun
+          icon={StickyNote}
+          rows={[
+            { title: "Call with Maria", note: "Wants to move to biweekly. Send new times.", meta: "Today" },
+            { title: "Ideas for the spring offer", note: "Bundle two sessions, referral discount", meta: "Mon" },
+            { title: "Things to remember", note: "Renew insurance before the 15th", meta: "Last week" },
+          ]}
+          title="Thoughts, recaps and ideas"
+          body="Type or speak a note. Link it to a person and it shows on their profile too."
+          action="Write your first note"
+          onAction={() => router.push("/notes/new")}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState message="No matches." />
       ) : (
         <div className="space-y-4">
           {groups.map((g) => (

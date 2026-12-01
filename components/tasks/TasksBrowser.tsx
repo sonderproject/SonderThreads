@@ -1,9 +1,11 @@
 "use client";
 
+import { FirstRun } from "@/components/ui/FirstRun";
+import { Circle } from "lucide-react";
+import { runPageAdd } from "@/components/nav/page-add";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { TaskRow } from "@/components/tasks/TaskRow";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { Button } from "@/components/ui/Button";
 import { useUndo } from "@/components/ui/UndoToast";
 import { deleteTasks, restoreTasks } from "@/lib/actions/tasks";
@@ -90,7 +92,20 @@ export function TasksBrowser({
       )}
 
       {banner}
-      {!hasTasks && <EmptyState message="No tasks yet. Add your first one with + New and it'll show up here." />}
+      {!hasTasks && (
+        <FirstRun
+          icon={Circle}
+          rows={[
+            { title: "Send Maria her invoice", note: "Maria Lopez", meta: "Today" },
+            { title: "Call James about Friday", meta: "Tomorrow" },
+            { title: "Order new business cards", meta: "Fri" },
+          ]}
+          title="Everything you need to get done"
+          body="Add a task with a date and it shows up on Home that day, with a reminder if you want one."
+          action="Add your first task"
+          onAction={() => runPageAdd()}
+        />
+      )}
 
       {sections.filter(({ tasks }) => tasks.length > 0).map(({ title, tasks }) => {
         const ids = tasks.map((t) => t.id);

@@ -1,5 +1,6 @@
 "use client";
 
+import { FirstRun } from "@/components/ui/FirstRun";
 import { usePageAdd } from "@/components/nav/page-add";
 import type { Service } from "@/lib/services";
 import { useMemo, useState, useTransition } from "react";
@@ -214,8 +215,21 @@ export function PeopleBrowser({
         </div>
       )}
 
-      {filtered.length === 0 ? (
-        <EmptyState message={people.length === 0 ? "No one here yet. Add your first client or contact and they'll show up here." : show === "exited" && !query ? `No ${terms.exitedLabel.toLowerCase()} people.` : "No one matches that. Try a shorter search."} />
+      {people.length === 0 ? (
+        <FirstRun
+          avatars
+          rows={[
+            { title: "Maria Lopez", note: "Follow up about Friday", meta: "2h ago" },
+            { title: "James Carter", note: "Visit logged", meta: "yesterday" },
+            { title: "Aisha Khan", note: "Birthday next week", meta: "3d ago" },
+          ]}
+          title="Everyone you work with, in one place"
+          body="Clients, customers and contacts, each with their notes, visits and follow-ups."
+          action="Add your first person"
+          onAction={() => setModalOpen(true)}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState message={show === "exited" && !query ? `No ${terms.exitedLabel.toLowerCase()} people.` : "No one matches that. Try a shorter search."} />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {filtered.map((person) =>

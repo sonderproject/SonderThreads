@@ -1,5 +1,7 @@
 "use client";
 
+import { FirstRun } from "@/components/ui/FirstRun";
+import { List as ListIcon } from "lucide-react";
 import { usePageAdd } from "@/components/nav/page-add";
 import { useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
@@ -48,8 +50,21 @@ export function ListsBrowser({
         </Button>
       </div>
 
-      {filtered.length === 0 ? (
-        <EmptyState message={lists.length === 0 ? "No lists yet. Make one for a project, an errand run or a group of clients." : "No matches."} />
+      {lists.length === 0 ? (
+        <FirstRun
+          icon={ListIcon}
+          rows={[
+            { title: "Spring launch", note: "4 of 9 done", meta: "Today" },
+            { title: "Clients to call back", note: "6 people", meta: "Mon" },
+            { title: "Errands", note: "Printer ink, post office", meta: "Last week" },
+          ]}
+          title="Lists for anything"
+          body="A project checklist, an errand run, or a group of clients to reach out to."
+          action="Make your first list"
+          onAction={() => setModalOpen(true)}
+        />
+      ) : filtered.length === 0 ? (
+        <EmptyState message="No matches." />
       ) : (
         <div className="grid gap-2 sm:grid-cols-2">
           {filtered.map((list) => (

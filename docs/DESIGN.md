@@ -138,6 +138,9 @@ The top bar shows icon + label for the main pages, the Workspace menu as an icon
 - Home shows "This week so far" (`components/home/WeekRecap.tsx`): tasks done, visits, and money booked (businesses and individuals) or people served (nonprofits); hidden while the week is empty.
 - Motion only where something was finished or appears; the global `prefers-reduced-motion` rule turns it all off.
 
+### First-day pages
+While an account has none of something yet, People, Tasks, Notes and Lists show `FirstRun` (`components/ui/FirstRun.tsx`) instead of an empty box: three faded example rows of what the page will hold (decorative, hidden from screen readers), a short heading, one line, and one button that opens the page's own "new" action. Once the first item exists it never shows again; a search with no results keeps the plain "No matches." Calendar keeps its grid.
+
 ### Copy voice
 Empty states say what will live there and invite the next step, warmly and briefly ("No notes yet. Ideas, call recaps, things to remember: they all land here."). Confirmations stay short ("Saved."). No exclamation-mark pile-ups, no emoji.
 
