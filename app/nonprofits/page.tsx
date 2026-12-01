@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SmartShowcase } from "@/components/marketing/v2/SmartShowcase";
 import { TryIt } from "@/components/marketing/v2/TryIt";
 import { Testimonials } from "@/components/marketing/landing/Testimonials";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
@@ -231,7 +232,11 @@ export default function NonprofitsPage() {
         <VideoSlot page={PAGE} video={VIDEO} />
       </Section>
 
-      <Section n="04" marker="Why it helps" title="Your programs. Your people." accent="Your impact. Connected.">
+      <Section n="04" marker="Less typing" title="Case notes that" accent="remember the story." lede={<p>Each note knows the person&apos;s goal and last visit, catches the next step, and keeps your check-ins complete. One person&apos;s details never show up in another person&apos;s file.</p>}>
+        <SmartShowcase audience="nonprofit" />
+      </Section>
+
+      <Section n="05" marker="Why it helps" title="Your programs. Your people." accent="Your impact. Connected.">
         <Benefits
           items={[
             {
@@ -250,7 +255,7 @@ export default function NonprofitsPage() {
         />
       </Section>
 
-      <Section id="features" n="05" marker="Features" title="Everything your programs run on.">
+      <Section id="features" n="06" marker="Features" title="Everything your programs run on.">
         <Features
           teamNote="Everything here is included on Business and Organization."
           items={[
@@ -274,7 +279,7 @@ export default function NonprofitsPage() {
       </Section>
 
       <Section
-        n="06"
+        n="07"
         marker="Already using HMIS?"
         title="Already using HMIS?"
         accent="Surfdesk serves a different purpose."
@@ -301,7 +306,7 @@ export default function NonprofitsPage() {
         </div>
       </Section>
 
-      <Section n="07" marker="Your data" title="Built for sensitive work.">
+      <Section n="08" marker="Your data" title="Built for sensitive work.">
         <Trust
           items={[
             { title: "Two-step sign-in", body: "A second step at sign-in, plus automatic sign-out on shared computers." },
@@ -318,7 +323,7 @@ export default function NonprofitsPage() {
         <Testimonials audience="nonprofit" />
       </div>
 
-      <Section id="pricing" n="08" marker="Pricing" title="Simple team pricing" accent="that gets cheaper as you grow.">
+      <Section id="pricing" n="09" marker="Pricing" title="Simple team pricing" accent="that gets cheaper as you grow.">
         <PlanCards
           page={PAGE}
           plans={["team", "organization", "enterprise"]}

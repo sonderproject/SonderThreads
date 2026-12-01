@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SmartShowcase } from "@/components/marketing/v2/SmartShowcase";
 import { TryIt } from "@/components/marketing/v2/TryIt";
 import { Testimonials } from "@/components/marketing/landing/Testimonials";
 import Link from "next/link";
@@ -200,7 +201,11 @@ export default function BusinessPage() {
       </Section>
 
 
-      <Section n="04" marker="Why it helps" title="Know your customers. Know your numbers." accent="Know what's next.">
+      <Section n="04" marker="Less typing" title="Your notes and bookings" accent="do the follow-up for you." lede={<p>Write the way you already do. Surfdesk picks out the next steps, remembers how you work, and records finished visits on its own.</p>}>
+        <SmartShowcase audience="business" />
+      </Section>
+
+      <Section n="05" marker="Why it helps" title="Know your customers. Know your numbers." accent="Know what's next.">
         <Benefits
           items={[
             {
@@ -219,7 +224,7 @@ export default function BusinessPage() {
         />
       </Section>
 
-      <Section id="features" n="05" marker="Features" title="Everything your business runs on.">
+      <Section id="features" n="06" marker="Features" title="Everything your business runs on.">
         <Features
           teamNote="Team plans = Business and Organization."
           items={[
@@ -240,7 +245,7 @@ export default function BusinessPage() {
       </Section>
 
       <Section
-        n="06"
+        n="07"
         marker="For teams"
         title="Your team,"
         accent="on the same page."
@@ -310,7 +315,7 @@ export default function BusinessPage() {
         />
       </Section>
 
-      <Section n="07" marker="Your data" title="Built to keep your business data safe.">
+      <Section n="08" marker="Your data" title="Built to keep your business data safe.">
         <Trust
           items={[
             { title: "Encrypted", body: "Encrypted in transit and at rest." },
@@ -327,7 +332,7 @@ export default function BusinessPage() {
         <Testimonials audience="business" />
       </div>
 
-      <Section id="pricing" n="08" marker="Pricing" title="Simple pricing that gets cheaper" accent="as your team grows.">
+      <Section id="pricing" n="09" marker="Pricing" title="Simple pricing that gets cheaper" accent="as your team grows.">
         <PlanCards
           page={PAGE}
           plans={["individual", "team", "organization", "enterprise"]}

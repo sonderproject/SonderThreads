@@ -10,6 +10,7 @@ import { StickyCta } from "@/components/marketing/v2/StickyCta";
 import { TeamChat } from "@/components/marketing/v2/TeamChat";
 import { TryIt } from "@/components/marketing/v2/TryIt";
 import { WhySurfdesk } from "@/components/marketing/v2/WhySurfdesk";
+import { SmartShowcase } from "@/components/marketing/v2/SmartShowcase";
 import { Testimonials } from "@/components/marketing/landing/Testimonials";
 import { talkHref } from "@/lib/talk";
 import { landingHref } from "@/lib/landing";
@@ -178,6 +179,17 @@ export default function WelcomePage() {
 
       {/* 3. Five apps fold into one (white). */}
       <AppFold />
+
+      {/* 3a. It does the busywork: notes that make their own reminders, learned shortcuts, appointments that log themselves. */}
+      <section className="relative overflow-hidden">
+        <div className={`${WRAP} space-y-6 py-14 sm:py-16`}>
+          <div className="space-y-4">
+            <Eyebrow>Less typing</Eyebrow>
+            <H2 accent="so you don't have to.">It remembers the details</H2>
+          </div>
+          <SmartShowcase audience="home" />
+        </div>
+      </section>
 
       {/* 3b. Why Surfdesk: what's different, without naming anyone (sand). Kept compact. */}
       <section className="relative overflow-hidden">

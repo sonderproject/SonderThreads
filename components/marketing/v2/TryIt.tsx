@@ -147,7 +147,7 @@ export function TryIt({ page, signupHref, audience = "home" }: { page: string; s
 
       <p className="text-[11px]" style={{ color: "var(--band-muted)" }}>
         This preview runs right in your browser with sample people ({copy.people}). Nothing you type is sent anywhere. In the app,
-        AI handles even messier sentences.
+        it understands even messier sentences.
       </p>
     </div>
   );

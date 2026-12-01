@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { SmartShowcase } from "@/components/marketing/v2/SmartShowcase";
 import { TryIt } from "@/components/marketing/v2/TryIt";
 import Link from "next/link";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
@@ -165,7 +166,11 @@ export default function IndividualsPage() {
         <VideoSlot page={PAGE} video={VIDEO} />
       </Section>
 
-      <Section n="04" marker="Why it helps" title="Less to remember." accent="More room to think.">
+      <Section n="04" marker="Less typing" title="Write it once." accent="Surfdesk handles the rest." lede={<p>Notes become reminders, the things you write often become one tap, and finished meetings record themselves.</p>}>
+        <SmartShowcase audience="individual" />
+      </Section>
+
+      <Section n="05" marker="Why it helps" title="Less to remember." accent="More room to think.">
         <Benefits
           items={[
             {
@@ -184,7 +189,7 @@ export default function IndividualsPage() {
         />
       </Section>
 
-      <Section n="05" marker="What's inside" title="Everything you need to stay on top of things.">
+      <Section n="06" marker="What's inside" title="Everything you need to stay on top of things.">
         <div className="grid gap-4 lg:grid-cols-4">
           {[
             {
@@ -252,7 +257,7 @@ export default function IndividualsPage() {
         />
       </Section>
 
-      <Section n="06" marker="Private by design" title="Your things stay yours.">
+      <Section n="07" marker="Private by design" title="Your things stay yours.">
         <Trust
           items={[
             { title: "Never sold", body: "We never sell your data or use it for ads." },
@@ -265,7 +270,7 @@ export default function IndividualsPage() {
         />
       </Section>
 
-      <Section id="pricing" n="07" marker="Pricing" title="One simple price." accent="Try it free first.">
+      <Section id="pricing" n="08" marker="Pricing" title="One simple price." accent="Try it free first.">
         <PlanCards
           page={PAGE}
           plans={["individual"]}
