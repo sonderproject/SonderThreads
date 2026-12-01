@@ -70,13 +70,18 @@ export async function createNote(params: {
     : null;
   const deferSummary = Boolean(summarize && process.env.AI_PROVIDER);
   if (deferSummary) after(summarize!);
+  // Reading the note for follow-ups can take seconds with AI on: do it after the note is saved,
+  // so saving feels instant; the tasks and suggestions arrive a moment later (Keep/Undo notice).
+  const readLater = scanTasks && smart && aiOn();
+  const findTasks = () => tasksFromNote(userId, note, tzOffset, smart).catch((err) => console.error("[notes] finding tasks in note failed", err));
+  if (readLater) after(findTasks);
 
   await Promise.all([
     logActivity({ type: "note_added", description: `Note: ${truncate(params.content)}`, personId, noteId: note.id }),
     personId ? touchPersonActivity(personId) : null,
     summarize && !deferSummary ? summarize() : null,
     // A to-do never stops the note from saving.
-    scanTasks ? tasksFromNote(userId, note, tzOffset, smart).catch((err) => console.error("[notes] finding tasks in note failed", err)) : null,
+    scanTasks && !readLater ? findTasks() : null,
   ]);
 
   revalidatePath("/");
@@ -159,9 +164,13 @@ export async function getNote(id: string): Promise<Note | null> {
  * stated goal fills the person's Goal when it's empty. Returns false (so the word rules run instead)
  * when AI is off, over its usage cap, or fails. Only adds tasks and suggestions; never edits the note.
  */
+const aiOn = () => process.env.AI_PROVIDER === "openai" || process.env.AI_PROVIDER === "anthropic";
+
 async function insightsFromNote(userId: string, note: Note, tzOffset = 0): Promise<boolean> {
   const provider = process.env.AI_PROVIDER;
   if ((provider !== "openai" && provider !== "anthropic") || note.content.trim().length < 12) return false;
+  // Read in the background: a note deleted (or undone) meanwhile gets no follow-ups.
+  if (!(await queryOne(`select 1 from notes where id = $1 and deleted_at is null`, [note.id]))) return true;
   if (!(await takeQuota(userId, "ai.note"))) return false;
   const tz = Number.isFinite(tzOffset) ? Math.max(-840, Math.min(840, tzOffset)) : 0;
   const person = note.person_id
@@ -230,7 +239,9 @@ export async function finishNote(id: string, tzOffset = 0): Promise<void> {
   const userId = await requireUserId();
   const note = await getNote(id);
   if (!note) return;
-  await tasksFromNote(userId, note, tzOffset).catch((err) => console.error("[notes] finding tasks in note failed", err));
+  const findTasks = () => tasksFromNote(userId, note, tzOffset).catch((err) => console.error("[notes] finding tasks in note failed", err));
+  if (aiOn()) after(findTasks);
+  else await findTasks();
   if (note.person_id) {
     after(() => regenerateSummaryFor(userId, note.person_id!).catch((err) => console.error("[notes] summary failed", err)));
     revalidatePath(`/people/${note.person_id}`);

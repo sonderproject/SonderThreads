@@ -4,13 +4,19 @@ import { useEffect, useRef, useState, useTransition } from "react";
 import { createPortal } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { Keyboard, Mic, X } from "lucide-react";
-import { executeCommand, type CommandResult } from "@/lib/actions/command";
+import { Keyboard, Mic, Undo2, X } from "lucide-react";
+import { executeCommand, undoCommand, type CommandResult, type UndoItem } from "@/lib/actions/command";
 import { OPEN_COMMAND_EVENT } from "@/components/command/Directory";
 import { useVoiceInput } from "@/components/voice/useVoiceInput";
 import { VoiceOrb, type OrbState } from "@/components/voice/VoiceOrb";
 
 type Line = { message: string; href?: string; error?: boolean; choose?: { input: string; options: { label: string; picks: Record<string, string> }[] } };
+
+/** Everything a command made, for the one Undo button. */
+function undoItems(result: CommandResult): UndoItem[] {
+  if (result.kind === "batch") return result.results.flatMap(undoItems);
+  return result.kind === "confirmation" ? result.undo ?? [] : [];
+}
 
 /** Flattens what a command did into short lines for the voice screen. */
 function lines(result: CommandResult): Line[] {
@@ -34,6 +40,7 @@ export function VoiceCapture() {
   const [level, setLevel] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState<Line[] | null>(null);
+  const [undo, setUndo] = useState<UndoItem[]>([]);
   const [working, start] = useTransition();
   const cancelled = useRef(false);
 
@@ -46,17 +53,33 @@ export function VoiceCapture() {
       setText(t);
       start(async () => {
         const res = await executeCommand(t, new Date().getTimezoneOffset()).catch(() => ({ kind: "error", message: "Couldn't do that. Try again." }) as CommandResult);
-        setDone(lines(res));
-        router.refresh();
+        show(res);
       });
     },
   });
+
+  function show(res: CommandResult) {
+    setDone(lines(res));
+    setUndo(undoItems(res));
+    router.refresh();
+  }
+
+  function takeBack() {
+    const items = undo;
+    setUndo([]);
+    start(async () => {
+      const res = await undoCommand(items).catch(() => ({ error: "Couldn't undo that. Try again." }));
+      setDone([{ message: "ok" in res ? "Undone. Nothing from that was kept." : res.error, error: !("ok" in res) }]);
+      router.refresh();
+    });
+  }
 
   function listen() {
     cancelled.current = false;
     setText("");
     setError(null);
     setDone(null);
+    setUndo([]);
     setLevel(0);
     voice.start({ hold: false });
   }
@@ -141,8 +164,7 @@ export function VoiceCapture() {
                                   start(async () => {
                                     const res = await executeCommand(choice.input, new Date().getTimezoneOffset(), o.picks)
                                       .catch(() => ({ kind: "error", message: "Couldn't do that. Try again." }) as CommandResult);
-                                    setDone(lines(res));
-                                    router.refresh();
+                                    show(res);
                                   });
                                 }}
                                 className="rounded-full border border-accent/40 bg-accent-soft px-3 py-1.5 text-accent">
@@ -176,6 +198,11 @@ export function VoiceCapture() {
             >
               <Keyboard className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Type instead
             </button>
+            {undo.length > 0 && !working && (
+              <button type="button" onClick={takeBack} className="inline-flex items-center gap-2 text-text-muted hover:text-text">
+                <Undo2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Undo
+              </button>
+            )}
             {(done || error) && (
               <button type="button" onClick={listen} className="inline-flex items-center gap-2 font-semibold text-accent">
                 <Mic className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Talk again

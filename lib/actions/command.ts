@@ -10,16 +10,17 @@ import { requireUserId } from "@/lib/current-user";
 import { parseCommand, type ParserContext } from "@/lib/ai/command-parser";
 import { fallbackProvider } from "@/lib/ai/providers/fallback";
 import { splitCommands } from "@/lib/ai/split";
-import { findPersonByName, findOrCreatePersonByName, updatePerson } from "./people";
-import { createNote } from "./notes";
-import { createTask } from "./tasks";
-import { createList, findOrCreateListByName, addNamesToList } from "./lists";
+import { deletePersonRecord, findPersonByName, findOrCreatePersonByName, updatePerson } from "./people";
+import { createNote, deleteNote } from "./notes";
+import { createTask, deleteTask } from "./tasks";
+import { createList, deleteList, findOrCreateListByName, addNamesToList } from "./lists";
 import { searchAll, type SearchResults } from "./search";
-import { createCheckIn } from "./check-ins";
+import { createCheckIn, deleteCheckIn } from "./check-ins";
 import { listPeople } from "./people";
 import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
-import { calendarInviteCandidates, inviteeDirectory, saveCalendarInvite } from "@/lib/calendar-invites";
+import { calendarInviteCandidates, cancelCalendarInvite, inviteeDirectory, saveCalendarInvite } from "@/lib/calendar-invites";
+import { isUuid } from "@/lib/ids";
 import { deliverCalendarInvite } from "@/lib/calendar-invite-email";
 import { matchName, parseInviteRequest, type InviteRequest } from "@/lib/ai/invite-request";
 import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
@@ -51,10 +52,14 @@ async function serviceCommand(
   };
 }
 
+/** Something a command made, so one tap on the voice screen can take it back (undoCommand). */
+export type UndoItem = { type: "note" | "task" | "visit" | "person" | "list"; id: string } | { type: "event"; id: string; sequence: number };
+
 export type CommandResult =
   | {
       kind: "confirmation";
       message: string;
+      undo?: UndoItem[];
       href?: string;
       listName?: string;
       /** The note mentioned one of the account's outcomes: offer to record it (one tap). */
@@ -278,8 +283,9 @@ async function sendInviteRequest(req: InviteRequest, input: string, tzOffset: nu
       internalIds: [...new Set(internalIds)], personIds: [...new Set(personIds)], guestEmails,
     });
     after(() => deliverCalendarInvite(delivery));
+    const undo: UndoItem[] = [{ type: "event", id: delivery.event.id, sequence: delivery.event.sequence }];
     const when = new Date(req.date).toLocaleString("en-US", { timeZone: zone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-    return { kind: "confirmation", message: `✓ Invitation sent to ${names.join(", ")}: ${req.title}, ${when}`, href: `/calendar/invites/${delivery.event.id}` };
+    return { kind: "confirmation", message: `✓ Invitation sent to ${names.join(", ")}: ${req.title}, ${when}`, href: `/calendar/invites/${delivery.event.id}`, undo };
   } catch (err) {
     unstable_rethrow(err);
     return { kind: "error", message: err instanceof Error ? err.message : "Couldn't send that invitation." };
@@ -323,12 +329,13 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
   const svc = await serviceCommand(trimmed);
   if (svc) {
     const at = svc.match.daysAgo ? new Date(Date.now() - svc.match.daysAgo * 86_400_000).toISOString() : null;
-    await createCheckIn({ personId: svc.match.personId, serviceId: svc.service.id, amountCents: svc.match.amountCents, checkedInAt: at });
+    const visit = await createCheckIn({ personId: svc.match.personId, serviceId: svc.service.id, amountCents: svc.match.amountCents, checkedInAt: at });
     const amount = svc.match.amountCents ?? svc.service.priceCents;
     return {
       kind: "confirmation",
       message: `✓ Logged ${svc.service.name} for ${svc.personName}${amount !== null ? ` (${formatMoney(amount)})` : ""}`,
       href: `/people/${svc.match.personId}`,
+      undo: [{ type: "visit", id: visit.id }],
     };
   }
   const context = await loadParserContext(tzOffset);
@@ -346,27 +353,33 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
       case "create_person": {
         const names = parsed.names.length > 0 ? parsed.names : [trimmed];
         const created: string[] = [];
+        const undo: UndoItem[] = [];
         for (const name of names) {
           const { person, created: wasCreated } = await findOrCreatePersonByName(name);
-          if (wasCreated) created.push(person.display_name);
+          if (wasCreated) {
+            created.push(person.display_name);
+            undo.push({ type: "person", id: person.id });
+          }
         }
         if (created.length === 0) {
           return { kind: "confirmation", message: "Already have that person on file." };
         }
-        return { kind: "confirmation", message: `✓ Added ${created.join(", ")}` };
+        return { kind: "confirmation", message: `✓ Added ${created.join(", ")}`, undo };
       }
 
       case "add_person_note": {
         let personId = parsed.personId;
+        const undo: UndoItem[] = [];
         if (!personId && parsed.names[0]) {
-          const { person } = await findOrCreatePersonByName(parsed.names[0]);
+          const { person, created } = await findOrCreatePersonByName(parsed.names[0]);
           personId = person.id;
+          if (created) undo.push({ type: "person", id: person.id });
         }
         if (!personId) {
-          await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
-          return { kind: "confirmation", message: "✓ Note saved", href: "/notes" };
+          const note = await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
+          return { kind: "confirmation", message: "✓ Note saved", href: "/notes", undo: [{ type: "note", id: note.id }] };
         }
-        await createNote({ content: parsed.content ?? trimmed, personId, category: parsed.category, tzOffset, smart: false });
+        const note = await createNote({ content: parsed.content ?? trimmed, personId, category: parsed.category, tzOffset, smart: false });
         const person = await findPersonByName(parsed.names[0] ?? "");
         // "Marcus got the job" → offer to record the "Got a job" outcome.
         const match = matchOutcome(parsed.content ?? trimmed, await listOutcomes().catch(() => []));
@@ -374,13 +387,14 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
           kind: "confirmation",
           message: `✓ Added note to ${person?.display_name ?? "person"}`,
           href: `/people/${personId}`,
+          undo: [{ type: "note", id: note.id }, ...undo],
           ...(match ? { outcome: { personId, outcomeId: match.id, name: match.name } } : {}),
         };
       }
 
       case "add_note": {
-        await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
-        return { kind: "confirmation", message: "✓ Note saved" };
+        const note = await createNote({ content: parsed.content ?? trimmed, category: parsed.category, tzOffset, smart: false });
+        return { kind: "confirmation", message: "✓ Note saved", undo: [{ type: "note", id: note.id }] };
       }
 
       case "create_task": {
@@ -400,7 +414,7 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
         if (person) parts.push(`for ${person.display_name}`);
         if (parsed.dueDate) parts.push(`(${formatDateShort(parsed.dueDate)})`);
         if (parsed.recurrence) parts.push(`↻ ${parsed.recurrence}`);
-        return { kind: "confirmation", message: `✓ ${parts.join(" ")}`, href: `/tasks#${task.id}` };
+        return { kind: "confirmation", message: `✓ ${parts.join(" ")}`, href: `/tasks#${task.id}`, undo: [{ type: "task", id: task.id }] };
       }
 
       case "create_list": {
@@ -412,6 +426,7 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
             message: `✓ ${parsed.isGroup ? "Group" : "List"} "${list.name}" created`,
             href: `/lists/${list.id}`,
             listName: list.name,
+            undo: [{ type: "list", id: list.id }],
           };
         } catch {
           return { kind: "confirmation", message: `"${name}" already exists` };
@@ -454,8 +469,8 @@ async function executeOne(trimmed: string, tzOffset: number, skipAi = false): Pr
 
       case "unknown":
       default: {
-        await createNote({ content: trimmed, tzOffset, smart: false });
-        return { kind: "confirmation", message: "✓ Saved as a note" };
+        const note = await createNote({ content: trimmed, tzOffset, smart: false });
+        return { kind: "confirmation", message: "✓ Saved as a note", undo: [{ type: "note", id: note.id }] };
       }
     }
   } catch (err) {
@@ -475,11 +490,15 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
   const checkIn = detectCheckIn(input, context.people, context.now, context.tzOffset);
   if (checkIn) {
     try {
-      const personId = checkIn.personId ?? (await findOrCreatePersonByName(checkIn.name!)).person.id;
-      await createCheckIn({ personId });
+      const made = checkIn.personId ? null : await findOrCreatePersonByName(checkIn.name!);
+      const personId = checkIn.personId ?? made!.person.id;
+      const visit = await createCheckIn({ personId });
       const name = context.people.find((p) => p.id === personId)?.displayName ?? checkIn.name ?? "them";
       const terms = await getTerms();
-      return { kind: "confirmation", message: `✓ ${terms.checkIn} logged for ${name}`, href: `/people/${personId}` };
+      return {
+        kind: "confirmation", message: `✓ ${terms.checkIn} logged for ${name}`, href: `/people/${personId}`,
+        undo: [{ type: "visit", id: visit.id }, ...(made?.created ? [{ type: "person" as const, id: personId }] : [])],
+      };
     } catch (err) {
       unstable_rethrow(err);
       return { kind: "error", message: err instanceof Error ? err.message : "Couldn't log that." };
@@ -490,7 +509,7 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
     try {
       const [userId, timezone] = await Promise.all([requireUserId(), getTimeZone()]);
       // Just the user's own event: nobody is invited or emailed.
-      await saveCalendarInvite(userId, {
+      const saved = await saveCalendarInvite(userId, {
         title: event.title,
         description: null,
         location: null,
@@ -501,7 +520,10 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
         personIds: [],
       });
       const when = new Date(event.startsAt).toLocaleString("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
-      return { kind: "confirmation", message: `✓ Added to your calendar: ${event.title}, ${when}`, href: `/calendar?date=${dayKey(event.startsAt, timezone)}` };
+      return {
+        kind: "confirmation", message: `✓ Added to your calendar: ${event.title}, ${when}`, href: `/calendar?date=${dayKey(event.startsAt, timezone)}`,
+        undo: [{ type: "event", id: saved.event.id, sequence: saved.event.sequence }],
+      };
     } catch (err) {
       unstable_rethrow(err);
       console.error("[command] calendar event failed", err);
@@ -512,14 +534,17 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
   const recap = detectRecap(input, context.people, context.now, tzOffset);
   if (!recap) return null;
   try {
-    const personId = recap.personId ?? (await findOrCreatePersonByName(recap.name!)).person.id;
+    const made = recap.personId ? null : await findOrCreatePersonByName(recap.name!);
+    const personId = recap.personId ?? made!.person.id;
     const name = context.people.find((p) => p.id === personId)?.displayName ?? recap.name ?? "them";
-    await createNote({ content: recap.note, personId, tzOffset, smart: false });
-    await createTask({ title: recap.taskTitle, personId, dueAt: recap.taskDueAt });
+    const note = await createNote({ content: recap.note, personId, tzOffset, smart: false });
+    const task = await createTask({ title: recap.taskTitle, personId, dueAt: recap.taskDueAt });
+    const undo: UndoItem[] = [{ type: "note", id: note.id }, { type: "task", id: task.id }];
     // The meeting itself counts as a visit/check-in, so it shows in Insights.
     let logged = true;
     try {
-      await createCheckIn({ personId, checkedInAt: new Date(Date.now() - recap.daysAgo * 86_400_000).toISOString() });
+      const visit = await createCheckIn({ personId, checkedInAt: new Date(Date.now() - recap.daysAgo * 86_400_000).toISOString() });
+      undo.push({ type: "visit", id: visit.id });
     } catch (err) {
       unstable_rethrow(err);
       logged = false;
@@ -529,6 +554,7 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
       kind: "confirmation",
       message: `✓ Note on ${name}${logged ? ", meeting logged" : ""}, follow-up task for ${formatDateShort(recap.taskDueAt)}`,
       href: `/people/${personId}`,
+      undo: [...undo, ...(made?.created ? [{ type: "person" as const, id: personId }] : [])],
       ...(match ? { outcome: { personId, outcomeId: match.id, name: match.name } } : {}),
     };
   } catch (err) {
@@ -545,10 +571,16 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
   const when = (iso: string) =>
     new Date(iso).toLocaleString("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   // Only the user's own People: an id from the plan came from their list; a name is looked up or added.
+  // People a step had to add, so Undo can take them back with the step.
+  let madePeople: UndoItem[] = [];
   const personId = async (ref: PersonRef | null, create: boolean): Promise<string | null> => {
     if (!ref) return null;
     if (ref.id) return ref.id;
-    if (create) return (await findOrCreatePersonByName(ref.name)).person.id;
+    if (create) {
+      const { person, created } = await findOrCreatePersonByName(ref.name);
+      if (created) madePeople.push({ type: "person", id: person.id });
+      return person.id;
+    }
     return (await findPersonByName(ref.name))?.id ?? null;
   };
 
@@ -559,16 +591,18 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
 
   const results: CommandResult[] = [];
   for (const a of actions) {
+    madePeople = [];
     try {
       switch (a.type) {
         case "note": {
           const id = await personId(a.person, true);
-          await createNote({ content: a.text, personId: id, tzOffset, smart: false });
+          const note = await createNote({ content: a.text, personId: id, tzOffset, smart: false });
           const match = id ? matchOutcome(a.text, await listOutcomes().catch(() => [])) : null;
           results.push({
             kind: "confirmation",
             message: id ? `✓ Note on ${a.person!.name}` : "✓ Note saved",
             href: id ? `/people/${id}` : "/notes",
+            undo: [{ type: "note", id: note.id }, ...madePeople],
             ...(match && id ? { outcome: { personId: id, outcomeId: match.id, name: match.name } } : {}),
           });
           break;
@@ -580,24 +614,29 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
             kind: "confirmation",
             message: `✓ ${a.due ? "Reminder" : "Task"}: ${a.title}${a.due ? ` (${when(a.due)})` : ""}${a.repeat ? ` ↻ ${a.repeat}` : ""}`,
             href: `/tasks#${task.id}`,
+            undo: [{ type: "task", id: task.id }],
           });
           break;
         }
         case "event": {
           // The user's own event: nobody is invited or emailed.
-          await saveCalendarInvite(userId, { title: a.title, description: null, location: null, startsAt: a.start, endsAt: a.end, timezone, internalIds: [], personIds: [] });
-          results.push({ kind: "confirmation", message: `✓ Calendar: ${a.title}, ${when(a.start)}`, href: `/calendar?date=${dayKey(a.start, timezone)}` });
+          const saved = await saveCalendarInvite(userId, { title: a.title, description: null, location: null, startsAt: a.start, endsAt: a.end, timezone, internalIds: [], personIds: [] });
+          results.push({
+            kind: "confirmation", message: `✓ Calendar: ${a.title}, ${when(a.start)}`, href: `/calendar?date=${dayKey(a.start, timezone)}`,
+            undo: [{ type: "event", id: saved.event.id, sequence: saved.event.sequence }],
+          });
           break;
         }
         case "visit": {
           const id = (await personId(a.person, true))!;
           const service = a.service ? services.find((s) => s.name.toLowerCase() === a.service!.toLowerCase()) ?? null : null;
-          await createCheckIn({ personId: id, serviceId: service?.id ?? null, amountCents: a.amountCents, checkedInAt: a.when });
+          const visit = await createCheckIn({ personId: id, serviceId: service?.id ?? null, amountCents: a.amountCents, checkedInAt: a.when });
           const amount = a.amountCents ?? service?.priceCents ?? null;
           results.push({
             kind: "confirmation",
             message: `✓ Logged ${service ? service.name : "a meeting"} with ${a.person.name}${amount !== null ? ` (${formatMoney(amount)})` : ""}`,
             href: `/people/${id}`,
+            undo: [{ type: "visit", id: visit.id }, ...madePeople],
           });
           break;
         }
@@ -605,7 +644,10 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
           const { person, created } = await findOrCreatePersonByName(a.name);
           const patch = { ...(a.email && !person.email ? { email: a.email } : {}), ...(a.phone && !person.phone ? { phone: a.phone } : {}) };
           if (Object.keys(patch).length) await updatePerson(person.id, patch);
-          results.push({ kind: "confirmation", message: created ? `✓ Added ${person.display_name}` : `${person.display_name} is already in People`, href: `/people/${person.id}` });
+          results.push({
+            kind: "confirmation", message: created ? `✓ Added ${person.display_name}` : `${person.display_name} is already in People`, href: `/people/${person.id}`,
+            ...(created ? { undo: [{ type: "person" as const, id: person.id }] } : {}),
+          });
           break;
         }
         case "status": {
@@ -623,7 +665,7 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
         case "list_create": {
           try {
             const list = await createList({ name: a.list, isGroup: a.isGroup });
-            results.push({ kind: "confirmation", message: `✓ ${a.isGroup ? "Group" : "List"} "${list.name}" created`, href: `/lists/${list.id}`, listName: list.name });
+            results.push({ kind: "confirmation", message: `✓ ${a.isGroup ? "Group" : "List"} "${list.name}" created`, href: `/lists/${list.id}`, listName: list.name, undo: [{ type: "list", id: list.id }] });
           } catch {
             results.push({ kind: "confirmation", message: `"${a.list}" already exists` });
           }
@@ -642,4 +684,41 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
     }
   }
   return results.length === 1 ? results[0] : { kind: "batch", results };
+}
+
+/**
+ * Takes back what one voice command made (Dec 1, 2026): notes, tasks, visits and lists go to the
+ * trash like a normal delete, people added by that command are removed after their records, and a
+ * calendar entry is cancelled (guests who were invited get the usual cancellation). Each step goes
+ * through the same checks as deleting it by hand, so it can only touch the user's own things.
+ */
+export async function undoCommand(items: UndoItem[]): Promise<{ ok: true; undone: number } | { error: string }> {
+  if (!Array.isArray(items) || items.length === 0 || items.length > 40) return { error: "Nothing to undo." };
+  const userId = await requireUserId();
+  const ordered = [...items].sort((a, b) => Number(a?.type === "person") - Number(b?.type === "person"));
+  let undone = 0;
+  for (const item of ordered) {
+    if (!item || !isUuid(item.id)) continue;
+    try {
+      switch (item.type) {
+        case "note": await deleteNote(item.id); break;
+        case "task": await deleteTask(item.id); break;
+        case "visit": await deleteCheckIn(item.id); break;
+        case "list": await deleteList(item.id); break;
+        case "person": await deletePersonRecord(item.id); break;
+        case "event": {
+          if (!Number.isSafeInteger(item.sequence)) continue;
+          const delivery = await cancelCalendarInvite(userId, item.id, item.sequence);
+          after(() => deliverCalendarInvite(delivery));
+          break;
+        }
+        default: continue;
+      }
+      undone++;
+    } catch (err) {
+      unstable_rethrow(err);
+      console.error("[command] undo step failed", item.type, err instanceof Error ? err.message : err);
+    }
+  }
+  return undone ? { ok: true, undone } : { error: "Couldn't undo that. It may already be changed or deleted." };
 }
