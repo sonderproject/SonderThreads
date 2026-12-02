@@ -17,6 +17,7 @@ import { DirectoryProvider } from "@/components/command/Directory";
 import { TeamProvider } from "@/components/messages/TeamContext";
 import { BellIcon, DownloadIcon, SignOutIcon, UserIcon } from "@/components/ui/icons";
 import { NavMenu } from "@/components/nav/NavMenu";
+import { VoiceCapture } from "@/components/voice/VoiceCapture";
 import { isActive, navModel, type NavTools } from "@/lib/nav";
 import { NavIcon } from "@/components/nav/nav-icons";
 
@@ -99,6 +100,7 @@ export function AppShell({
                     })}
                     <NavMenu label={nav.menu.label} items={nav.menu.items} badge={nav.menu.badge} />
                   </nav>
+                  <VoiceCapture variant="header" />
                   <button
                     onClick={() => window.dispatchEvent(new Event(OPEN_SEARCH_EVENT))}
                     title="Search (⌘K / Ctrl+K)"

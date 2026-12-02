@@ -31,9 +31,10 @@ function lines(result: CommandResult): Line[] {
  * The phone's middle button and the voice screen it opens (Dec 1, 2026). Tap, talk ("Log a visit with
  * Maria, haircut, she's back in two weeks"), and it's filed by the same engine as the command box,
  * with a card for each thing it did. Stops by itself when you pause, or tap the orb. Recording starts
- * inside the tap itself, because phones only allow the microphone right after a tap.
+ * inside the tap itself, because phones only allow the microphone right after a tap. On desktop the
+ * same screen opens from the "Talk" button in the top bar (variant "header", Dec 2, 2026).
  */
-export function VoiceCapture() {
+export function VoiceCapture({ variant = "tab" }: { variant?: "tab" | "header" }) {
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
@@ -109,6 +110,21 @@ export function VoiceCapture() {
 
   return (
     <>
+      {variant === "header" ? (
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(true);
+            listen();
+          }}
+          title="Talk to Surfdesk"
+          aria-label="Talk to Surfdesk: say a task, note, visit or reminder"
+          className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-bg transition-transform hover:opacity-90 active:scale-95"
+        >
+          <Mic className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
+          Talk
+        </button>
+      ) : (
       <div className="flex h-16 items-start justify-center">
         <button
           type="button"
@@ -122,6 +138,7 @@ export function VoiceCapture() {
           <Mic className="h-7 w-7" strokeWidth={1.8} aria-hidden />
         </button>
       </div>
+      )}
 
       {/* Rendered on the page body: the tab bar's frosted glass would otherwise trap this full-screen layer inside it. */}
       {open && typeof document !== "undefined" && createPortal(
@@ -188,6 +205,7 @@ export function VoiceCapture() {
           </div>
 
           <div className="flex items-center justify-center gap-6 p-6 text-sm">
+            {variant === "tab" && (
             <button
               type="button"
               onClick={() => {
@@ -198,6 +216,7 @@ export function VoiceCapture() {
             >
               <Keyboard className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Type instead
             </button>
+            )}
             {undo.length > 0 && !working && (
               <button type="button" onClick={takeBack} className="inline-flex items-center gap-2 text-text-muted hover:text-text">
                 <Undo2 className="h-4 w-4" strokeWidth={1.5} aria-hidden /> Undo
