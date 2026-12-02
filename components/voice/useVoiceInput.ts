@@ -4,8 +4,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { reportVoiceIssue } from "@/lib/actions/report-voice";
 
 /** Shows the message and quietly reports it (message + browser only) so voice problems can be fixed. */
-function fail(c: { onError: (m: string) => void }, message: string) {
+function fail(c: { onError: (m: string) => void }, message: string, report = true) {
   c.onError(message);
+  if (!report) return;
   try {
     void reportVoiceIssue(message, navigator.userAgent).catch(() => undefined);
   } catch {
@@ -170,6 +171,9 @@ export function useVoiceInput(opts: {
     let heardSpeech = false;
     let meterWorks = false;
     let lastLoud = Date.now();
+    // Speech = loud for 3 ticks in a row (300 ms), so a click or bump doesn't count as talking
+    // and end the recording 2 seconds later (desktop, Dec 2, 2026).
+    let loudTicks = 0;
     // The room's own level, so "speech" means louder than the background, not a fixed loudness
     // (a fixed bar of 6 missed normal speaking voices on laptop mics, Nov 30, 2026).
     let floor = Infinity;
@@ -185,9 +189,10 @@ export function useVoiceInput(opts: {
         if (elapsed < 400) floor = Math.min(floor, rms);
         const bar = Math.max(2, (Number.isFinite(floor) ? floor : 1) * 2.5);
         if (elapsed >= 400 && rms > bar) {
-          heardSpeech = true;
+          loudTicks += 1;
+          if (loudTicks >= 3) heardSpeech = true;
           lastLoud = Date.now();
-        }
+        } else loudTicks = 0;
       }
       const quietFor = Date.now() - lastLoud;
       const limit = hold ? 60_000 : meterWorks ? 60_000 : 20_000;
@@ -227,6 +232,7 @@ export function useVoiceInput(opts: {
           setMode(next);
           fail(cb.current, next === "speech" ? "Tap the mic again to talk." : NO_KEY_TIP);
         }
+        else if (res.ok && !data.text?.trim()) fail(cb.current, "Didn't catch that. Tap and speak again.", false);
         else if (!res.ok || !data.text) fail(cb.current, data.error ?? "Couldn't transcribe that — try again.");
         else cb.current.onFinal(data.text.trim());
       } catch {
