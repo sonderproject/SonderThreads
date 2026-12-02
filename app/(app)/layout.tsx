@@ -8,7 +8,7 @@ import { TimeZoneProvider } from "@/components/TimeZoneProvider";
 import { getTimeZone } from "@/lib/timezone";
 import { checkSetup } from "@/lib/actions/diagnostics";
 import { SetupIssuePanel } from "@/components/diagnostics/SetupIssuePanel";
-import { listPeople } from "@/lib/actions/people";
+import { recentPeopleNames } from "@/lib/actions/people";
 import { listLists } from "@/lib/actions/lists";
 import { getNotificationCount } from "@/lib/actions/notifications";
 import { requireUserId } from "@/lib/current-user";
@@ -83,7 +83,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
   try {
     // Everything the shell needs, fetched together (the Terms and billing checks used to wait for the rest).
     data = await Promise.all([
-      listPeople(), listLists(), getNotificationCount(), getTimeZone(), userFlags(), getUserSettings(), getMembership(),
+      recentPeopleNames(10), listLists(), getNotificationCount(), getTimeZone(), userFlags(), getUserSettings(), getMembership(),
       pendingAgreements(), getAccess().catch(() => null), isOwner().catch(() => false), getAppSettings(),
     ]);
   } catch (err) {
@@ -167,7 +167,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
     <TimeZoneProvider timeZone={timeZone}>
     <TermsProvider audience={membership?.active ? membership.orgKind : "individual"}>
     <AppShell
-      people={people.map((p) => ({ id: p.id, display_name: p.display_name }))}
+      people={people}
       lists={lists.map((l) => ({ id: l.id, name: l.name }))}
       notificationCount={notificationCount}
       idleMinutes={(deviceRemember ?? settings.staySignedIn) ? null : settings.idleTimeoutMinutes}

@@ -86,7 +86,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
       {/* On phones the voice circle in the tab bar does this; the typed box stays on bigger screens. */}
       <section className="hidden sm:block">
         <CommandBar />
-        <QuickActions people={people.map((c) => ({ id: c.id, display_name: c.display_name }))} />
+        <QuickActions people={people.filter((c) => !c.exited_on).slice(0, 10).map((c) => ({ id: c.id, display_name: c.display_name }))} />
       </section>
 
       {!starting && <WeekRecap />}

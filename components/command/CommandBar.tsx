@@ -1,5 +1,6 @@
 "use client";
 
+import { findPeopleNames } from "@/lib/actions/people";
 import { useCallback, useEffect, useMemo, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -122,14 +123,30 @@ export function CommandBar({
   }, [value, followUp]);
 
   const token = activeToken(value, cursor);
+  // Only recent people come with the page; "@" + a few letters also asks the server for everyone else.
+  const [found, setFound] = useState<{ q: string; names: string[] } | null>(null);
+  const atQuery = token?.sigil === "@" ? token.query : "";
+  useEffect(() => {
+    if (atQuery.length < 2) return;
+    let live = true;
+    const t = setTimeout(() => {
+      findPeopleNames(atQuery)
+        .then((rows) => live && setFound({ q: atQuery, names: rows.map((r) => r.display_name) }))
+        .catch(() => undefined);
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(t);
+    };
+  }, [atQuery]);
   const suggestions = useMemo(() => {
     if (!token) return [];
     const pool = token.sigil === "@" ? people.map((p) => p.display_name) : lists.map((l) => l.name);
     const q = token.query;
-    return pool
-      .filter((name) => !q || name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q))
-      .slice(0, 6);
-  }, [token, people, lists]);
+    const local = pool.filter((name) => !q || name.toLowerCase().split(/\s+/).some((w) => w.startsWith(q)) || name.toLowerCase().startsWith(q));
+    const remote = token.sigil === "@" && found && found.q === q ? found.names : [];
+    return [...new Set([...local, ...remote])].slice(0, 6);
+  }, [token, people, lists, found]);
 
   function pick(name: string) {
     if (!token) return;

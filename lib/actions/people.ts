@@ -38,6 +38,50 @@ export async function listPeople(): Promise<Person[]> {
   return listPeopleCached();
 }
 
+type PersonName = Pick<Person, "id" | "display_name">;
+
+// Names only, once per request: for pages that just label or pick people (much lighter than every column).
+const listPeopleNamesCached = cache(async (): Promise<PersonName[]> => {
+  const userId = await requireUserId();
+  return query<PersonName>(
+    `select id, display_name from people where ${mineOrOrg("$1")} and deleted_at is null order by last_activity_at desc`,
+    [userId],
+  );
+});
+
+/** Everyone's id and name, nothing else (Dec 2, 2026): tasks, notes, notifications and calendar use this. */
+export async function listPeopleNames(): Promise<PersonName[]> {
+  return listPeopleNamesCached();
+}
+
+/**
+ * The 10 people the user worked with most recently (Dec 2, 2026): all the app frame sends to every page,
+ * for the command box and quick forms. Anyone else is found as they type (findPeopleNames).
+ */
+export async function recentPeopleNames(limit = 10): Promise<PersonName[]> {
+  const userId = await requireUserId();
+  return query<PersonName>(
+    `select id, display_name from people
+      where ${mineOrOrg("$1")} and deleted_at is null and exited_on is null
+      order by last_activity_at desc nulls last limit $2`,
+    [userId, Math.max(1, Math.min(25, Math.floor(limit)))],
+  );
+}
+
+/** Up to 8 of the user's people whose name contains what they typed, most recent first. */
+export async function findPeopleNames(text: string): Promise<PersonName[]> {
+  const q = String(text ?? "").trim().slice(0, 60);
+  if (!q) return [];
+  const userId = await requireUserId();
+  const like = `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  return query<PersonName>(
+    `select id, display_name from people
+      where ${mineOrOrg("$1")} and deleted_at is null and display_name ilike $2
+      order by (exited_on is not null), last_activity_at desc nulls last limit 8`,
+    [userId, like],
+  );
+}
+
 export async function getPerson(id: string): Promise<Person | null> {
   const userId = await requireUserId();
   return queryOne<Person>(

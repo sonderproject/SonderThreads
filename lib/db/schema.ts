@@ -1226,6 +1226,8 @@ create table if not exists known_devices (
 alter table known_devices enable row level security;
 -- Admins can require a sign-in code for everyone on the team (lib/team-sign-in-code.ts).
 alter table organizations add column if not exists require_sign_in_code boolean not null default false;
+-- Speed (Dec 2, 2026): an organization's most recent people, for the app frame's recent list and name search.
+create index if not exists people_org_last_activity_idx on people (org_id, last_activity_at desc) where org_id is not null and deleted_at is null;
 create table if not exists note_phrase_uses (
   scope_id uuid not null,
   phrase text not null check (length(phrase) <= 120),

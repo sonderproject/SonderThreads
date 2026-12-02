@@ -1,5 +1,6 @@
 "use client";
 
+import { PersonPicker } from "@/components/people/PersonPicker";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
@@ -133,14 +134,7 @@ function NoteForm({
         </Dictate>
       </Field>
       <Field label="Person (optional)">
-        <select value={personId} onChange={(e) => setPersonId(e.target.value)} className="input">
-          <option value="">Standalone note</option>
-          {people.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.display_name}
-            </option>
-          ))}
-        </select>
+        <PersonPicker recent={people} value={personId} onChange={setPersonId} emptyLabel="Standalone note" />
       </Field>
       <Button type="submit" disabled={saving || !content.trim()} className="w-full">
         {saving ? "Saving..." : "Save note"}
@@ -249,14 +243,7 @@ function TaskForm({
         </Dictate>
       </Field>
       <Field label="Person (optional)">
-        <select value={personId} onChange={(e) => setPersonId(e.target.value)} className="input">
-          <option value="">None</option>
-          {people.map((c) => (
-            <option key={c.id} value={c.id}>
-              {c.display_name}
-            </option>
-          ))}
-        </select>
+        <PersonPicker recent={people} value={personId} onChange={setPersonId} emptyLabel="No one" />
       </Field>
       <Field label="Due date (optional)">
         <input type="date" value={dueAt} onChange={(e) => setDueAt(e.target.value)} className="input" />

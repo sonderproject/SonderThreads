@@ -1,5 +1,5 @@
 import { listTasks } from "@/lib/actions/tasks";
-import { listPeople } from "@/lib/actions/people";
+import { listPeopleNames } from "@/lib/actions/people";
 import { TasksBrowser } from "@/components/tasks/TasksBrowser";
 import { DayCleared } from "@/components/home/DayCleared";
 import { NewTaskButton } from "@/components/tasks/NewTaskButton";
@@ -7,7 +7,7 @@ import { getTimeZone } from "@/lib/timezone";
 import { dayKey } from "@/lib/tz";
 
 export default async function TasksPage() {
-  const [tasks, people, timeZone] = await Promise.all([listTasks(), listPeople(), getTimeZone()]);
+  const [tasks, people, timeZone] = await Promise.all([listTasks(), listPeopleNames(), getTimeZone()]);
   // Compare calendar days in the viewer's zone (the server runs in UTC).
   const todayKey = dayKey(new Date(), timeZone);
 

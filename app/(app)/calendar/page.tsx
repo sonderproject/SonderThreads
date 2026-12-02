@@ -1,7 +1,7 @@
 import { calendarInviteCandidates, calendarInviteDetail } from "@/lib/calendar-invites";
 import { requireUserId } from "@/lib/current-user";
 import { getCalendarRange } from "@/lib/actions/calendar";
-import { listPeople } from "@/lib/actions/people";
+import { listPeopleNames } from "@/lib/actions/people";
 import { CalendarView } from "@/components/calendar/CalendarView";
 import { CALENDAR_VIEWS, isDayKey, makeKey, viewRange, type CalendarView as View } from "@/lib/calendar-items";
 import { getTimeZone } from "@/lib/timezone";
@@ -24,7 +24,7 @@ export default async function CalendarPage({
 
   const userId = await requireUserId();
   const [{ items, feeds, today: todayKey, timeZone }, people, candidates, invite] = await Promise.all([
-    getCalendarRange(view, anchor), listPeople(), calendarInviteCandidates(userId),
+    getCalendarRange(view, anchor), listPeopleNames(), calendarInviteCandidates(userId),
     typeof sp.invite === "string" ? calendarInviteDetail(userId, sp.invite) : null,
   ]);
   const requestedIds = new Set(typeof sp.attendees === "string" ? sp.attendees.split(",").slice(0, 20) : []);
