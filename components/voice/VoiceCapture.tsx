@@ -117,12 +117,18 @@ export function VoiceCapture({ variant = "tab" }: { variant?: "tab" | "header" }
             setOpen(true);
             listen();
           }}
-          title="Talk to Surfdesk"
-          aria-label="Talk to Surfdesk: say a task, note, visit or reminder"
-          className="ml-1 inline-flex items-center gap-1.5 rounded-full bg-accent px-3 py-1.5 text-xs font-semibold text-bg transition-transform hover:opacity-90 active:scale-95"
+          title="Just say it"
+          aria-label="Just say it: a task, note, visit or reminder"
+          className="orb orb-mini ml-1 shrink-0 focus-visible:outline-none"
         >
-          <Mic className="h-3.5 w-3.5" strokeWidth={2} aria-hidden />
-          Talk
+          {/* A tiny live orb (CSS only, no dust canvas, so it costs nothing on every page). */}
+          <span className="orb-glow" aria-hidden />
+          <span className="orb-glass" aria-hidden>
+            <span className="orb-blob b1" />
+            <span className="orb-blob b2" />
+            <span className="orb-blob b3" />
+            <span className="orb-shine" />
+          </span>
         </button>
       ) : (
       <div className="flex h-16 items-start justify-center">

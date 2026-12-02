@@ -735,5 +735,12 @@ button[data-loading]::after {
 @keyframes orb-drift-2 { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(-26%, 14%) scale(0.9); } }
 @keyframes orb-drift-3 { 0%, 100% { transform: translate(0, 0) scale(1.05); } 50% { transform: translate(12%, -24%) scale(0.92); } }
 @keyframes orb-breathe { 0%, 100% { transform: scale(0.96); opacity: 0.6; } 50% { transform: scale(1.06); opacity: 0.95; } }
+/* The desktop top bar's voice button: a tiny live orb (VoiceCapture variant "header"). */
+.orb-mini { width: 30px; cursor: pointer; transition: transform 0.2s ease-out; }
+.orb-mini .orb-blob { filter: blur(4px); }
+.orb-mini .orb-glow { inset: -45%; opacity: 0.5; transition: opacity 0.2s; }
+.orb-mini:hover { transform: scale(1.12); }
+.orb-mini:hover .orb-glow, .orb-mini:focus-visible .orb-glow { opacity: 1; }
+.orb-mini:focus-visible { box-shadow: 0 0 0 2px var(--accent); }
 @keyframes voice-in { from { opacity: 0; } to { opacity: 1; } }
 .voice-in { animation: voice-in 0.2s ease-out both; }
