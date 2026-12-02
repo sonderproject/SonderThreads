@@ -1227,6 +1227,15 @@ alter table known_devices enable row level security;
 -- Admins can require a sign-in code for everyone on the team (lib/team-sign-in-code.ts).
 alter table organizations add column if not exists require_sign_in_code boolean not null default false;
 -- Speed (Dec 2, 2026): an organization's most recent people, for the app frame's recent list and name search.
+-- Passkeys (Dec 2, 2026; lib/actions/passkeys.ts): how many the account has (kept in step with Supabase Auth,
+-- counts as the team's sign-in code), and which sessions began with one (they stand in for the code step).
+alter table users add column if not exists passkey_count integer not null default 0;
+create table if not exists passkey_sessions (
+  session_id uuid primary key,
+  user_id uuid not null references users(id) on delete cascade,
+  created_at timestamptz not null default now()
+);
+alter table passkey_sessions enable row level security;
 -- Morning summary (Dec 2, 2026): on by default for anyone with phone notifications until they choose in Settings.
 alter table user_settings add column if not exists daily_summary_chosen boolean not null default false;
 create index if not exists people_org_last_activity_idx on people (org_id, last_activity_at desc) where org_id is not null and deleted_at is null;

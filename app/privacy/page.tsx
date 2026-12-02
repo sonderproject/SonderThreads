@@ -26,7 +26,9 @@ export default function PrivacyPage() {
           <li>
             <strong>Your account:</strong> email address, password (stored only as a secure hash by our sign-in
             provider), name and mobile number if you add them, two-factor authentication settings, and your
-            settings. If you sign up from one of our ads, we note which campaign the link came from (no cookies or
+            settings. If you turn on face or fingerprint sign-in (a passkey), your device checks your face, fingerprint
+            or PIN itself; we never receive it. Our sign-in provider keeps only the passkey&apos;s public key, the name
+            of the app or device that holds it (such as &ldquo;iCloud Keychain&rdquo;), and when it was added and last used. If you sign up from one of our ads, we note which campaign the link came from (no cookies or
             third-party trackers are used for this).
           </li>
           <li>

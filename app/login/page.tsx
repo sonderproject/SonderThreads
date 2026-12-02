@@ -4,6 +4,8 @@ import { Turnstile } from "@/components/auth/Turnstile";
 import { login } from "./actions";
 import { missingSupabaseConfig } from "@/lib/supabase/env";
 import { OAuthButtons } from "@/components/auth/OAuthButtons";
+import { PasskeySignIn } from "@/components/auth/PasskeySignIn";
+import { passkeysEnabled } from "@/lib/passkeys";
 
 export const dynamic = "force-dynamic";
 
@@ -55,6 +57,8 @@ export default async function LoginPage({
               You were signed out after a period of inactivity.
             </p>
           )}
+          {/* After the team auto-lock, a glance unlocks it (first, above the password); otherwise it's under Sign in. */}
+          {passkeysEnabled() && reason === "idle" && <PasskeySignIn next={next} unlock />}
           {reason === "expired" && !error && (
             <p className="text-xs text-text-muted">It&apos;s been 30 days, so please sign in again to keep your account safe.</p>
           )}
@@ -104,6 +108,7 @@ export default async function LoginPage({
           >
             Sign in
           </button>
+          {passkeysEnabled() && reason !== "idle" && <PasskeySignIn next={next} />}
           <p className="text-center text-xs">
             <Link
               href="/forgot-password"

@@ -297,6 +297,7 @@ Every step a new person takes was designed to remove effort without losing commi
 - Supabase Auth with **Cloudflare Turnstile** bot protection on sign-up, sign-in and password reset. A rate-limited server fallback keeps people able to sign in if the check fails.
 - Email confirmation for password sign-ups (prevents someone claiming an email they don't own). Google sign-in is provider-verified.
 - **Sign-in code** (authenticator app) for anyone who wants it. **Admins can require it for the whole team** (Dec 2, 2026; off by default): anyone without one is taken to set it up and can't use the app or save anything until they do.
+- **Face or fingerprint sign-in** (passkeys, built Dec 2, 2026; switched on once set up in Supabase): add a passkey in Settings → Privacy & security, then sign in with Face ID, Touch ID, Windows Hello or a fingerprint instead of a password. It counts as the sign-in code (including for teams that require one), and after the team auto-lock the sign-in page offers "Unlock with face or fingerprint" first. The device checks the person; Surfdesk never sees a face or fingerprint.
 - **New sign-in alerts** (Dec 2, 2026): signing in on a browser the account hasn't used before emails the account owner the device ("Chrome on Windows") and time, with a link to sign out everywhere. An account's first device never alerts; at most 5 a day.
 - **Staying signed in**: individual accounts stay signed in until they sign out, for up to 30 days, then sign in again. Organization members auto-lock after 30 minutes idle by default (shared computers, client data). The sign-in form has "Keep me signed in for 30 days" (ticked by default) for that device, so someone on a shared computer can untick it. Anyone can change their own setting; "sign out everywhere" is one tap.
 - Rate limits on every sensitive path: sign-in tries per email and per network, sign-ups per network, invite and friends-code guessing.
@@ -384,6 +385,7 @@ Private to the owner (see Security). Counts only, never client records.
 **Built, waiting on setup:**
 - **Firewall rate limit** (Vercel): owner adds the rule (30 sign-in/form submissions per minute per network); the app's own limits already apply.
 - **Leaked-password protection**: a Supabase Auth setting for the owner to turn on.
+- **Face or fingerprint sign-in (passkeys)**: built; owner turns on passkeys in Supabase and sets `PASSKEYS=on` in Vercel.
 - **Text reminders**: needs a Twilio account and carrier (10DLC) registration.
 - **Apple sign-in**: needs the Apple Developer Program ($99/yr); its secret expires every 6 months.
 - **Day-3 tip email**: needs a mailing address set.

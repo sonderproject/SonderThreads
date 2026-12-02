@@ -65,7 +65,7 @@ async function bearerToken(): Promise<string | undefined> {
  * cookie, so it can't be skipped by editing the client's session.
  */
 export const getAuthState = cache(async (): Promise<AuthState> => {
-  type Claims = { sub?: string; email?: string; aal?: string };
+  type Claims = { sub?: string; email?: string; aal?: string; session_id?: string };
   let claims: Claims | null = null;
   try {
     const supabase = await createSupabaseServer();
@@ -85,7 +85,7 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
               case when u.suspended_at is not null then coalesce(u.suspended_reason, '')
                    else (select coalesce(o.suspended_reason, '') from memberships m join organizations o on o.id = m.org_id
                           where m.user_id = u.id and m.active and o.suspended_at is not null limit 1) end as suspended,
-              (not u.mfa_enabled and exists (select 1 from memberships m join organizations o on o.id = m.org_id
+              (not u.mfa_enabled and u.passkey_count = 0 and exists (select 1 from memberships m join organizations o on o.id = m.org_id
                                               where m.user_id = u.id and m.active and o.require_sign_in_code)) as must_add_code
          from users u where u.id = $1`,
       [claims.sub],
@@ -108,7 +108,14 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
       .then(() => { row.email = claimedEmail; })
       .catch((err) => console.error("[auth] couldn't sync changed email", err instanceof Error ? err.message : err));
   }
-  if (row.mfa_enabled && claims.aal !== "aal2") return { status: "needs-2fa", id: row.id, email: row.email };
+  // A session that began with a passkey (face, fingerprint or device PIN) already proved two things: it stands
+  // in for the authenticator-app code (lib/actions/passkeys.ts records it).
+  if (row.mfa_enabled && claims.aal !== "aal2") {
+    const viaPasskey = claims.session_id
+      ? await queryOne(`select 1 from passkey_sessions where session_id = $1 and user_id = $2`, [claims.session_id, row.id]).catch(() => null)
+      : null;
+    if (!viaPasskey) return { status: "needs-2fa", id: row.id, email: row.email };
+  }
   // Owner controls never apply to the owner's own account (lib/owner-ids.ts).
   if (!isOwnerAccount(row.id, row.email)) {
     if (row.suspended !== null) return { status: "suspended", id: row.id, email: row.email, reason: row.suspended || null };

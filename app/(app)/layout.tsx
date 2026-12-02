@@ -55,7 +55,7 @@ async function userFlags(): Promise<{
             -- Marketing emails (lib/marketing.ts): asked once, from the day after sign-up.
             (marketing_prompted_at is null and not marketing_opt_in and created_at < now() - interval '1 day') as ask_marketing,
             -- An Admin requires a sign-in code for the whole team (Settings → Organization).
-            (not mfa_enabled and exists (select 1 from memberships m join organizations o on o.id = m.org_id
+            (not mfa_enabled and passkey_count = 0 and exists (select 1 from memberships m join organizations o on o.id = m.org_id
                                           where m.user_id = users.id and m.active and o.require_sign_in_code)) as must_add_code,
             (not mfa_enabled
              -- Not on day one: let new people try the app before asking about security settings.

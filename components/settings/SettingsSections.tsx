@@ -6,6 +6,8 @@ import Link from "next/link";
 import { SettingsCard, SavedNote } from "@/components/settings/SettingsCard";
 import { MANAGED_DATA_MESSAGE, getMemberPolicy } from "@/lib/member-policy";
 import { TwoFactorCard } from "@/components/settings/TwoFactorCard";
+import { PasskeysCard } from "@/components/settings/PasskeysCard";
+import { passkeysEnabled } from "@/lib/passkeys";
 import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { ImportBackupCard } from "@/components/settings/ImportBackupCard";
@@ -400,11 +402,27 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
     <>
       {q.required === "code" && !user?.mfa_enabled && (
         <p role="alert" className="card border-accent/40 bg-accent-soft p-4 text-sm text-text">
-          Your organization asks everyone to use a sign-in code. Set yours up below to keep going. It takes about a minute
-          with any authenticator app.
+          Your organization asks everyone to use a sign-in code. Set yours up below to keep going: {passkeysEnabled() ? "turn on face or fingerprint sign-in, or " : ""}use any
+          authenticator app. It takes about a minute.
         </p>
       )}
       <ChangePasswordCard />
+      {passkeysEnabled() && (
+        <SettingsCard
+          id="passkeys"
+          title="Face or fingerprint sign-in"
+          hint="Sign in with Face ID, Touch ID, Windows Hello or your fingerprint."
+          details={
+            <p>
+              This adds a passkey: your device checks your face, fingerprint or PIN, and Surfdesk never sees them. It works
+              instead of a password, counts as your sign-in code, and unlocks the app after it locks itself. Add one on each
+              device you use; remove any you no longer have.
+            </p>
+          }
+        >
+          <PasskeysCard />
+        </SettingsCard>
+      )}
       <TwoFactorCard enabled={Boolean(user?.mfa_enabled)} />
 
       {/* key: React resets a form after its action runs; a new key shows the values just saved. */}
