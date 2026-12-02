@@ -4,6 +4,7 @@ import { TryIt } from "@/components/marketing/v2/TryIt";
 import Link from "next/link";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
 import { PlanCards } from "@/components/marketing/landing/PlanCards";
+import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
 import { LandingShell } from "@/components/marketing/landing/Shell";
 import { CommandLine, Done, Frame, MiniWeek, TaskRow } from "@/components/marketing/landing/Screens";
 import { VideoSlot, type LandingVideo } from "@/components/marketing/landing/VideoSlot";
@@ -66,7 +67,7 @@ export default function IndividualsPage() {
         sub="Your tasks, notes, reminders, lists, and calendar, all working together. Just type or say what you need, and Surfdesk keeps it organized."
         primary={{ href: START, label: "Get Started Free", cta: "hero_primary" }}
         secondary={{ href: "#how-it-works", label: "See How It Works", cta: "hero_secondary" }}
-        fine="7-day free trial · No card needed · $9/month after"
+        fine="7-day free trial · No card needed · Private and encrypted"
         aside={
           // The live command box (lib/try-it.ts), with this page's examples; what they type carries into the account.
           <div className="band space-y-4 rounded-2xl p-5 sm:p-6">
@@ -257,17 +258,8 @@ export default function IndividualsPage() {
         />
       </Section>
 
-      <Section n="07" marker="Private by design" title="Your things stay yours.">
-        <Trust
-          items={[
-            { title: "Never sold", body: "We never sell your data or use it for ads." },
-            { title: "Encrypted", body: "Encrypted in transit and at rest." },
-            { title: "Two-step sign-in", body: "Add a second step at sign-in, plus automatic sign-out on shared computers." },
-            { title: "Yours to export", body: "Export everything to Excel, CSV or a full backup any time." },
-            { title: "Yours to delete", body: "Delete your account and your data is deleted with it." },
-            { title: "Works everywhere", body: "Any phone or computer, in the browser. Add it to your home screen." },
-          ]}
-        />
+      <Section n="07" marker="Private by design" title="Your notes are private." accent="Full stop.">
+        <SecurityPromise audience="individual" withHeading={false} />
       </Section>
 
       <Section id="pricing" n="08" marker="Pricing" title="One simple price." accent="Try it free first.">

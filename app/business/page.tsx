@@ -5,6 +5,7 @@ import { Testimonials } from "@/components/marketing/landing/Testimonials";
 import Link from "next/link";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
 import { PlanCards } from "@/components/marketing/landing/PlanCards";
+import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
 import { LandingShell } from "@/components/marketing/landing/Shell";
 import { Bars, Chat, CommandLine, Done, Frame, Mention, Person, Stats, TaskRow, Timeline } from "@/components/marketing/landing/Screens";
 import { VideoSlot, type LandingVideo } from "@/components/marketing/landing/VideoSlot";
@@ -70,7 +71,7 @@ export default function BusinessPage() {
         sub="Your customers, bookings, tasks, follow-ups, team, and revenue in one connected workspace."
         primary={{ href: TEAM, label: "Get Started Free", cta: "hero_primary" }}
         secondary={{ href: "#demo", label: "Watch the Demo", cta: "hero_secondary" }}
-        fine="14 days, no card needed · Set up in an afternoon · Cancel any time"
+        fine="14 days, no card needed · Encrypted, never sold · Cancel any time"
         extra={
           <p className="text-sm text-text-muted">
             Working on your own?{" "}
@@ -315,17 +316,8 @@ export default function BusinessPage() {
         />
       </Section>
 
-      <Section n="08" marker="Your data" title="Built to keep your business data safe.">
-        <Trust
-          items={[
-            { title: "Encrypted", body: "Encrypted in transit and at rest." },
-            { title: "Two-step sign-in", body: "A second step at sign-in, plus automatic sign-out on shared computers." },
-            { title: "Roles and permissions", body: "Staff see only what their role allows." },
-            { title: "Walled off", body: "Database-level rules keep every business's data separate." },
-            { title: "Activity log", body: "See who changed what, and when (team plans)." },
-            { title: "Export any time", body: "Excel, CSV or a full backup. Your data is never sold." },
-          ]}
-        />
+      <Section n="08" marker="Your data" title={"Your customers' details"} accent="stay yours.">
+        <SecurityPromise audience="business" withHeading={false} />
       </Section>
 
       <div className="py-12">

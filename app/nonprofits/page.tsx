@@ -4,6 +4,7 @@ import { TryIt } from "@/components/marketing/v2/TryIt";
 import { Testimonials } from "@/components/marketing/landing/Testimonials";
 import { Benefits, Faq, Features, FinalCta, Hero, OtherAudiences, Pains, Section, Trust } from "@/components/marketing/landing/Kit";
 import { PlanCards } from "@/components/marketing/landing/PlanCards";
+import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
 import { LandingShell } from "@/components/marketing/landing/Shell";
 import { Bars, CommandLine, Done, Frame, Person, Stats, TaskRow, Timeline } from "@/components/marketing/landing/Screens";
 import { TrackedLink } from "@/components/marketing/landing/Track";
@@ -84,7 +85,7 @@ export default function NonprofitsPage() {
         sub="Keep your programs, participants, staff, follow-ups, and impact reporting connected in one organized workspace."
         primary={{ href: TEAM, label: "Get Started Free", cta: "hero_primary" }}
         secondary={{ href: "#features", label: "Explore the Features", cta: "hero_secondary" }}
-        fine="14 days, no card needed · Set up in an afternoon · Cancel any time"
+        fine="14 days, no card needed · Encrypted, never sold · Cancel any time"
         extra={<DemoLink cta="demo_hero" />}
         aside={
           // The live command box (lib/try-it.ts), with this page's examples; what they type carries into the account.
@@ -306,17 +307,8 @@ export default function NonprofitsPage() {
         </div>
       </Section>
 
-      <Section n="08" marker="Your data" title="Built for sensitive work.">
-        <Trust
-          items={[
-            { title: "Two-step sign-in", body: "A second step at sign-in, plus automatic sign-out on shared computers." },
-            { title: "Encrypted", body: "Encrypted in transit and at rest." },
-            { title: "Roles and permissions", body: "Admins, Managers and Members each see only what their role allows." },
-            { title: "Organization data separation", body: "Database-level rules keep every organization's data walled off." },
-            { title: "Activity log", body: "A record of who added, changed or moved what, and when." },
-            { title: "Data export", body: "Export everything to Excel, CSV or a full backup. Your data is never sold." },
-          ]}
-        />
+      <Section n="08" marker="Your data" title="Your clients trust you with their stories." accent="We keep them safe.">
+        <SecurityPromise audience="nonprofit" withHeading={false} />
       </Section>
 
       <div className="py-12">

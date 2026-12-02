@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Lock } from "lucide-react";
 import { MARKETING_WORDING } from "@/lib/marketing-wording";
 import { BrandLockup } from "@/components/BrandLockup";
 import { Turnstile } from "@/components/auth/Turnstile";
@@ -243,6 +244,13 @@ export default async function SignupPage({
           >
             Create account
           </button>
+          <p className="flex flex-wrap items-center justify-center gap-1.5 text-xs text-text-muted">
+            <Lock className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} aria-hidden />
+            Encrypted, private by default, never sold.
+            <Link href="/security" className="text-accent hover:underline">
+              How we protect it
+            </Link>
+          </p>
           <p className="text-center text-xs text-text-muted">
             Already have an account?{" "}
             <Link href={loginHref} className="text-accent hover:underline">

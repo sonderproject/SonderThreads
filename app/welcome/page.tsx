@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { PlanCards } from "@/components/marketing/landing/PlanCards";
+import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
 import { LandingShell } from "@/components/marketing/landing/Shell";
 import { TrackedLink } from "@/components/marketing/landing/Track";
 import { AppFold } from "@/components/marketing/v2/AppFold";
@@ -137,7 +138,7 @@ export default function WelcomePage() {
                 Try it right now ↓
               </TrackedLink>
             </div>
-            <p className="text-sm text-text-muted">Free trial · No card needed · Works on any phone or computer</p>
+            <p className="text-sm text-text-muted">Free trial · No card needed · Encrypted, never sold</p>
             <p className="text-sm text-text-muted">
               Bringing Surfdesk to your organization?{" "}
               <TrackedLink page={PAGE} cta="hero_talk" href={SALES} className="font-medium text-accent hover:underline">
@@ -251,6 +252,17 @@ export default function WelcomePage() {
             </TrackedLink>
           </div>
           <TeamChat />
+        </div>
+      </section>
+
+      {/* Security as a selling point (Dec 2, 2026), before proof and pricing. */}
+      <section id="security" className="scroll-mt-20">
+        <div className={`${WRAP} space-y-8 py-14 sm:py-16`}>
+          <div className="space-y-5">
+            <Eyebrow>Your data</Eyebrow>
+            <H2 accent="From day one.">Serious about your data.</H2>
+          </div>
+          <SecurityPromise audience="home" withHeading={false} />
         </div>
       </section>
 
