@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { Fingerprint, X } from "lucide-react";
 import { addPasskeyHere } from "@/components/settings/add-passkey";
+import { OFFER_SHOWN_KEY } from "@/components/notifications/NotificationsOffer";
 import { deviceHasPasskey, deviceUnlockName, passkeysSupported } from "@/lib/webauthn-browser";
 
 const DISMISS_KEY = "sd_passkey_offer_until";
@@ -28,8 +29,15 @@ export function PasskeyOffer() {
     } catch {
       snoozed = true; // no storage: don't nag on every page
     }
+    // One offer per visit: the notifications card (rendered first) takes precedence.
+    let otherShowing = false;
+    try {
+      otherShowing = sessionStorage.getItem(OFFER_SHOWN_KEY) === "1";
+    } catch {
+      // ignore
+    }
     setName(deviceUnlockName(navigator.userAgent));
-    setShow(passkeysSupported() && !deviceHasPasskey() && !snoozed);
+    setShow(passkeysSupported() && !deviceHasPasskey() && !snoozed && !otherShowing);
   }, []);
 
   if (!show || pathname.startsWith("/settings/security")) return null;

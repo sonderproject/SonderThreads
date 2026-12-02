@@ -153,7 +153,7 @@ Individuals see "Meetings" and "Insights".
 
 ### Reminders and notifications
 - In-app notifications, email, and (once switched on) phone push alerts and text reminders.
-- **Morning summary** (Dec 2, 2026): every morning at 8 AM (your choice of hour), a phone notification with the day at a glance: "3 appointments, 2 tasks due. First at 9:30 AM. Top task: Call the landlord." Done and Tomorrow buttons handle the top task without opening the app (Android and computers; on iPhone, tapping opens Home). On by default once phone notifications are on; skipped on empty days; respects quiet hours; one switch in Settings → Notifications.
+- **Morning summary** (Dec 2, 2026): every morning at 8 AM (your choice of hour), a phone notification with the day at a glance: "3 appointments, 2 tasks due. First at 9:30 AM. Top task: Call the landlord." Done and Tomorrow buttons handle the top task without opening the app (Android and computers; on iPhone, tapping opens Home). On by default once phone notifications are on; skipped on empty days; respects quiet hours; one switch in Settings → Notifications. After signing in, a small card offers to turn phone notifications on (on iPhone it first explains Add to Home Screen, which Apple requires).
 - **Quiet hours** in your own time zone (e.g. 9 PM–7 AM): nothing pings you then.
 - Phone alerts never include message text or client details.
 

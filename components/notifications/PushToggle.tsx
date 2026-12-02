@@ -1,13 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { removePushSubscription, savePushSubscription } from "@/lib/actions/notifications";
-
-function urlBase64ToUint8Array(base64: string): Uint8Array {
-  const padded = (base64 + "=".repeat((4 - (base64.length % 4)) % 4)).replace(/-/g, "+").replace(/_/g, "/");
-  const raw = atob(padded);
-  return Uint8Array.from(raw, (c) => c.charCodeAt(0));
-}
+import { removePushSubscription } from "@/lib/actions/notifications";
+import { turnOnPush } from "@/components/notifications/push-subscribe";
 
 type State = "loading" | "unsupported" | "off" | "on" | "blocked";
 
@@ -36,29 +31,10 @@ export function PushToggle({ publicKey }: { publicKey: string }) {
   async function turnOn() {
     setBusy(true);
     setError(null);
-    try {
-      const permission = await Notification.requestPermission();
-      if (permission !== "granted") {
-        setState(permission === "denied" ? "blocked" : "off");
-        return;
-      }
-      const reg = await navigator.serviceWorker.register("/sw.js", { scope: "/" });
-      await navigator.serviceWorker.ready;
-      const sub =
-        (await reg.pushManager.getSubscription()) ??
-        (await reg.pushManager.subscribe({
-          userVisibleOnly: true,
-          applicationServerKey: urlBase64ToUint8Array(publicKey) as BufferSource,
-        }));
-      const json = sub.toJSON() as { endpoint: string; keys: { p256dh: string; auth: string } };
-      await savePushSubscription({ ...json, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone });
-      setState("on");
-    } catch (err) {
-      console.error(err);
-      setError("Couldn't turn on push notifications on this device.");
-    } finally {
-      setBusy(false);
-    }
+    const result = await turnOnPush(publicKey);
+    setBusy(false);
+    if (result === "error") setError("Couldn't turn on push notifications on this device.");
+    else setState(result);
   }
 
   async function turnOff() {
