@@ -94,7 +94,7 @@ export default function SecurityPage() {
       <Section id="protected" n="02" marker="How it's protected" title="Locked down" accent="by default.">
         <Trust
           items={[
-            { title: "Encrypted everywhere", body: "Every connection uses HTTPS, and everything we store is encrypted at rest and backed up daily." },
+            { title: "Encrypted everywhere", body: "Every connection uses HTTPS, and everything we store is encrypted at rest." },
             { title: "Sealed-off accounts", body: "The database itself checks who owns every record, so one account can never read another's." },
             { title: "Private tasks", body: "Your tasks are yours alone, even inside an organization. Team reports can only count them." },
             { title: "Passwords we never see", body: "Passwords are stored only as a one-way scrambled code, and wrong guesses are limited." },

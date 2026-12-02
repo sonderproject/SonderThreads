@@ -17,7 +17,7 @@ const COPY: Record<SecurityAudience, { lead: string; accent: string; sub: string
     sub: "Surfdesk holds your plans, your notes and the people you work with. We protect all of it like it's ours, and never treat it as a product.",
     orgs: true,
     points: [
-      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted, and backed up daily." },
+      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted." },
       { icon: Users, title: "Sealed off from everyone else", body: "The database itself keeps each account's records apart. Your tasks stay private, even on a team." },
       { icon: KeyRound, title: "Only you get in", body: "Sign-in codes, bot checks, and an email whenever your account is used on a new device." },
       { icon: EyeOff, title: "Never sold, never locked in", body: "No ads, no selling data. Download everything or delete your account whenever you like." },
@@ -29,7 +29,7 @@ const COPY: Record<SecurityAudience, { lead: string; accent: string; sub: string
     sub: "Customers trust you with their numbers, history and preferences. Surfdesk keeps that trust intact, with protection that's on from the first day.",
     orgs: true,
     points: [
-      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted, and backed up daily." },
+      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted." },
       { icon: Users, title: "Your business, walled off", body: "The database itself keeps your records apart from every other business." },
       { icon: KeyRound, title: "Sign-in codes for the team", body: "Require a code for every staff member, with alerts when an account signs in somewhere new." },
       { icon: SlidersHorizontal, title: "You decide who sees what", body: "Roles for Admins, Managers and Members. Members can't download customer data unless you allow it." },
@@ -43,7 +43,7 @@ const COPY: Record<SecurityAudience, { lead: string; accent: string; sub: string
     sub: "The people you serve share things they don't share with anyone else. Surfdesk is built so that trust is never misplaced.",
     orgs: true,
     points: [
-      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted, and backed up daily." },
+      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted." },
       { icon: Users, title: "Your organization, walled off", body: "The database itself keeps your clients' records apart from every other organization." },
       { icon: KeyRound, title: "Sign-in codes for the team", body: "Require a code for every staff member, with alerts when an account signs in somewhere new." },
       { icon: SlidersHorizontal, title: "You decide what leaves", body: "Switch smart features off and nothing goes to outside services. Members can't download client data unless you allow it." },
@@ -58,7 +58,7 @@ const COPY: Record<SecurityAudience, { lead: string; accent: string; sub: string
     orgs: false,
     points: [
       { icon: EyeOff, title: "Never sold or used for ads", body: "We're paid by subscriptions, not by your data." },
-      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted, and backed up daily." },
+      { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted." },
       { icon: KeyRound, title: "Only you get in", body: "Add a sign-in code, and get an email whenever your account is used on a new device." },
       { icon: Download, title: "Yours to keep or delete", body: "Download everything any time, or delete your account and your data goes with it." },
     ],
