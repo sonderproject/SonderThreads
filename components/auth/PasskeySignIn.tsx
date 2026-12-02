@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Fingerprint } from "lucide-react";
-import { finishPasskeySignIn, startPasskeySignIn } from "@/lib/actions/passkeys";
+import { finishPasskeySignIn, reportPasskeyProblem, startPasskeySignIn } from "@/lib/actions/passkeys";
 import { credentialJson, deviceHasPasskey, deviceUnlockName, passkeysSupported, rememberDevicePasskey, requestOptions } from "@/lib/webauthn-browser";
 
 /**
@@ -35,7 +35,10 @@ export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?
       rememberDevicePasskey(true);
       window.location.assign(done.data.next);
     } catch (err) {
-      const name = err instanceof DOMException ? err.name : "";
+      const name = err instanceof DOMException ? err.name : err instanceof Error ? err.name : "";
+      if (name !== "NotAllowedError") {
+        void reportPasskeyProblem("sign-in", name || "unknown", err instanceof Error ? err.message : String(err), label).catch(() => undefined);
+      }
       setError(name === "NotAllowedError" ? "Cancelled. Try again, or sign in with your password." : "Your device couldn't use a passkey here.");
     } finally {
       setBusy(false);

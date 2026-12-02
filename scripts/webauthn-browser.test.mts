@@ -23,7 +23,6 @@ test("options from Supabase become device prompts that always check the person",
   assert.deepEqual(new Uint8Array(create.challenge as ArrayBuffer), new Uint8Array([1, 2, 3, 4]));
   assert.deepEqual(new Uint8Array(create.user.id as ArrayBuffer), new Uint8Array([9, 9]));
   assert.equal(create.authenticatorSelection?.userVerification, "required", "face, fingerprint or PIN every time");
-  assert.equal(create.authenticatorSelection?.residentKey, "required", "signs in without typing an email");
   assert.deepEqual(new Uint8Array(create.excludeCredentials![0].id as ArrayBuffer), new Uint8Array([7]));
 
   const get = requestOptions({ challenge, rpId: "thesurfdesk.app", userVerification: "preferred" });

@@ -120,3 +120,11 @@ export async function passkeyStatus(): Promise<{ enabled: boolean; count: number
   const row = await queryOne<{ passkey_count: number }>(`select passkey_count from users where id = $1`, [userId]);
   return { enabled: true, count: row?.passkey_count ?? 0 };
 }
+
+/** A device refused a passkey: record why (error name and message only, no personal data) so it can be fixed. */
+export async function reportPasskeyProblem(step: "add" | "sign-in", name: string, message: string, device: string): Promise<void> {
+  await logEvent("auth.passkey_problem", `Passkey ${step} failed on ${String(device).slice(0, 60)}: ${String(name).slice(0, 40)}`, {
+    level: "warn",
+    meta: { step, name: String(name).slice(0, 40), message: String(message).slice(0, 200), device: String(device).slice(0, 60) },
+  }).catch(() => undefined);
+}

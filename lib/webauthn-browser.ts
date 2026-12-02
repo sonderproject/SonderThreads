@@ -26,8 +26,24 @@ export function fromBase64Url(s: string): ArrayBuffer {
 const withIds = (list: unknown) =>
   Array.isArray(list) ? list.map((c: Json) => ({ ...c, id: fromBase64Url(String(c.id)) })) : undefined;
 
-/** Options for navigator.credentials.create() (adding a passkey). */
+type NativeParse = {
+  parseCreationOptionsFromJSON?: (o: Json) => PublicKeyCredentialCreationOptions;
+  parseRequestOptionsFromJSON?: (o: Json) => PublicKeyCredentialRequestOptions;
+};
+const native = (): NativeParse | null =>
+  typeof PublicKeyCredential !== "undefined" ? (PublicKeyCredential as unknown as NativeParse) : null;
+
+/**
+ * Options for navigator.credentials.create() (adding a passkey). Like Supabase's own client, the browser's
+ * built-in converter is used when it has one (Edge, Chrome, Safari: Windows Hello rejected our hand-built
+ * options on Dec 2, 2026); we only add "always check the person".
+ */
 export function creationOptions(json: Json): PublicKeyCredentialCreationOptions {
+  const parse = native()?.parseCreationOptionsFromJSON;
+  if (typeof parse === "function") {
+    const o = parse.call(PublicKeyCredential, json);
+    return { ...o, authenticatorSelection: { ...(o.authenticatorSelection ?? {}), userVerification: "required" } };
+  }
   const user = json.user as Json;
   const selection = (json.authenticatorSelection as Json | undefined) ?? {};
   return {
@@ -35,12 +51,14 @@ export function creationOptions(json: Json): PublicKeyCredentialCreationOptions 
     challenge: fromBase64Url(String(json.challenge)),
     user: { ...(user as unknown as PublicKeyCredentialUserEntity), id: fromBase64Url(String(user.id)) },
     excludeCredentials: withIds(json.excludeCredentials) as PublicKeyCredentialDescriptor[] | undefined,
-    authenticatorSelection: { ...selection, residentKey: "required", requireResidentKey: true, userVerification: "required" },
+    authenticatorSelection: { ...selection, userVerification: "required" },
   };
 }
 
 /** Options for navigator.credentials.get() (signing in with a passkey). */
 export function requestOptions(json: Json): PublicKeyCredentialRequestOptions {
+  const parse = native()?.parseRequestOptionsFromJSON;
+  if (typeof parse === "function") return { ...parse.call(PublicKeyCredential, json), userVerification: "required" };
   return {
     ...(json as unknown as PublicKeyCredentialRequestOptions),
     challenge: fromBase64Url(String(json.challenge)),
@@ -67,6 +85,9 @@ type Cred = {
 
 /** The device's answer, as JSON the server can verify (WebAuthn's standard JSON shape). */
 export function credentialJson(cred: Cred): Json {
+  // The browser's own JSON form when it has one (WebAuthn level 3), else ours.
+  const toJSON = (cred as unknown as { toJSON?: () => Json }).toJSON;
+  if (typeof toJSON === "function") return toJSON.call(cred);
   const r = cred.response;
   const response: Json = { clientDataJSON: toBase64Url(r.clientDataJSON) };
   if (r.attestationObject) {

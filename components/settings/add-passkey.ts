@@ -1,7 +1,7 @@
 "use client";
 
-import { finishAddPasskey, startAddPasskey } from "@/lib/actions/passkeys";
-import { creationOptions, credentialJson, rememberDevicePasskey } from "@/lib/webauthn-browser";
+import { finishAddPasskey, reportPasskeyProblem, startAddPasskey } from "@/lib/actions/passkeys";
+import { creationOptions, credentialJson, deviceUnlockName, rememberDevicePasskey } from "@/lib/webauthn-browser";
 
 /**
  * Adds a passkey on this device (Settings card and the after-sign-in offer share it). A device that already
@@ -18,7 +18,10 @@ export async function addPasskeyHere(): Promise<{ ok: true } | { ok: false; erro
     rememberDevicePasskey(true);
     return { ok: true };
   } catch (err) {
-    const name = err instanceof DOMException ? err.name : "";
+    const name = err instanceof DOMException ? err.name : err instanceof Error ? err.name : "";
+    if (name !== "NotAllowedError") {
+      void reportPasskeyProblem("add", name || "unknown", err instanceof Error ? err.message : String(err), deviceUnlockName(navigator.userAgent)).catch(() => undefined);
+    }
     // InvalidStateError: this device already holds a passkey for the account.
     if (name === "InvalidStateError") {
       rememberDevicePasskey(true);
