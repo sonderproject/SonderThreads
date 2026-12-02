@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { smartFeaturesOff, takeQuota } from "@/lib/usage";
 import { getSessionUser } from "@/lib/session";
 import { logEvent } from "@/lib/events";
+import { reportProviderFailure } from "@/lib/ai/credit-alert";
 
 export const runtime = "nodejs";
 
@@ -55,6 +56,7 @@ export async function POST(request: Request) {
     const detail = await res.text().catch(() => "");
     console.error("[transcribe] OpenAI error", res.status, detail.slice(0, 300));
     void logEvent("voice.transcribe_failed", `OpenAI ${res.status}`, { level: "error", meta: { type: audio.type || "unknown", bytes: audio.size } });
+    void reportProviderFailure("openai", res.status, detail);
     return NextResponse.json({ error: "Couldn't transcribe that — try again." }, { status: 502 });
   }
 

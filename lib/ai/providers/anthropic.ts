@@ -23,6 +23,8 @@ export async function completeJson(systemPrompt: string, userPrompt: string): Pr
   });
 
   if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    void import("../credit-alert").then((m) => m.reportProviderFailure("anthropic", res.status, body)).catch(() => undefined);
     throw new Error(`Anthropic request failed: ${res.status}`);
   }
 

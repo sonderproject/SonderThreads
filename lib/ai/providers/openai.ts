@@ -25,6 +25,9 @@ export async function chatJson(systemPrompt: string, userPrompt: string): Promis
   });
 
   if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    // Out of credit or a refused key: tell the owner (lib/ai/credit-alert.ts). Loaded lazily so plain tests skip the database.
+    void import("../credit-alert").then((m) => m.reportProviderFailure("openai", res.status, body)).catch(() => undefined);
     throw new Error(`OpenAI request failed: ${res.status}`);
   }
 

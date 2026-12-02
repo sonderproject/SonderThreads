@@ -1,4 +1,5 @@
 import { redirect, unstable_rethrow } from "next/navigation";
+import { OfflineReady } from "@/components/OfflineReady";
 import { REMEMBER_COOKIE, rememberChoice } from "@/lib/auth";
 import { getMemberPolicy } from "@/lib/member-policy";
 import { TermsProvider } from "@/components/TermsProvider";
@@ -180,6 +181,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       canExport={policy.canExport}
       tools={tools}
     >
+      {showOwner && <OfflineReady />}
       {access && billingEnabled() && <BillingBanner access={access} />}
       {showOwner && app.maintenanceOn && (
         <p className="flag mb-4 text-sm">Maintenance mode is on: everyone else sees the &ldquo;back soon&rdquo; page. Turn it off in the command center.</p>
