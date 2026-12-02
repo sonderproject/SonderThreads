@@ -115,16 +115,24 @@ export function passkeysSupported(): boolean {
 
 /** This device has a passkey for Surfdesk (set after adding or using one here). Sign-in only offers it then. */
 const DEVICE_KEY = "sd_passkey_device";
-export function deviceHasPasskey(): boolean {
+/** "1" = the passkey is on this device; "phone" = this device signs in with the passkey on the person's phone. */
+export function devicePasskeyMode(): "here" | "phone" | null {
   try {
-    return localStorage.getItem(DEVICE_KEY) === "1";
+    const v = localStorage.getItem(DEVICE_KEY);
+    return v === "1" ? "here" : v === "phone" ? "phone" : null;
   } catch {
-    return false;
+    return null;
   }
 }
-export function rememberDevicePasskey(on: boolean): void {
+export function deviceHasPasskey(): boolean {
+  return devicePasskeyMode() !== null;
+}
+export function rememberDevicePasskey(on: boolean | "phone"): void {
   try {
-    if (on) localStorage.setItem(DEVICE_KEY, "1");
+    // A passkey made here replaces "use the phone"; "use the phone" never overrides one made here.
+    if (on === "phone") {
+      if (localStorage.getItem(DEVICE_KEY) !== "1") localStorage.setItem(DEVICE_KEY, "phone");
+    } else if (on) localStorage.setItem(DEVICE_KEY, "1");
     else localStorage.removeItem(DEVICE_KEY);
   } catch {
     // Private browsing: the button just won't be remembered.

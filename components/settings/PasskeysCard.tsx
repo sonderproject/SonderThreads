@@ -28,7 +28,7 @@ export function PasskeysCard() {
     setMsg(null);
     start(async () => {
       const res = await addPasskeyHere();
-      if (!res.ok) return setMsg({ text: res.error, bad: true });
+      if (!res.ok) return setMsg({ text: res.error, bad: !res.usePhone });
       setMsg({ text: "Done. Next time, sign in with your face or fingerprint." });
       await load();
     });

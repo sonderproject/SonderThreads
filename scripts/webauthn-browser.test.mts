@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { creationOptions, credentialJson, fromBase64Url, requestOptions, toBase64Url } from "../lib/webauthn-browser.ts";
+import { creationOptions, credentialJson, deviceHasPasskey, devicePasskeyMode, fromBase64Url, rememberDevicePasskey, requestOptions, toBase64Url } from "../lib/webauthn-browser.ts";
 
 test("base64url round-trips any bytes", () => {
   for (const len of [0, 1, 2, 3, 31, 32, 33, 255]) {
@@ -54,4 +54,23 @@ test("calls it what the device calls it", async () => {
   assert.equal(deviceUnlockName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "Touch ID");
   assert.equal(deviceUnlockName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Windows Hello");
   assert.equal(deviceUnlockName("Mozilla/5.0 (Linux; Android 14; Pixel 8)"), "fingerprint");
+});
+
+test("a device remembers whether its passkey is here or on the phone", () => {
+  const store = new Map<string, string>();
+  (globalThis as { localStorage?: unknown }).localStorage = {
+    getItem: (k: string) => store.get(k) ?? null,
+    setItem: (k: string, v: string) => void store.set(k, v),
+    removeItem: (k: string) => void store.delete(k),
+  };
+  assert.equal(devicePasskeyMode(), null);
+  rememberDevicePasskey("phone");
+  assert.equal(devicePasskeyMode(), "phone");
+  assert.equal(deviceHasPasskey(), true);
+  rememberDevicePasskey(true);
+  assert.equal(devicePasskeyMode(), "here");
+  rememberDevicePasskey("phone"); // never downgrades a passkey made on this device
+  assert.equal(devicePasskeyMode(), "here");
+  rememberDevicePasskey(false);
+  assert.equal(devicePasskeyMode(), null);
 });

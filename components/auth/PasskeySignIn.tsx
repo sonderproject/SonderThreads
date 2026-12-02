@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { Fingerprint } from "lucide-react";
 import { finishPasskeySignIn, reportPasskeyProblem, startPasskeySignIn } from "@/lib/actions/passkeys";
-import { credentialJson, deviceHasPasskey, deviceUnlockName, passkeysSupported, rememberDevicePasskey, requestOptions } from "@/lib/webauthn-browser";
+import { credentialJson, deviceHasPasskey, devicePasskeyMode, deviceUnlockName, passkeysSupported, rememberDevicePasskey, requestOptions } from "@/lib/webauthn-browser";
 
 /**
  * "Sign in with Face ID" (Dec 2, 2026). Place inside the sign-in <form>, after <Turnstile />: it reuses the
@@ -17,7 +17,7 @@ export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?
   const [error, setError] = useState<string | null>(null);
   useEffect(() => {
     setSupported(passkeysSupported() && deviceHasPasskey());
-    setLabel(deviceUnlockName(navigator.userAgent));
+    setLabel(devicePasskeyMode() === "phone" ? "your phone" : deviceUnlockName(navigator.userAgent));
   }, []);
   if (!supported) return null;
 
@@ -32,7 +32,8 @@ export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?
       if (!cred) return setError("No passkey was chosen.");
       const done = await finishPasskeySignIn(start.data.challengeId, credentialJson(cred as unknown as Parameters<typeof credentialJson>[0]), next);
       if (!done.ok) return setError(done.error);
-      rememberDevicePasskey(true);
+      // Signed in with a phone through the QR code: keep offering "your phone" here, not this device's own unlock.
+      rememberDevicePasskey((cred as PublicKeyCredential).authenticatorAttachment === "cross-platform" ? "phone" : true);
       window.location.assign(done.data.next);
     } catch (err) {
       const name = err instanceof DOMException ? err.name : err instanceof Error ? err.name : "";
