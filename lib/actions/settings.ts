@@ -40,12 +40,13 @@ export async function saveNotificationPrefs(formData: FormData): Promise<void> {
   ];
   await query(
     `insert into user_settings (user_id, reminder_lead_minutes, daily_summary_enabled, daily_summary_hour,
-                                quiet_hours_enabled, quiet_start_hour, quiet_end_hour)
-     values ($1, $2, $3, $4, $5, $6, $7)
+                                quiet_hours_enabled, quiet_start_hour, quiet_end_hour, daily_summary_chosen)
+     values ($1, $2, $3, $4, $5, $6, $7, true)
      on conflict (user_id) do update set
        reminder_lead_minutes = excluded.reminder_lead_minutes,
        daily_summary_enabled = excluded.daily_summary_enabled,
        daily_summary_hour = excluded.daily_summary_hour,
+       daily_summary_chosen = true,
        quiet_hours_enabled = excluded.quiet_hours_enabled,
        quiet_start_hour = excluded.quiet_start_hour,
        quiet_end_hour = excluded.quiet_end_hour,

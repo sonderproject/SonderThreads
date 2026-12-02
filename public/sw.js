@@ -28,13 +28,28 @@ self.addEventListener("push", (event) => {
       body: data.body || "",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
-      data: { url: data.url || "/notifications" },
+      data: { url: data.url || "/notifications", taskToken: data.taskToken || null },
+      // Morning summary: act on the top task without opening the app (iPhone shows no buttons; tapping opens Home).
+      actions: data.taskToken
+        ? [{ action: "done", title: "Done" }, { action: "tomorrow", title: "Tomorrow" }]
+        : [],
     }),
   );
 });
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
+  const token = event.notification.data && event.notification.data.taskToken;
+  if (token && (event.action === "done" || event.action === "tomorrow")) {
+    event.waitUntil(
+      fetch("/api/push/task", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ token, action: event.action }),
+      }).catch(() => undefined),
+    );
+    return;
+  }
   const url = new URL(event.notification.data?.url || "/notifications", self.location.origin).href;
   event.waitUntil(
     self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((wins) => {

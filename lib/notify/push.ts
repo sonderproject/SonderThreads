@@ -14,7 +14,13 @@ export function pushConfigured(): boolean {
 
 let configured = false;
 
-export type PushPayload = { title: string; body?: string | null; url?: string | null };
+export type PushPayload = {
+  title: string;
+  body?: string | null;
+  url?: string | null;
+  /** Morning summary: a signed token for one task, so the notification's Done / Tomorrow buttons work (public/sw.js). */
+  taskToken?: string;
+};
 
 /** Sends to every device the user turned push on in. */
 export function sendPush(userId: string, payload: PushPayload): Promise<number> {

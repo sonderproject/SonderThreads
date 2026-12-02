@@ -32,7 +32,7 @@ export type UserSettings = {
 
 export const DEFAULT_SETTINGS: UserSettings = {
   reminderLeadMinutes: 10,
-  dailySummaryEnabled: false,
+  dailySummaryEnabled: true,
   dailySummaryHour: 8,
   quietHoursEnabled: false,
   quietStartHour: 21,

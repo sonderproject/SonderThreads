@@ -3,6 +3,9 @@ import { NextResponse, type NextRequest } from "next/server";
 import { safeEqual } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db/client";
 import { deliver } from "@/lib/notify";
+import { sendPush } from "@/lib/notify/push";
+import { morningSummary } from "@/lib/morning-summary";
+import { makeTaskToken } from "@/lib/push-task-token";
 import { inQuietHoursSql } from "@/lib/notify/quiet-hours";
 import { alertOwner, isLikelyBot, logEvent } from "@/lib/events";
 import { runLifecycleEmails } from "@/lib/lifecycle";
@@ -103,50 +106,71 @@ export async function GET(request: NextRequest) {
 }
 
 /**
- * Daily summary: once per local day, at or after the user's chosen hour
- * (outside quiet hours), a short "what's on today" by push/text.
+ * Morning summary (upgraded Dec 2, 2026): once per local day, at or after the user's chosen hour (8 AM by
+ * default) and outside quiet hours, "Your day: 3 appointments, 2 tasks due. First at 9:30 AM. Top task: …"
+ * with Done / Tomorrow buttons for that task (public/sw.js, app/api/push/task). On by default for anyone
+ * with phone notifications until they choose in Settings; days with nothing on send nothing.
  */
 async function sendDailySummaries(): Promise<number> {
-  const users = await query<{ user_id: string; tz: string }>(
+  // Phone-notification users who never opened the setting get it by default: make sure they have a row.
+  await query(`insert into user_settings (user_id) select distinct user_id from push_subscriptions on conflict (user_id) do nothing`);
+  const users = await query<{ user_id: string; tz: string; explicit: boolean }>(
     `update user_settings us
         set daily_summary_sent_on = (now() at time zone coalesce(u.timezone, 'UTC'))::date
        from users u
       where u.id = us.user_id
-        and us.daily_summary_enabled
+        and (us.daily_summary_enabled
+             or (not us.daily_summary_chosen and exists (select 1 from push_subscriptions ps where ps.user_id = us.user_id)))
         and (us.daily_summary_sent_on is null
              or us.daily_summary_sent_on < (now() at time zone coalesce(u.timezone, 'UTC'))::date)
         and extract(hour from now() at time zone coalesce(u.timezone, 'UTC')) >= us.daily_summary_hour
         and not ${inQuietHoursSql("u", "us")}
-      returning us.user_id, coalesce(u.timezone, 'UTC') as tz`,
+      returning us.user_id, coalesce(u.timezone, 'UTC') as tz, (us.daily_summary_chosen and us.daily_summary_enabled) as explicit`,
   );
 
-  for (const { user_id, tz } of users) {
+  let sent = 0;
+  for (const { user_id, tz, explicit } of users) {
     try {
-      const counts = await queryOne<{ today: number; overdue: number }>(
-        `select
-           count(*) filter (where (due_at at time zone $2)::date = (now() at time zone $2)::date and due_at >= now())::int as today,
-           count(*) filter (where due_at < now())::int as overdue
-           from tasks
-          where user_id = $1 and deleted_at is null and completed = false and due_at is not null`,
+      const d = await queryOne<{ appts: number; first_at: string | null; today: number; overdue: number; task_id: string | null; task_title: string | null }>(
+        `with appts as (
+           select starts_at from bookings
+            where user_id = $1 and canceled_at is null and starts_at >= now()
+              and (starts_at at time zone $2)::date = (now() at time zone $2)::date
+           union all
+           select starts_at from calendar_invites
+            where organizer_user_id = $1 and status = 'active' and starts_at >= now()
+              and (starts_at at time zone $2)::date = (now() at time zone $2)::date
+         ),
+         open_tasks as (
+           select id, title, due_at from tasks
+            where user_id = $1 and deleted_at is null and completed = false and due_at is not null
+              and (due_at at time zone $2)::date <= (now() at time zone $2)::date
+         ),
+         top as (select id, title from open_tasks order by due_at limit 1)
+         select (select count(*) from appts)::int as appts,
+                (select to_char(min(starts_at) at time zone $2, 'FMHH12:MI AM') from appts) as first_at,
+                (select count(*) from open_tasks where due_at >= now())::int as today,
+                (select count(*) from open_tasks where due_at < now())::int as overdue,
+                (select id from top) as task_id, (select title from top) as task_title`,
         [user_id, tz],
       );
-      const today = counts?.today ?? 0;
-      const overdue = counts?.overdue ?? 0;
-      const parts = [
-        today === 0 ? "Nothing else due today" : `${today} task${today === 1 ? "" : "s"} due today`,
-        overdue > 0 ? `${overdue} overdue` : null,
-      ].filter(Boolean);
-      await deliver(user_id, {
-        title: "Your day",
-        body: `${parts.join(", ")}.`,
-        href: "/",
-        channels: ["push", "sms"],
+      const words = morningSummary({
+        appointments: d?.appts ?? 0,
+        first: d?.first_at ? { time: d.first_at.replace(":00 ", " ") } : null,
+        dueToday: d?.today ?? 0,
+        overdue: d?.overdue ?? 0,
+        task: d?.task_title ? { title: d.task_title } : null,
       });
+      if (!words) continue;
+      const channels: ("push" | "sms")[] = explicit ? ["push", "sms"] : ["push"];
+      await sendPush(user_id, { title: words.title, body: words.body, url: "/", ...(d?.task_id && process.env.CRON_SECRET ? { taskToken: makeTaskToken(user_id, d.task_id) } : {}) });
+      if (channels.includes("sms")) await deliver(user_id, { title: words.title, body: words.body, href: "/", channels: ["sms"] });
+      sent++;
     } catch (err) {
       console.error("[cron/reminders] daily summary failed", user_id, err);
     }
   }
-  return users.length;
+  return sent;
 }
 
 /** Owner alert: real-looking sign-ups still unconfirmed after an hour (once per person). */

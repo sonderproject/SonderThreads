@@ -335,7 +335,7 @@ async function NotificationsSection({ q }: { q: SettingsQuery }) {
         <div className="space-y-3 border-t border-border-subtle pt-3">
           <label className="flex flex-wrap items-center gap-2 text-sm text-text">
             <input type="checkbox" name="daily_summary_enabled" defaultChecked={prefs.dailySummaryEnabled} />
-            <span>A daily list of what&apos;s due, at</span>
+            <span>A morning summary of your day (appointments and what&apos;s due), at</span>
             <HourSelect name="daily_summary_hour" value={prefs.dailySummaryHour} label="Daily summary time" />
           </label>
           <label className="flex flex-wrap items-center gap-2 text-sm text-text">

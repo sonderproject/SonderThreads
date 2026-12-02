@@ -6,6 +6,7 @@ import { DEFAULT_SETTINGS, type UserSettings } from "@/lib/settings-options";
 type Row = {
   reminder_lead_minutes: number;
   daily_summary_enabled: boolean;
+  daily_summary_chosen: boolean;
   daily_summary_hour: number;
   quiet_hours_enabled: boolean;
   quiet_start_hour: number;
@@ -21,7 +22,7 @@ type Row = {
 export async function getUserSettings(): Promise<UserSettings> {
   const userId = await requireUserId();
   const row = await queryOne<Row>(
-    `select reminder_lead_minutes, daily_summary_enabled, daily_summary_hour, quiet_hours_enabled,
+    `select reminder_lead_minutes, daily_summary_enabled, daily_summary_chosen, daily_summary_hour, quiet_hours_enabled,
             quiet_start_hour, quiet_end_hour, idle_timeout_minutes, stay_signed_in, idle_timeout_chosen, spellcheck, autocorrect
        from user_settings where user_id = $1`,
     [userId],
@@ -32,7 +33,8 @@ export async function getUserSettings(): Promise<UserSettings> {
   if (!row) return { ...DEFAULT_SETTINGS, idleTimeoutMinutes: idleDefault, staySignedIn: defaultStaySignedIn(inOrg) };
   return {
     reminderLeadMinutes: row.reminder_lead_minutes as UserSettings["reminderLeadMinutes"],
-    dailySummaryEnabled: row.daily_summary_enabled,
+    // On by default (Dec 2, 2026) until the person chooses for themselves.
+    dailySummaryEnabled: row.daily_summary_chosen ? row.daily_summary_enabled : true,
     dailySummaryHour: row.daily_summary_hour,
     quietHoursEnabled: row.quiet_hours_enabled,
     quietStartHour: row.quiet_start_hour,
