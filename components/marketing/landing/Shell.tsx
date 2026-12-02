@@ -84,6 +84,9 @@ export function LandingShell({
             <a href={page === "home" || page === "business" || page === "nonprofits" || page === "individuals" ? "#pricing" : "/#pricing"} className="hidden rounded-full px-4 py-2 text-sm text-text-muted transition-colors hover:text-text sm:inline-block">
               Pricing
             </a>
+            <Link href="/security" className="hidden rounded-full px-4 py-2 text-sm text-text-muted transition-colors hover:text-text sm:inline-block">
+              Security
+            </Link>
             <Link href="/login" className="whitespace-nowrap rounded-full px-4 py-2 text-sm text-text-muted transition-colors hover:text-text">
               Sign in
             </Link>

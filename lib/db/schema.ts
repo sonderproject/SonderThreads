@@ -1215,6 +1215,17 @@ alter table organizations add column if not exists note_phrases jsonb;
 -- "Smart features" (Dec 2, 2026): an Admin can stop the organization's notes, commands and voice from being sent
 -- to an AI provider (lib/usage.ts smartFeaturesOff). On by default; off = the free built-in rules only.
 alter table organizations add column if not exists smart_features boolean not null default true;
+-- New sign-in alerts (lib/sign-in-alerts.ts): a hash of each browser's device cookie per account. Server-only, no RLS policy.
+create table if not exists known_devices (
+  user_id uuid not null references users(id) on delete cascade,
+  device_hash text not null,
+  first_seen timestamptz not null default now(),
+  last_seen timestamptz not null default now(),
+  primary key (user_id, device_hash)
+);
+alter table known_devices enable row level security;
+-- Admins can require a sign-in code for everyone on the team (lib/team-sign-in-code.ts).
+alter table organizations add column if not exists require_sign_in_code boolean not null default false;
 create table if not exists note_phrase_uses (
   scope_id uuid not null,
   phrase text not null check (length(phrase) <= 120),

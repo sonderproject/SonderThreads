@@ -39,6 +39,7 @@ async function userFlags(): Promise<{
   draftFlow: string | null;
   dismissedAnnouncement: string | null;
   askMarketing: boolean;
+  mustAddSignInCode: boolean;
 }> {
   const userId = await requireUserId();
   const row = await queryOne<{
@@ -47,10 +48,14 @@ async function userFlags(): Promise<{
     draft_flow: string | null;
     announcement_dismissed_id: string | null;
     ask_marketing: boolean;
+    must_add_code: boolean;
   }>(
     `select setup_step, setup_draft->>'flow' as draft_flow, announcement_dismissed_id,
             -- Marketing emails (lib/marketing.ts): asked once, from the day after sign-up.
             (marketing_prompted_at is null and not marketing_opt_in and created_at < now() - interval '1 day') as ask_marketing,
+            -- An Admin requires a sign-in code for the whole team (Settings → Organization).
+            (not mfa_enabled and exists (select 1 from memberships m join organizations o on o.id = m.org_id
+                                          where m.user_id = users.id and m.active and o.require_sign_in_code)) as must_add_code,
             (not mfa_enabled
              -- Not on day one: let new people try the app before asking about security settings.
              and created_at < now() - interval '3 days'
@@ -64,6 +69,7 @@ async function userFlags(): Promise<{
     draftFlow: row?.draft_flow ?? null,
     dismissedAnnouncement: row?.announcement_dismissed_id ?? null,
     askMarketing: Boolean(row?.ask_marketing),
+    mustAddSignInCode: Boolean(row?.must_add_code),
   };
 }
 
@@ -100,6 +106,11 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
   if (agreements.user || agreements.org) {
     const path = (await headers()).get("x-pathname") ?? "/";
     if (!path.startsWith("/settings/data")) redirect(`/accept-terms?next=${encodeURIComponent(path)}`);
+  }
+  // The team requires a sign-in code: set one up before anything else (the security page stays open for it).
+  if (flags.mustAddSignInCode) {
+    const path = (await headers()).get("x-pathname") ?? "/";
+    if (!path.startsWith("/settings/security")) redirect("/settings/security?required=code#two-factor");
   }
   // An unfinished guided set-up (lib/setup.ts) comes first: back to the step where they stopped.
   // Set-up answers saved at sign-up but not applied yet (e.g. they tapped Confirm in the

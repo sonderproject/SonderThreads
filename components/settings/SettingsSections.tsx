@@ -15,7 +15,7 @@ import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
 import { ManageSubscriptionCard } from "@/components/billing/ManageSubscriptionCard";
 import { CalendarSyncSettings } from "@/components/settings/CalendarSyncSettings";
-import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone, saveSmartFeatures } from "@/lib/actions/org";
+import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone, saveRequireSignInCode, saveSmartFeatures } from "@/lib/actions/org";
 import type { CustomPhrases } from "@/lib/note-draft";
 import { FORMAT_DEFS, NOTE_FORMATS, defaultFormat } from "@/lib/write-up-shared";
 import { getOrgTimeZone } from "@/lib/referral-settings";
@@ -48,7 +48,7 @@ import { formatPhone } from "@/lib/notify/phone";
 import packageJson from "@/package.json";
 import type { SettingsSlug } from "@/lib/settings-sections";
 
-export type SettingsQuery = { error?: string; saved?: string; email?: string; billing?: string; owner?: string; returned?: string; refresh?: string };
+export type SettingsQuery = { error?: string; saved?: string; required?: string; email?: string; billing?: string; owner?: string; returned?: string; refresh?: string };
 
 const EMAIL_ERRORS: Record<string, string> = {
   "email-invalid": "Enter a valid email address.",
@@ -398,6 +398,12 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
   const [user, prefs] = await Promise.all([me(), getUserSettings()]);
   return (
     <>
+      {q.required === "code" && !user?.mfa_enabled && (
+        <p role="alert" className="card border-accent/40 bg-accent-soft p-4 text-sm text-text">
+          Your organization asks everyone to use a sign-in code. Set yours up below to keep going. It takes about a minute
+          with any authenticator app.
+        </p>
+      )}
       <ChangePasswordCard />
       <TwoFactorCard enabled={Boolean(user?.mfa_enabled)} />
 
@@ -432,7 +438,7 @@ async function SecuritySection({ q }: { q: SettingsQuery }) {
         </button>
       </SettingsCard>
 
-      <SettingsCard title="Sign out everywhere" hint="Lost a phone or used a shared computer? This signs you out on every device.">
+      <SettingsCard id="sign-out-everywhere" title="Sign out everywhere" hint="Lost a phone or used a shared computer? This signs you out on every device.">
         <form action={signOutEverywhere}>
           <button type="submit" className={buttonClass}>
             Sign out of all devices
@@ -448,7 +454,7 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
   const orgTz = membership?.active ? await getOrgTimeZone(membership.orgId) : null;
   const noteRow =
     membership?.active && membership.role === "admin"
-      ? await queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null; smart_features: boolean }>(`select note_format, note_phrases, smart_features from organizations where id = $1`, [membership.orgId])
+      ? await queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null; smart_features: boolean; require_sign_in_code: boolean }>(`select note_format, note_phrases, smart_features, require_sign_in_code from organizations where id = $1`, [membership.orgId])
       : null;
   const noteFormat = membership?.active && noteRow ? defaultFormat(membership.orgKind === "business" ? "business" : "nonprofit", noteRow.note_format) : null;
   return (
@@ -528,6 +534,31 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
           <label className="flex items-center gap-2 text-sm text-text">
             <input type="checkbox" name="smart_features" defaultChecked={noteRow.smart_features} />
             Use smart features for everyone on the team
+          </label>
+          <button type="submit" className={buttonClass}>
+            Save
+          </button>
+        </SettingsCard>
+      )}
+      {noteRow && (
+        <SettingsCard
+          as="form"
+          id="team-sign-in-code"
+          action={saveRequireSignInCode}
+          title="Sign-in code for everyone"
+          hint="Ask every teammate to use a sign-in code, not just a password."
+          details={
+            <p>
+              A sign-in code comes from an authenticator app on their phone, so a stolen password alone can&apos;t open your
+              clients&apos; records. Once this is on, anyone without a code (you included) is taken to set one up the next
+              time they open Surfdesk. Turning it off later doesn&apos;t remove anyone&apos;s code.
+            </p>
+          }
+        >
+          <SavedNote show={q.saved === "team-sign-in-code"} />
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" name="require_sign_in_code" defaultChecked={noteRow.require_sign_in_code} />
+            Require a sign-in code for everyone on the team
           </label>
           <button type="submit" className={buttonClass}>
             Save

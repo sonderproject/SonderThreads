@@ -9,6 +9,7 @@ import { readDraft, saveDraftToAccount, setupFlowFor } from "@/lib/setup";
 import { isLikelyBot, logEvent } from "@/lib/events";
 import { validTimeZone } from "@/lib/notify/phone";
 import { OAUTH_COOKIE, parseContext } from "@/lib/oauth";
+import { noteSignIn } from "@/lib/sign-in-alerts";
 
 /**
  * Where Google and Apple send people back (via Supabase). Signs them in; for a
@@ -83,6 +84,7 @@ export async function GET(request: NextRequest) {
     await query(`update users set name = $2 where id = $1 and (name is null or name = '')`, [user.id, name]).catch(() => {});
   }
 
+  await noteSignIn(user.id, email);
   return NextResponse.redirect(new URL(next, request.url));
 }
 

@@ -48,6 +48,9 @@ export function LegalSection({ title, id, children }: { title: string; id?: stri
 export function LegalLinks({ className = "" }: { className?: string }) {
   return (
     <nav className={`flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-muted ${className}`}>
+      <Link href="/security" className="hover:text-accent">
+        Security
+      </Link>
       <Link href="/privacy" className="hover:text-accent">
         Privacy policy
       </Link>

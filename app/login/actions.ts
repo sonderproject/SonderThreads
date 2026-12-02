@@ -19,6 +19,7 @@ import { createSupabaseServer } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { normalizePhone, validTimeZone } from "@/lib/notify/phone";
 import { phoneTaken } from "@/lib/phone-unique";
+import { noteSignIn } from "@/lib/sign-in-alerts";
 import { otherActiveAdmin, transferOrgClients } from "@/lib/org-admin";
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -285,6 +286,7 @@ export async function login(formData: FormData): Promise<void> {
   // Keep the server's "is 2FA on" flag in line with what Supabase says (trusted: straight from the auth server).
   const hasFactor = (data.user!.factors ?? []).some((f) => f.status === "verified");
   await query(`update users set mfa_enabled = $1 where id = $2`, [hasFactor, data.user!.id]);
+  await noteSignIn(data.user!.id, email);
   redirect(hasFactor ? `/login/2fa?${new URLSearchParams({ next })}` : next);
 }
 
@@ -360,6 +362,7 @@ export async function signup(formData: FormData): Promise<void> {
         const s = await signInWithoutCheck(email, password);
         if (s && s !== "limited") await supabase.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
       }
+      await noteSignIn(data.user!.id, email);
       redirect(next);
     }
   }
@@ -421,6 +424,7 @@ export async function signup(formData: FormData): Promise<void> {
       await createUserRow(userId, email, phone, smsOptIn, timeZone, marketing);
       await makeFriendFree(userId);
       await recordSignupAttribution(formData, email, next);
+      await noteSignIn(userId, email);
       redirect(next);
     }
   }

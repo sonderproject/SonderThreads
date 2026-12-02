@@ -530,6 +530,15 @@ export async function saveSmartFeatures(formData: FormData): Promise<void> {
   redirect("/settings/organization?saved=smart-features#smart-features");
 }
 
+/** Settings → Organization: every teammate must use a sign-in code (Admins). Enforced in app/(app)/layout.tsx. */
+export async function saveRequireSignInCode(formData: FormData): Promise<void> {
+  const { orgId } = await requireAdmin();
+  const on = formData.get("require_sign_in_code") === "on";
+  await query(`update organizations set require_sign_in_code = $2, updated_at = now() where id = $1`, [orgId, on]);
+  revalidatePath("/", "layout");
+  redirect("/settings/organization?saved=team-sign-in-code#team-sign-in-code");
+}
+
 /** Settings → Organization: the team's default "Write it up" note format (Admins). */
 export async function saveNoteFormat(formData: FormData): Promise<void> {
   const { orgId } = await requireAdmin();

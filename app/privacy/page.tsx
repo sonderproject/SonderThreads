@@ -316,7 +316,9 @@ export default function PrivacyPage() {
       <LegalSection title="Cookies">
         <p>
           We use only the cookies the app needs to work, such as keeping you signed in and signing you out after
-          inactivity. We don&apos;t use advertising or third-party tracking cookies.
+          inactivity, and one that recognizes a browser you&apos;ve signed in on before, so we can email you when your
+          account is used on a new device (we keep only a scrambled version of it). We don&apos;t use advertising or
+          third-party tracking cookies.
         </p>
       </LegalSection>
 
