@@ -27,6 +27,11 @@ export default function TermsPage() {
           You must be at least 18 years old and able to enter into this agreement. If you use the app for an
           organization, you confirm you&apos;re allowed to accept these terms for it.
         </p>
+        <p>
+          If you keep records about clients or customers under 18, you&apos;re responsible for getting any consent from a
+          parent or guardian that the law requires, and for not using public forms or booking pages to collect information
+          from children under 13 without that consent.
+        </p>
       </LegalSection>
 
       <LegalSection title="Your account">
@@ -164,31 +169,6 @@ export default function TermsPage() {
           <li>disrupt or overload the app, or test its security without our written permission;</li>
           <li>resell, rent or share access to the app, or let someone outside your account or organization use it;</li>
           <li>break the &quot;Our app and brand&quot; section above.</li>
-        </ul>
-      </LegalSection>
-
-      <LegalSection title="Surfdesk Referrals" id="referrals">
-        <ul>
-          <li>
-            <strong>Your program, your rewards:</strong> referral offers and rewards are between your organization and your
-            clients. Surfdesk provides the link, page and tracking; we aren&apos;t a party to any offer and don&apos;t pay or
-            guarantee rewards. You&apos;re responsible for following the rules that apply to you, including limits some
-            industries place on referral rewards (for example health-care anti-kickback, fee-splitting and patient-inducement
-            rules), consumer-protection and advertising laws, and getting any permission needed before contacting a referred
-            person.
-          </li>
-          <li>
-            <strong>Free plan:</strong> any organization can run one referral program with up to 10 referrals a calendar
-            month, free, including after its trial ends. Referral pages on the free plan show &quot;Powered by Surfdesk&quot;.
-            When the monthly limit is reached, new referrals are paused until the next month. We may change free-plan limits
-            with notice.
-          </li>
-          <li>
-            <strong>Webhooks and the conversion API (Business):</strong> an Admin can send referral events to an address they
-            choose, optionally including the referred person&apos;s name, email and phone, and can let another system mark
-            referrals converted with an API key. You&apos;re responsible for the systems you connect, for keeping the signing
-            secret and API key private, and for how those systems handle the data we send to them.
-          </li>
         </ul>
       </LegalSection>
 

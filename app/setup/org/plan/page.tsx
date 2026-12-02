@@ -1,3 +1,4 @@
+import { RenewalConsent } from "@/components/billing/RenewalConsent";
 import { redirect } from "next/navigation";
 import { queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
@@ -12,6 +13,7 @@ export const metadata = { title: "Start · Surfdesk" };
 export const dynamic = "force-dynamic";
 
 const ERRORS: Record<string, string> = {
+  consent: "Tick the box to confirm your plan renews automatically until you cancel.",
   seats: `Choose between ${MIN_ORG_SEATS} and ${MAX_SELF_SERVE_SEATS} seats. For more, contact us about Enterprise.`,
 };
 
@@ -75,6 +77,7 @@ export default async function SetupPlanPage({ searchParams }: { searchParams: Pr
         </section>
 
         <div className="space-y-3">
+          <RenewalConsent />
           <div className="flex flex-col gap-2 sm:flex-row">{leadWithOffer ? [offerButton, trialButton] : [trialButton, offerButton]}</div>
           <ul className="space-y-1 text-xs text-text-muted">
             <li>

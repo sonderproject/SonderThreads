@@ -186,31 +186,6 @@ export default function PrivacyPage() {
         </ul>
       </LegalSection>
 
-      <LegalSection title="Referral pages" id="referrals">
-        <ul>
-          <li>
-            <strong>When someone refers a friend</strong> on a business&apos;s or nonprofit&apos;s referral page
-            (thesurfdesk.app/r/…), we collect the friend&apos;s name and email or phone, an optional note, and optionally
-            the referrer&apos;s name and contact, for that organization only. The page asks the referrer to check with their
-            friend first. That organization decides how to contact the friend and is responsible for it; we don&apos;t
-            contact referred people ourselves or use their details for our own marketing.
-          </li>
-          <li>
-            <strong>Personal referral links</strong> credit a client for the friends they send. The public page never shows
-            who the link belongs to.
-          </li>
-          <li>
-            <strong>Spam protection:</strong> we keep a one-way fingerprint of the sender&apos;s network address to limit
-            repeated submissions, and may use Cloudflare&apos;s bot check.
-          </li>
-          <li>
-            <strong>Connected systems:</strong> if an organization&apos;s Admin connects a webhook (for example to their CRM,
-            Zapier or Make), referral events go to that address, signed, and include the friend&apos;s name, email and phone
-            only if the Admin turned that on. That destination handles the data under its own terms.
-          </li>
-        </ul>
-      </LegalSection>
-
       <LegalSection title="How we use it">
         <ul>
           <li>To run the app: show your records, send the reminders and summaries you turn on, and keep you signed in.</li>
@@ -363,8 +338,11 @@ export default function PrivacyPage() {
 
       <LegalSection title="Children">
         <p>
-          The app isn&apos;t meant for children under 13, and we don&apos;t knowingly collect information from them. If
-          you believe a child has given us information, email {mail} and we&apos;ll delete it.
+          Accounts are for adults 18 and older. The app isn&apos;t meant for children, and we don&apos;t knowingly collect
+          information from children under 13. If you believe a child has given us information, email {mail} and we&apos;ll
+          delete it. An organization using Surfdesk may keep records about clients who are minors (for example a youth
+          program or a salon&apos;s younger customers); it collects that information under its own responsibility,
+          including any parent or guardian consent, and we handle it only on its behalf.
         </p>
       </LegalSection>
 

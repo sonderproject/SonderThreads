@@ -40,6 +40,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (!access.canManage) redirect("/billing?error=admin");
   // From the guided organization set-up (app/setup/org/plan): come back into it, not to Billing.
   const fromSetup = formData.get("from") === "setup";
+  // Auto-renewal consent (California): the checkbox is required in the form; refuse without it.
+  if (formData.get("renewal_consent") !== "on") redirect(fromSetup ? "/setup/org/plan?error=consent" : "/billing?error=consent");
   // Organizations always get the seat-based plan; the price comes from lib/pricing.ts via the verified Stripe price.
   const plan: PaidPlan = access.scope === "individual" ? "individual" : "org";
 
@@ -73,6 +75,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
     kind,
     owner_id: ownerId,
     plan,
+    // When they ticked "renews automatically" (evidence of consent, kept on the Stripe subscription).
+    renewal_consent_at: new Date().toISOString(),
     // Org trials that add a card mid-trial count too: one free trial per card, ever.
     ...((firstTrial && !trialEnd && !skip) || (kind === "org" && trialEnd && !skip) ? { card_trial: "1" } : {}),
     ...(skip ? { skipped_trial: "1" } : {}),

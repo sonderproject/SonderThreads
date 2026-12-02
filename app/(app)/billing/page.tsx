@@ -1,3 +1,4 @@
+import { RenewalConsent } from "@/components/billing/RenewalConsent";
 import Link from "next/link";
 import { LEGACY_ORG_PLANS, ORG_TRIAL_FORM_LIMIT, ORG_TRIAL_PEOPLE_LIMIT, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
 import { MIN_ORG_SEATS, calculateMonthlyPriceCents, formatCents, orgTier } from "@/lib/pricing";
@@ -17,6 +18,7 @@ const ERRORS: Record<string, string> = {
   "not-set-up":
     "Billing isn't switched on yet. Nothing is charged until it is.",
   admin: "Only an organization admin can change the plan.",
+  consent: "Tick the box to confirm your plan renews automatically until you cancel.",
   seats: "Choose at least 1 seat, and at least as many as your members and pending invites. Over 500? Contact us about Enterprise.",
 };
 
@@ -215,6 +217,7 @@ export default async function BillingPage({
                       ? "Your free trial has ended. Subscribe to keep adding and editing; everything is still here."
                       : "Everything for one person. Cancel any time."}
                 </p>
+                <RenewalConsent />
                 {a.state === "trial" && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
                     Get started now: 30% off your first month
@@ -286,6 +289,7 @@ export default async function BillingPage({
                   or remove seats any time; changes are prorated.
                   {a.state === "trial" && a.endsAt ? ` Your free trial continues until ${fmt(a.endsAt)}; you won't be charged before then.` : ""}
                 </p>
+                <RenewalConsent />
                 {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
                     Get started now: 30% off your first month
