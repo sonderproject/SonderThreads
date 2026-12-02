@@ -521,6 +521,15 @@ export async function saveNotePhrases(formData: FormData): Promise<void> {
   redirect("/settings/organization?saved=note-phrases#note-phrases");
 }
 
+/** Settings → Organization: whether the team's notes, commands and voice may go to an AI provider (Admins). */
+export async function saveSmartFeatures(formData: FormData): Promise<void> {
+  const { orgId } = await requireAdmin();
+  const on = formData.get("smart_features") === "on";
+  await query(`update organizations set smart_features = $2, updated_at = now() where id = $1`, [orgId, on]);
+  revalidatePath("/", "layout");
+  redirect("/settings/organization?saved=smart-features#smart-features");
+}
+
 /** Settings → Organization: the team's default "Write it up" note format (Admins). */
 export async function saveNoteFormat(formData: FormData): Promise<void> {
   const { orgId } = await requireAdmin();

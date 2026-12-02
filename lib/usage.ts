@@ -31,9 +31,30 @@ export const USAGE_LIMITS = {
 
 export type UsageKind = keyof typeof USAGE_LIMITS;
 
+/** Uses that send the user's words or voice to an AI provider: refused when their organization turned smart features off. */
+const SMART_KINDS: ReadonlySet<UsageKind> = new Set(["transcribe", "ai.command", "ai.summary", "ai.writeup", "ai.note"]);
+
+/**
+ * True when an Admin of an organization this user is in turned off "Smart features" (Settings → Organization):
+ * nothing of theirs goes to an AI provider, and everything uses the free built-in rules instead.
+ */
+export async function smartFeaturesOff(userId: string): Promise<boolean> {
+  try {
+    return Boolean(await queryOne(
+      `select 1 from memberships m join organizations o on o.id = m.org_id
+        where m.user_id = $1 and m.active and o.smart_features = false limit 1`,
+      [userId],
+    ));
+  } catch (err) {
+    console.error("[usage] smart features check failed", err);
+    return true; // when unsure, keep the data in
+  }
+}
+
 /** Counts one use; true if it's within the caps. Never throws (a counter problem never blocks the app). */
 export async function takeQuota(userId: string, kind: UsageKind): Promise<boolean> {
   const limit = USAGE_LIMITS[kind];
+  if (SMART_KINDS.has(kind) && (await smartFeaturesOff(userId))) return false;
   try {
     const row = await queryOne<{ hour_count: number; day_count: number }>(
       `with bump as (

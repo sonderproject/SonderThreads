@@ -1212,6 +1212,9 @@ alter table organizations add column if not exists note_format text check (note_
 -- Tap-to-fill note phrases (lib/note-draft.ts): an Admin's own list, and how often each listed phrase is tapped
 -- (counts only, per organization or solo account; free text is never stored here). Server-only, no RLS policy.
 alter table organizations add column if not exists note_phrases jsonb;
+-- "Smart features" (Dec 2, 2026): an Admin can stop the organization's notes, commands and voice from being sent
+-- to an AI provider (lib/usage.ts smartFeaturesOff). On by default; off = the free built-in rules only.
+alter table organizations add column if not exists smart_features boolean not null default true;
 create table if not exists note_phrase_uses (
   scope_id uuid not null,
   phrase text not null check (length(phrase) <= 120),

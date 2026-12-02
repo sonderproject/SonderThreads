@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { takeQuota } from "@/lib/usage";
+import { smartFeaturesOff, takeQuota } from "@/lib/usage";
 import { getSessionUser } from "@/lib/session";
 import { logEvent } from "@/lib/events";
 
@@ -17,6 +17,10 @@ export async function POST(request: Request) {
   const user = await getSessionUser();
   if (!user) {
     return NextResponse.json({ error: "Not signed in" }, { status: 401 });
+  }
+  // The organization keeps voice on the device: 501 makes the app use the browser's own recognition.
+  if (await smartFeaturesOff(user.id)) {
+    return NextResponse.json({ error: "Voice uses this device's own speech recognition for your organization." }, { status: 501 });
   }
   if (!(await takeQuota(user.id, "transcribe"))) {
     return NextResponse.json({ error: "You've used voice a lot just now. Type it, or try again in a little while." }, { status: 429 });

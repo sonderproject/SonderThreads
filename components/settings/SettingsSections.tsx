@@ -15,7 +15,7 @@ import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
 import { ManageSubscriptionCard } from "@/components/billing/ManageSubscriptionCard";
 import { CalendarSyncSettings } from "@/components/settings/CalendarSyncSettings";
-import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone } from "@/lib/actions/org";
+import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone, saveSmartFeatures } from "@/lib/actions/org";
 import type { CustomPhrases } from "@/lib/note-draft";
 import { FORMAT_DEFS, NOTE_FORMATS, defaultFormat } from "@/lib/write-up-shared";
 import { getOrgTimeZone } from "@/lib/referral-settings";
@@ -448,7 +448,7 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
   const orgTz = membership?.active ? await getOrgTimeZone(membership.orgId) : null;
   const noteRow =
     membership?.active && membership.role === "admin"
-      ? await queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null }>(`select note_format, note_phrases from organizations where id = $1`, [membership.orgId])
+      ? await queryOne<{ note_format: string | null; note_phrases: CustomPhrases | null; smart_features: boolean }>(`select note_format, note_phrases, smart_features from organizations where id = $1`, [membership.orgId])
       : null;
   const noteFormat = membership?.active && noteRow ? defaultFormat(membership.orgKind === "business" ? "business" : "nonprofit", noteRow.note_format) : null;
   return (
@@ -508,6 +508,32 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
           </p>
         )
       ) : null}
+      {noteRow && (
+        <SettingsCard
+          as="form"
+          id="smart-features"
+          action={saveSmartFeatures}
+          title="Smart features"
+          hint="Notes turn into reminders, voice is understood, drafts write themselves."
+          details={
+            <p>
+              To do this, your team&apos;s notes, typed commands and voice recordings are sent to our AI providers (OpenAI and
+              Anthropic), who don&apos;t train on them and delete them within 30 days. Turn this off if your clients&apos;
+              information can&apos;t leave Surfdesk, for example under VAWA, HIPAA or a grant agreement. Everything keeps
+              working with simpler built-in rules, and voice uses each device&apos;s own speech recognition.
+            </p>
+          }
+        >
+          <SavedNote show={q.saved === "smart-features"} />
+          <label className="flex items-center gap-2 text-sm text-text">
+            <input type="checkbox" name="smart_features" defaultChecked={noteRow.smart_features} />
+            Use smart features for everyone on the team
+          </label>
+          <button type="submit" className={buttonClass}>
+            Save
+          </button>
+        </SettingsCard>
+      )}
       {noteFormat && (
         <SettingsCard
           as="form"
