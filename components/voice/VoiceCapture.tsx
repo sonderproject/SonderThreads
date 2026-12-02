@@ -117,8 +117,8 @@ export function VoiceCapture({ variant = "tab" }: { variant?: "tab" | "header" }
             setOpen(true);
             listen();
           }}
-          title="Just say it"
-          aria-label="Just say it: a task, note, visit or reminder"
+          title="Speak, and I'll handle it"
+          aria-label="Speak, and I'll handle it: a task, note, visit or reminder"
           className="orb orb-mini ml-1 shrink-0 focus-visible:outline-none"
         >
           {/* A tiny live orb (CSS only, no dust canvas, so it costs nothing on every page). */}
