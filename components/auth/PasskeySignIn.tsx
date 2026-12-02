@@ -3,17 +3,22 @@
 import { useEffect, useState } from "react";
 import { Fingerprint } from "lucide-react";
 import { finishPasskeySignIn, startPasskeySignIn } from "@/lib/actions/passkeys";
-import { credentialJson, passkeysSupported, requestOptions } from "@/lib/webauthn-browser";
+import { credentialJson, deviceHasPasskey, deviceUnlockName, passkeysSupported, rememberDevicePasskey, requestOptions } from "@/lib/webauthn-browser";
 
 /**
- * "Sign in with face or fingerprint" (Dec 2, 2026). Place inside the sign-in <form>, after <Turnstile />:
- * it reuses the bot-check token from the form. After the team auto-lock it's the first button ("Unlock").
+ * "Sign in with Face ID" (Dec 2, 2026). Place inside the sign-in <form>, after <Turnstile />: it reuses the
+ * bot-check token from the form. Shown only on a device that already has a passkey (added or used here),
+ * so nobody gets an empty passkey picker. After the team auto-lock it's the first button ("Unlock").
  */
 export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?: boolean }) {
   const [supported, setSupported] = useState(false);
+  const [label, setLabel] = useState("face or fingerprint");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => setSupported(passkeysSupported()), []);
+  useEffect(() => {
+    setSupported(passkeysSupported() && deviceHasPasskey());
+    setLabel(deviceUnlockName(navigator.userAgent));
+  }, []);
   if (!supported) return null;
 
   async function go(e: React.MouseEvent<HTMLButtonElement>) {
@@ -27,6 +32,7 @@ export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?
       if (!cred) return setError("No passkey was chosen.");
       const done = await finishPasskeySignIn(start.data.challengeId, credentialJson(cred as unknown as Parameters<typeof credentialJson>[0]), next);
       if (!done.ok) return setError(done.error);
+      rememberDevicePasskey(true);
       window.location.assign(done.data.next);
     } catch (err) {
       const name = err instanceof DOMException ? err.name : "";
@@ -47,7 +53,7 @@ export function PasskeySignIn({ next, unlock = false }: { next?: string; unlock?
         }`}
       >
         <Fingerprint className="h-4 w-4" strokeWidth={1.75} aria-hidden />
-        {busy ? "Waiting for your device…" : unlock ? "Unlock with face or fingerprint" : "Sign in with face or fingerprint"}
+        {busy ? "Waiting for your device…" : unlock ? `Unlock with ${label}` : `Sign in with ${label}`}
       </button>
       {error && <p className="text-center text-xs text-danger">{error}</p>}
     </div>

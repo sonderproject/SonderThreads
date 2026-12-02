@@ -48,3 +48,11 @@ test("the device's answer becomes standard WebAuthn JSON", () => {
   assert.deepEqual((added.response as Record<string, unknown>).transports, ["internal", "hybrid"]);
   assert.equal((added.response as Record<string, unknown>).attestationObject, toBase64Url(ab([3])));
 });
+
+test("calls it what the device calls it", async () => {
+  const { deviceUnlockName } = await import("../lib/webauthn-browser.ts");
+  assert.equal(deviceUnlockName("Mozilla/5.0 (iPhone; CPU iPhone OS 18_1 like Mac OS X)"), "Face ID");
+  assert.equal(deviceUnlockName("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7)"), "Touch ID");
+  assert.equal(deviceUnlockName("Mozilla/5.0 (Windows NT 10.0; Win64; x64)"), "Windows Hello");
+  assert.equal(deviceUnlockName("Mozilla/5.0 (Linux; Android 14; Pixel 8)"), "fingerprint");
+});

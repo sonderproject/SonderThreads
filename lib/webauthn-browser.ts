@@ -91,3 +91,29 @@ export function credentialJson(cred: Cred): Json {
 export function passkeysSupported(): boolean {
   return typeof window !== "undefined" && typeof window.PublicKeyCredential === "function" && !!navigator.credentials;
 }
+
+/** This device has a passkey for Surfdesk (set after adding or using one here). Sign-in only offers it then. */
+const DEVICE_KEY = "sd_passkey_device";
+export function deviceHasPasskey(): boolean {
+  try {
+    return localStorage.getItem(DEVICE_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+export function rememberDevicePasskey(on: boolean): void {
+  try {
+    if (on) localStorage.setItem(DEVICE_KEY, "1");
+    else localStorage.removeItem(DEVICE_KEY);
+  } catch {
+    // Private browsing: the button just won't be remembered.
+  }
+}
+
+/** "Face ID", "Touch ID", "Windows Hello" or "fingerprint": what this device calls it. */
+export function deviceUnlockName(ua: string): string {
+  if (/iPhone|iPad/.test(ua)) return "Face ID";
+  if (/Macintosh/.test(ua)) return "Touch ID";
+  if (/Windows/.test(ua)) return "Windows Hello";
+  return "fingerprint";
+}

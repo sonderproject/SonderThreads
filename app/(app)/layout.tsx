@@ -1,4 +1,6 @@
 import { redirect, unstable_rethrow } from "next/navigation";
+import { PasskeyOffer } from "@/components/auth/PasskeyOffer";
+import { passkeysEnabled } from "@/lib/passkeys";
 import { OfflineReady } from "@/components/OfflineReady";
 import { REMEMBER_COOKIE, rememberChoice } from "@/lib/auth";
 import { getMemberPolicy } from "@/lib/member-policy";
@@ -182,6 +184,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       tools={tools}
     >
       <OfflineReady />
+      {passkeysEnabled() && !flags.mustAddSignInCode && <PasskeyOffer />}
       {access && billingEnabled() && <BillingBanner access={access} />}
       {showOwner && app.maintenanceOn && (
         <p className="flag mb-4 text-sm">Maintenance mode is on: everyone else sees the &ldquo;back soon&rdquo; page. Turn it off in the command center.</p>

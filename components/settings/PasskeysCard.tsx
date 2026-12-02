@@ -2,8 +2,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { Fingerprint, Trash2 } from "lucide-react";
-import { finishAddPasskey, listPasskeys, removePasskey, startAddPasskey } from "@/lib/actions/passkeys";
-import { creationOptions, credentialJson, passkeysSupported } from "@/lib/webauthn-browser";
+import { listPasskeys, removePasskey } from "@/lib/actions/passkeys";
+import { passkeysSupported, rememberDevicePasskey } from "@/lib/webauthn-browser";
+import { addPasskeyHere } from "@/components/settings/add-passkey";
 
 type Item = { id: string; name: string; created: string; lastUsed: string | null };
 
@@ -26,19 +27,10 @@ export function PasskeysCard() {
   function add() {
     setMsg(null);
     start(async () => {
-      try {
-        const s = await startAddPasskey();
-        if (!s.ok) return setMsg({ text: s.error, bad: true });
-        const cred = await navigator.credentials.create({ publicKey: creationOptions(s.data.options) });
-        if (!cred) return setMsg({ text: "No passkey was made.", bad: true });
-        const done = await finishAddPasskey(s.data.challengeId, credentialJson(cred as unknown as Parameters<typeof credentialJson>[0]));
-        if (!done.ok) return setMsg({ text: done.error, bad: true });
-        setMsg({ text: "Done. Next time, sign in with your face or fingerprint." });
-        await load();
-      } catch (err) {
-        const name = err instanceof DOMException ? err.name : "";
-        setMsg({ text: name === "NotAllowedError" ? "Cancelled." : "This device couldn't make a passkey.", bad: true });
-      }
+      const res = await addPasskeyHere();
+      if (!res.ok) return setMsg({ text: res.error, bad: true });
+      setMsg({ text: "Done. Next time, sign in with your face or fingerprint." });
+      await load();
     });
   }
 
@@ -46,6 +38,8 @@ export function PasskeysCard() {
     start(async () => {
       const r = await removePasskey(id);
       if (!r.ok) return setMsg({ text: r.error, bad: true });
+      // With none left, stop offering it at sign-in on this device.
+      if (r.data.count === 0) rememberDevicePasskey(false);
       setMsg({ text: "Removed." });
       await load();
     });
