@@ -62,7 +62,7 @@ Individuals see "Meetings" and "Insights".
 - A three-step "Getting started" checklist for new accounts (add a person, log a visit, then invite a teammate or write a note). It ticks itself off from real data and can be hidden.
 
 ### The command box (type or say it)
-- One box on every page (⌘K / Ctrl+K, or the phone's add button) that understands plain sentences:
+- One box on every page (⌘K / Ctrl+K on computers; on phones, "Type instead" on the voice screen) that understands plain sentences:
   - **Tasks and reminders** with dates and times ("call Jasmine Friday at 3"), including recurring ones.
   - **Notes**, attached to a person when one is named.
   - **People**: "add Marcus Johnson 555-0100".
@@ -71,14 +71,15 @@ Individuals see "Meetings" and "Insights".
   - **Updates** to a person's status, and **search** across everything.
   - Several commands in one sentence (a batch). A comma before "remind me" starts a new one: "Marcus bought catering $200, remind me to follow up Friday" logs the visit and sets the reminder.
   - "Jordan check-in – housing intake" and "Ana visit: haircut" log a visit or check-in too.
-  - Type `@` to pick a person or `#` to pick a list as you write.
-- **Quick-add buttons** for a person, note, list or task, and `/` jumps to search from anywhere.
+  - Type `@` to pick a person or `#` to pick a list as you write. `@` shows your 10 most recent people at once and searches everyone after two letters.
+  - **Check-ins by voice or typing** (Dec 1, 2026): "check in Maria", "check Maria in", "log a visit with Maria" or "Maria is here" logs a visit now. "Check in with Maria" is a follow-up, not a visit; a future time makes a calendar event instead.
+- **Quick-add buttons** for a person, note, list or task, and `/` jumps to search from anywhere. Picking a person in the quick note/task forms shows your recent people and searches everyone as you type.
 - **Outcome suggestions**: "Marcus got the job at Amazon" suggests the "Got a job" outcome; the person confirms with one tap, and nothing is recorded automatically.
 - **AI is optional.** With OpenAI or Anthropic configured it reads messier sentences. If the AI is down or not set up, a built-in parser takes over silently, so the product works with zero AI.
 - **Voice**: tap the mic and talk; the command runs by itself when you stop (no Enter needed) and shows what it did with a link. Every device records and transcribes through OpenAI (browsers' built-in recognition was silent on iPhone and in Chrome on many computers); the browser's own recognition is only a fallback. While recording, fields show "Listening… talk, then tap the mic to stop", then "Writing it down…". Per-user caps.
 - **Client letters** (Nov 30, 2026): "📄 Letter" on a client's profile makes a PDF on your organization's letterhead in one tap. **Enrollment letter**: "To whom it may concern, this letter confirms that Dana Lee has been enrolled with Harbor Community Services since March 3, 2026 in the Rapid Rehousing program. Dana is currently an active participant…" **Program summary**: when they joined, their program, their goal, whether they reached it (and when), visits, and how it ended. Choose the To line, add a sentence, optionally include date of birth; signed with your name, title, program, email and phone (your title is remembered). Each profile has a one-line Goal. Notes and case details are never included; every letter is in the activity log.
-- **Invite by voice** (Dec 1, 2026): "send a calendar invite to sjohnson tomorrow at 9" sends it: teammates get it in the app, contacts by email. It matches names, emails and "S Johnson"-style names, and when a name could be more than one person it asks "Which Johnson did you mean?" with a button for each. It never guesses.
-- **Talk to it (phones, Dec 1, 2026)**: the middle of the phone tab bar is a voice circle. Tap it and a glowing orb listens; say "log a visit with Maria, haircut, she's back in two weeks" and it's filed (visit, reminder), with a card for each thing it did and one Undo that takes all of it back (misheard name, wrong person). Phone Home opens with a personal greeting and today's count of appointments and tasks.
+- **Invite by voice** (Dec 1, 2026): "send a calendar invite to sjohnson tomorrow at 9", "send Sam an invite for Friday at 3 about the budget" or "invite Sam and Maria to Planning Monday at 10" sends it: teammates get it in the app, contacts by email. It matches names, emails and "S Johnson"-style names, and when a name could be more than one person it asks "Which Johnson did you mean?" with a button for each. It never guesses. With no time said, it opens the invitation with the people filled in.
+- **Talk to it (phones, Dec 1, 2026)**: the middle of the phone tab bar is a voice circle. Tap it and a glowing orb listens; say "log a visit with Maria, haircut, she's back in two weeks" and it's filed (visit, reminder), with a card for each thing it did and one Undo that takes all of it back (misheard name, wrong person). The orb is small and translucent, its edge dissolving into fine dust; it breathes, swells as you speak and spins while working. It stops when you pause or tap it. The phone tab bar is Home · Tasks · voice circle · Calendar · People, with everything else under the menu. Phone Home opens with a personal greeting and today's count of appointments and tasks.
 - **Notes that learn** (Dec 1, 2026): writing a note for a client opens with "Since last time" (their goal, the last note, your open follow-ups for them, each one tap to add). Phrases you write often for different clients come back as tap-to-add chips, and follow-ups you usually set ("Check in with … in 14 days") are one tap. It learns your patterns, never one client's details: a phrase is offered only after you've used it for three different people and never if it holds a name. AI drafts also know the client's own story.
 - **Notes that think** (Dec 1, 2026): with AI on, every note you save is read for what should happen next. "Coming back tomorrow, getting a phone" becomes "Cristian coming in" and "Get Cristian's new phone number" for tomorrow, with Undo; softer ideas arrive as one-tap suggestions; a stated goal fills the person's empty Goal. The note saves instantly; the reading happens right after, in the background. Admins can turn all of this off for their team (Settings → Organization → Smart features, on by default): then nothing goes to an AI provider, everything uses the built-in rules, and voice uses the device's own speech recognition. Without AI, the simpler word rules still catch "remind me to…".
 - **Appointments log themselves** (Dec 1, 2026): once a booking or calendar invitation with a client is over, it becomes a logged visit at that time, with the client's usual service and price, without anyone tapping anything. Home shows them under "Logged for you" for a day, with "Add a note" and "No-show" (which removes the visit and adds a reschedule task). This replaced the "Did these happen?" questions.
@@ -163,7 +164,9 @@ Individuals see "Meetings" and "Insights".
 - On/off switches that create follow-up tasks for you (e.g. "no contact in 30 days"). Each makes at most a few tasks a day and never repeats itself.
 
 ### App, settings and billing
-- **Installs like an app** on phones and computers (home-screen icon; push alerts through the app once switched on). After an update, an open page reloads itself instead of breaking.
+- **Installs like an app** on phones and computers (home-screen icon, long-press shortcuts, phone push alerts). After an update, an open page reloads itself instead of breaking.
+- **Offline screen** (Dec 2, 2026): with no connection, opening the app shows "You're offline · Nothing you saved is lost · Try again" instead of the browser's error, and it reloads by itself when the connection is back.
+- **Fast with big client lists** (Dec 2, 2026): pages carry only your 10 most recent people; everyone else is found by search as you type. Pages that only show names load names only, and organization logos stay saved on the device.
 - Light and dark mode follow the device. Everything shows in your own time zone.
 - Settings is one menu with a page per topic: Account, Subscription, Notifications, Services, Outcomes & exits, Custom fields, Automations, Booking link, Calendar, Privacy & security, Organization, Your data, About & help (contact support from inside the app).
 - **Billing**: update card and see invoices; Business accounts add or remove seats with a price preview before confirming; a welcome screen with first steps after subscribing; a cancel screen with a one-time thank-you offer.
@@ -292,7 +295,8 @@ Every step a new person takes was designed to remove effort without losing commi
 ### Sign-in and sessions
 - Supabase Auth with **Cloudflare Turnstile** bot protection on sign-up, sign-in and password reset. A rate-limited server fallback keeps people able to sign in if the check fails.
 - Email confirmation for password sign-ups (prevents someone claiming an email they don't own). Google sign-in is provider-verified.
-- **Two-step sign-in** (authenticator app), required for the owner command center.
+- **Sign-in code** (authenticator app) for anyone who wants it. **Admins can require it for the whole team** (Dec 2, 2026; off by default): anyone without one is taken to set it up and can't use the app or save anything until they do.
+- **New sign-in alerts** (Dec 2, 2026): signing in on a browser the account hasn't used before emails the account owner the device ("Chrome on Windows") and time, with a link to sign out everywhere. An account's first device never alerts; at most 5 a day.
 - **Staying signed in**: individual accounts stay signed in until they sign out, for up to 30 days, then sign in again. Organization members auto-lock after 30 minutes idle by default (shared computers, client data). The sign-in form has "Keep me signed in for 30 days" (ticked by default) for that device, so someone on a shared computer can untick it. Anyone can change their own setting; "sign out everywhere" is one tap.
 - Rate limits on every sensitive path: sign-in tries per email and per network, sign-ups per network, invite and friends-code guessing.
 
@@ -311,22 +315,31 @@ Every step a new person takes was designed to remove effort without losing commi
 - Form answers never go in URLs, analytics, logs or notifications.
 - Automations can't email or text outsiders.
 - Marketing analytics run only on public marketing pages, never inside the app.
+- **Smart features switch** (Dec 2, 2026): an organization's Admin can turn off everything that sends notes, commands or voice to an AI provider; the app then uses its built-in rules and the device's own speech recognition.
 
 ### Web protections
 - No embedding in other sites (X-Frame-Options DENY, frame-ancestors none), strict HTTPS (HSTS), a strict referrer policy, and a permissions policy that allows only the microphone (for voice).
+- **Content-Security-Policy** (Dec 2, 2026): browsers only run scripts, frames and connections from Surfdesk itself, Cloudflare's bot check and Vercel's visitor stats; plugins and outside scripts are blocked.
+- Database helper functions can't be called through the public database API (closed after Supabase's security scan, Dec 2, 2026).
 - **Outside calendar links** are fetched safely: only public HTTPS servers, every address re-checked at connect time, redirects re-checked, size and time capped.
 - The **kiosk** can only run kiosk actions.
 
 ### Audit and monitoring
-- **Activity log** per organization (adds, changes, deletes, reassignments, profile views, client tags in chat, exports, automation runs).
+- **Activity log** per organization (adds, changes, deletes, reassignments, profile views, client tags in chat, exports, automation runs, and who changed a security setting: smart features, the team sign-in code, Member download and private-contact rules).
 - **Owner event log** and email alerts for anything unusual: sign-in check failures, usage caps hit, friends link used, server errors (captured automatically).
-- **Per-user usage caps** on paid services (AI parsing, AI summaries, voice, texts, exports) so no one can run up costs; the owner is alerted when a cap is hit.
+- **Per-user usage caps** on paid services, set at heavy-user level (Dec 1, 2026): voice 60 a day, commands 80, note reading 40, summaries 40, write-ups 30, plus texts and exports. Worst case about $3 per user a month; over a cap, commands and notes fall back to the free built-in rules. The owner is alerted when a cap is hit.
+- **AI billing alert** (Dec 2, 2026): if OpenAI or Anthropic runs out of credit or refuses the key, the owner is emailed at once (at most every 6 hours) with the billing link; users just get the built-in fallback.
 
 ### Privacy and legal
 - Data is never sold, and AI providers don't train on it (stated in the privacy policy).
 - Terms and privacy policy are versioned. Every agreement is recorded with version, time, network and browser, and a material change asks everyone to agree again.
 - Marketing emails are opt-in only, with the exact wording recorded for each choice, and paused until a mailing address is set (US law).
 - A public account-deletion page exists (required by app stores).
+
+### Security as a selling point (Dec 2, 2026)
+- Public **`/security` page** ("Security" in the landing navbar and every footer): how data is protected, sign-in protection, what Admins control, and an FAQ that says plainly Surfdesk isn't HIPAA compliant. Only true claims; no certifications or badges we don't hold.
+- A **security section before pricing** on the homepage, `/business`, `/nonprofits` and `/individuals`, worded for each audience ("Your clients trust you with their stories. We keep them safe."), with "Need our security details for your board, funder or IT team?" for organizations.
+- A **trust row** at the bottom of every landing page (Encrypted · Payments by Stripe · Never sold or used for ads · Protected sign-in · Your data, always exportable), "Encrypted, never sold" in each hero's fine print, and "Encrypted, private by default, never sold." under the sign-up button.
 
 ---
 
@@ -368,6 +381,8 @@ Private to the owner (see Security). Counts only, never client records.
 - support@thesurfdesk.app forwarding.
 
 **Built, waiting on setup:**
+- **Firewall rate limit** (Vercel): owner adds the rule (30 sign-in/form submissions per minute per network); the app's own limits already apply.
+- **Leaked-password protection**: a Supabase Auth setting for the owner to turn on.
 - **Text reminders**: needs a Twilio account and carrier (10DLC) registration.
 - **Apple sign-in**: needs the Apple Developer Program ($99/yr); its secret expires every 6 months.
 - **Day-3 tip email**: needs a mailing address set.
@@ -377,7 +392,7 @@ Private to the owner (see Security). Counts only, never client records.
 - Trial emails based on what each user did.
 - A real 15-second homepage demo recording.
 - Finance features (later, both plans).
-- Google Play app after the LLC forms (January); App Store rules to check for in-app billing.
+- Google Play app after the LLC forms (January); App Store rules to check for in-app billing. Desktop: the installable app already works from Chrome/Edge; Microsoft Store via PWABuilder when wanted.
 
 ---
 
@@ -406,14 +421,16 @@ Private to the owner (see Security). Counts only, never client records.
 | Forms / automations / reports | `lib/forms*.ts`, `lib/workflows*.ts`, `lib/dashboard*.ts`, `lib/reports*.ts` |
 | Messages | `lib/messages.ts`, `lib/actions/messages.ts` |
 | Security | `lib/session.ts`, `lib/current-user.ts`, `lib/owner.ts`, `lib/kiosk-guard.ts`, `lib/calendar-fetch.ts`, `lib/db/schema.ts` (row-level security), `next.config.mjs` (headers) |
-| Usage caps | `lib/usage.ts` |
+| Usage caps, smart features switch | `lib/usage.ts` |
+| Voice (phone) | `components/voice/VoiceCapture.tsx`, `VoiceOrb.tsx`, `useVoiceInput.ts`, `app/api/transcribe` |
+| Invites by voice, check-ins by voice | `lib/ai/invite-request.ts`, `lib/ai/meeting-intents.ts`, `lib/actions/command.ts` (`undoCommand`) |
+| Notes that think / learn | `lib/ai/note-insights.ts`, `lib/note-learning*.ts`, `lib/actions/notes.ts`, `components/people/WriteUp.tsx` |
+| Appointments that log themselves | `lib/auto-log.ts`, `lib/actions/day.ts` |
+| Sign-in alerts, team sign-in code | `lib/sign-in-alerts.ts`, `lib/device-name.ts`, `lib/session.ts`, `lib/current-user.ts` |
+| Security page and selling points | `app/security/page.tsx`, `components/marketing/v2/SecurityPromise.tsx`, `components/marketing/landing/Shell.tsx` |
+| Speed (recent people, name search) | `lib/actions/people.ts` (`recentPeopleNames`, `findPeopleNames`, `listPeopleNames`), `components/people/PersonPicker.tsx` |
+| Offline screen, AI billing alert | `components/OfflineReady.tsx`, `public/sw.js`, `public/offline.html`, `lib/ai/credit-alert.ts` |
 | Owner command center | `app/(app)/owner/*`, `lib/events.ts`, `lib/funnel-stats.ts` |
 | Design system | `docs/DESIGN.md`, `app/globals.css` |
 | Rules for building | `CLAUDE.md` |
-| Database tests | `scripts/db-tests/*` (exits, forms, workflows, reports, backups, member rules, organization export) |
-
-## Security page and sign-in protection (Dec 2, 2026)
-- Public `/security` page ("Security" in the landing navbar and footer, plus a trust row of five true facts with line icons at the bottom of every landing page): how data is protected, sign-in protection, what Admins control, FAQ. Only true claims; no certifications we don't hold.
-- New sign-in alerts: signing in on a browser the account hasn't used before emails the owner the device ("Chrome on Windows") and time, with a link to sign out everywhere. First device never alerts; max 5 a day.
-- Team-wide sign-in code: Admins can require everyone to use a sign-in code (Settings → Organization, off by default); anyone without one is taken to set it up before using the app.
-- Security as a selling point: a security section before pricing on the homepage and every audience page (wording per audience, linking to `/security`), "Encrypted, never sold" in each hero's fine print, and a reassurance line under the sign-up button.
+| Database tests | `scripts/db-tests/*` (exits, forms, workflows, reports, backups, member rules, organization export, auto-log, calendar invites, note learning, smart features, sign-in security, people names, and more) |
