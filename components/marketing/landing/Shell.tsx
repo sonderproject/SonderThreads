@@ -1,10 +1,23 @@
 import Link from "next/link";
+import { CreditCard, Download, EyeOff, Lock, ShieldCheck } from "lucide-react";
 import { CampaignLinks } from "@/components/landing/CampaignLinks";
 import { LegalLinks } from "@/components/legal/LegalPage";
 import { ALL_SEO_PAGES } from "@/lib/seo-pages";
 import { LANDING_LINKS, type LandingKey } from "@/lib/landing";
 import { SITE_URL } from "@/lib/site";
 import { MarketingAnalytics, TrackedLink } from "./Track";
+
+/**
+ * Trust row at the bottom of every landing page (Dec 2, 2026). Our own line icons, never third-party seals:
+ * each line must be true in the code today (see /security). No HIPAA, SOC 2 or "certified" claims.
+ */
+const TRUST = [
+  { icon: Lock, label: "Encrypted" },
+  { icon: CreditCard, label: "Payments by Stripe" },
+  { icon: EyeOff, label: "Never sold or used for ads" },
+  { icon: ShieldCheck, label: "Protected sign-in" },
+  { icon: Download, label: "Your data, always exportable" },
+];
 
 /**
  * Header, footer and structured data for an audience landing page, matching the
@@ -118,6 +131,18 @@ export function LandingShell({
       </main>
 
       <footer className="border-t border-border">
+        <Link
+          href="/security"
+          aria-label="How Surfdesk keeps your data safe"
+          className="group mx-auto flex max-w-6xl flex-wrap items-center justify-center gap-x-6 gap-y-3 border-b border-border-subtle px-4 py-6 text-xs text-text-muted sm:px-8"
+        >
+          {TRUST.map(({ icon: Icon, label }) => (
+            <span key={label} className="inline-flex items-center gap-1.5 transition-colors group-hover:text-text">
+              <Icon className="h-3.5 w-3.5 text-accent" strokeWidth={1.75} aria-hidden />
+              {label}
+            </span>
+          ))}
+        </Link>
         <div className="pb-safe-5 mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-8 sm:px-8">
           <p className="text-xs text-text-muted">
             © {new Date().getFullYear()}{" "}

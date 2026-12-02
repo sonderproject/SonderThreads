@@ -413,6 +413,6 @@ Private to the owner (see Security). Counts only, never client records.
 | Database tests | `scripts/db-tests/*` (exits, forms, workflows, reports, backups, member rules, organization export) |
 
 ## Security page and sign-in protection (Dec 2, 2026)
-- Public `/security` page ("Security" in the landing navbar and footer): how data is protected, sign-in protection, what Admins control, FAQ. Only true claims; no certifications we don't hold.
+- Public `/security` page ("Security" in the landing navbar and footer, plus a trust row of five true facts with line icons at the bottom of every landing page): how data is protected, sign-in protection, what Admins control, FAQ. Only true claims; no certifications we don't hold.
 - New sign-in alerts: signing in on a browser the account hasn't used before emails the owner the device ("Chrome on Windows") and time, with a link to sign out everywhere. First device never alerts; max 5 a day.
 - Team-wide sign-in code: Admins can require everyone to use a sign-in code (Settings → Organization, off by default); anyone without one is taken to set it up before using the app.
