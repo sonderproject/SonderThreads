@@ -32,13 +32,33 @@ const nextConfig = {
   },
   // Browser security headers on every response.
   async headers() {
+    // Content-Security-Policy (Dec 2, 2026): the browser only runs scripts, frames and connections from our own
+    // site plus the two services the pages need (Cloudflare's bot check, Vercel's visitor stats). Next.js puts
+    // small inline scripts in every page, so 'unsafe-inline' stays; outside scripts, plugins and <base> tricks are blocked.
+    const dev = process.env.NODE_ENV !== "production";
+    const csp = [
+      "default-src 'self'",
+      `script-src 'self' 'unsafe-inline' https://challenges.cloudflare.com https://va.vercel-scripts.com${dev ? " 'unsafe-eval'" : ""}`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self' data:",
+      `connect-src 'self' https://challenges.cloudflare.com https://va.vercel-scripts.com https://vitals.vercel-insights.com${dev ? " ws: wss:" : ""}`,
+      "frame-src https://challenges.cloudflare.com",
+      "media-src 'self' blob: data:",
+      "worker-src 'self' blob:",
+      "manifest-src 'self'",
+      "object-src 'none'",
+      "base-uri 'self'",
+      "frame-ancestors 'none'",
+      ...(dev ? [] : ["upgrade-insecure-requests"]),
+    ].join("; ");
     return [
       {
         source: "/:path*",
         headers: [
           // No other site may show this app inside a frame (clickjacking).
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'" },
+          { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           // Microphone for voice notes on this site only; no camera or location access.

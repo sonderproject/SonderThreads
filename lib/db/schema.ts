@@ -2276,4 +2276,19 @@ alter table appointment_outcomes add column if not exists auto_logged boolean no
 -- job title for the letter's signature (remembered after the first letter).
 alter table people add column if not exists goal text check (length(goal) <= 200);
 alter table users add column if not exists job_title text check (length(job_title) <= 80);
+
+-- Dec 2, 2026 (Supabase security scan): our database functions are run by triggers and the server only, never
+-- through Supabase's public API. Take away the API roles' right to call them directly.
+do $$
+declare f text;
+begin
+  foreach f in array array['org_trial_limited(uuid)', 'people_trial_cap()', 'form_submissions_trial_cap()',
+    'person_programs_same_org()', 'check_ins_program()', 'people_leave_programs()', 'customer_referrals_same_org()',
+    'referral_advocates_same_org()', 'check_ins_referral_reward()'] loop
+    if to_regprocedure(f) is null then continue; end if;
+    execute format('revoke all on function %s from public', f);
+    if exists (select 1 from pg_roles where rolname = 'anon') then execute format('revoke all on function %s from anon', f); end if;
+    if exists (select 1 from pg_roles where rolname = 'authenticated') then execute format('revoke all on function %s from authenticated', f); end if;
+  end loop;
+end $$;
 `;

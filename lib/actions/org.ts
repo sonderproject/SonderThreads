@@ -262,6 +262,15 @@ export async function setOrgKind(formData: FormData): Promise<void> {
   redirect("/organization?saved=kind#type");
 }
 
+/** Writes an Admin's change to a security switch to the organization's activity log (Team → Activity log). */
+async function logSettingChange(orgId: string, userId: string, changes: string[]): Promise<void> {
+  if (!changes.length) return;
+  await query(
+    `insert into audit_log (org_id, actor_id, action, table_name, fields) values ($1, $2, 'setting', 'organization_settings', $3)`,
+    [orgId, userId, changes],
+  ).catch((err) => console.error("[org] couldn't log setting change", err instanceof Error ? err.message : err));
+}
+
 /**
  * Admin: what Members may do with data (lib/member-policy.ts). Both default OFF.
  * Changed by the server after requireAdmin(), like the organization type.
@@ -270,10 +279,16 @@ export async function setMemberDataRules(formData: FormData): Promise<void> {
   const { userId, orgId } = await requireAdmin();
   const canExport = formData.get("members_can_export") === "on";
   const canPrivate = formData.get("members_can_keep_private") === "on";
+  const before = await queryOne<{ members_can_export: boolean; members_can_keep_private: boolean }>(
+    `select members_can_export, members_can_keep_private from organizations where id = $1`, [orgId]);
   await query(
     `update organizations set members_can_export = $1, members_can_keep_private = $2, updated_at = now() where id = $3`,
     [canExport, canPrivate, orgId],
   );
+  await logSettingChange(orgId, userId, [
+    ...(before && before.members_can_export !== canExport ? [`Members can download data: ${canExport ? "on" : "off"}`] : []),
+    ...(before && before.members_can_keep_private !== canPrivate ? [`Members can keep private contacts: ${canPrivate ? "on" : "off"}`] : []),
+  ]);
   await logEvent("org.member_rules", "Member data rules changed", { meta: { org: orgId, by: userId, export: canExport, private: canPrivate } }).catch(() => undefined);
   revalidatePath("/", "layout");
   redirect("/organization?saved=member-rules#member-data");
@@ -523,18 +538,20 @@ export async function saveNotePhrases(formData: FormData): Promise<void> {
 
 /** Settings → Organization: whether the team's notes, commands and voice may go to an AI provider (Admins). */
 export async function saveSmartFeatures(formData: FormData): Promise<void> {
-  const { orgId } = await requireAdmin();
+  const { userId, orgId } = await requireAdmin();
   const on = formData.get("smart_features") === "on";
-  await query(`update organizations set smart_features = $2, updated_at = now() where id = $1`, [orgId, on]);
+  const changed = await queryOne(`update organizations set smart_features = $2, updated_at = now() where id = $1 and smart_features is distinct from $2 returning id`, [orgId, on]);
+  if (changed) await logSettingChange(orgId, userId, [`Smart features: ${on ? "on" : "off"}`]);
   revalidatePath("/", "layout");
   redirect("/settings/organization?saved=smart-features#smart-features");
 }
 
 /** Settings → Organization: every teammate must use a sign-in code (Admins). Enforced in app/(app)/layout.tsx. */
 export async function saveRequireSignInCode(formData: FormData): Promise<void> {
-  const { orgId } = await requireAdmin();
+  const { userId, orgId } = await requireAdmin();
   const on = formData.get("require_sign_in_code") === "on";
-  await query(`update organizations set require_sign_in_code = $2, updated_at = now() where id = $1`, [orgId, on]);
+  const changed = await queryOne(`update organizations set require_sign_in_code = $2, updated_at = now() where id = $1 and require_sign_in_code is distinct from $2 returning id`, [orgId, on]);
+  if (changed) await logSettingChange(orgId, userId, [`Sign-in code for everyone: ${on ? "required" : "not required"}`]);
   revalidatePath("/", "layout");
   redirect("/settings/organization?saved=team-sign-in-code#team-sign-in-code");
 }

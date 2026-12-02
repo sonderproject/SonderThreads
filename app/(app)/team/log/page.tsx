@@ -26,6 +26,7 @@ const WHAT: Record<string, string> = {
   programs: "program",
   person_programs: "client's program",
   person_outcomes: "outcome",
+  organization_settings: "security setting",
 };
 const VERB: Record<string, string> = {
   create: "added a",
@@ -36,6 +37,7 @@ const VERB: Record<string, string> = {
   view: "viewed the",
   mention: "tagged the",
   export: "downloaded",
+  setting: "changed a",
 };
 
 /** Admins: who did what to the organization's client records, newest first. */
@@ -65,7 +67,7 @@ export default async function AuditLogPage() {
         </Link>
         <h1 className="page-title">Activity log</h1>
         <p className="text-sm text-text-muted">
-          Who added, changed, deleted, reassigned or viewed {viewer.orgName}&apos;s client records. The latest 300 entries.
+          Who added, changed, deleted, reassigned or viewed {viewer.orgName}&apos;s client records, and who changed its security settings. The latest 300 entries.
           Personal records are never logged.
         </p>
       </div>
@@ -94,7 +96,7 @@ export default async function AuditLogPage() {
                   <span className="text-text-muted"> (changed who can see it)</span>
                 ) : e.action === "export" && e.fields?.length ? (
                   <span className="text-text-muted"> ({e.fields.join(", ").replaceAll("_", " ")})</span>
-                ) : e.action === "update" && e.fields?.length ? (
+                ) : (e.action === "update" || e.action === "setting") && e.fields?.length ? (
                   <span className="text-text-muted"> ({e.fields.join(", ").replaceAll("_", " ")})</span>
                 ) : null}
               </p>
