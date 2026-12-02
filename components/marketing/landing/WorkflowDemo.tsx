@@ -49,8 +49,8 @@ export function WorkflowDemo({ page, steps, interval = 3800 }: { page: string; s
 
   const step = steps[active];
   return (
-    <div ref={root} className="grid gap-6 lg:grid-cols-[1fr_1.15fr] lg:items-start">
-      <ol className="order-2 space-y-2 lg:order-1">
+    <div ref={root} className="grid grid-cols-1 gap-6 lg:grid-cols-[1fr_1.15fr] lg:items-start">
+      <ol className="order-2 min-w-0 space-y-2 lg:order-1">
         {steps.map((s, i) => {
           const on = i === active;
           return (

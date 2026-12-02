@@ -191,7 +191,7 @@ export default function IndividualsPage() {
       </Section>
 
       <Section n="06" marker="What's inside" title="Everything you need to stay on top of things.">
-        <div className="grid gap-4 lg:grid-cols-4">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-4">
           {[
             {
               title: "Shopping list",

@@ -61,8 +61,8 @@ export function Hero({
   aside: React.ReactNode;
 }) {
   return (
-    <section className="grid gap-10 py-14 sm:py-20 lg:grid-cols-[1.3fr_1fr] lg:items-center">
-      <div className="space-y-6">
+    <section className="grid grid-cols-1 gap-10 py-14 sm:py-20 lg:grid-cols-[1.3fr_1fr] lg:items-center">
+      <div className="min-w-0 space-y-6">
         <Marker n="01">{eyebrow}</Marker>
         <h1 className="font-display text-4xl font-light leading-[1.05] tracking-[-0.02em] sm:text-5xl lg:text-[3.15rem]">
           {lead} <span className="block text-accent">{accent}</span>
