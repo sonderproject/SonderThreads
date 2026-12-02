@@ -35,6 +35,7 @@ export async function sendEmail(params: {
   attachments?: { filename: string; content: Buffer; contentType?: string }[];
   privateContent?: boolean;
   idempotencyKey?: string;
+  headers?: Record<string, string>;
 }): Promise<void> {
   const apiKey = process.env.RESEND_API_KEY;
   const from = process.env.EMAIL_FROM;
@@ -61,6 +62,7 @@ export async function sendEmail(params: {
       text: params.text,
       ...(params.html ? { html: params.html } : {}),
       ...(params.replyTo ? { reply_to: params.replyTo } : {}),
+      ...(params.headers ? { headers: params.headers } : {}),
       ...(params.attachments?.length ? { attachments: params.attachments.map((a) => ({ filename: a.filename, content: a.content.toString("base64"), ...(a.contentType ? { content_type: a.contentType } : {}) })) } : {}),
     }),
   });

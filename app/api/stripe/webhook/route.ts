@@ -1,6 +1,6 @@
 import { heartbeat } from "@/lib/heartbeat";
 import { NextResponse } from "next/server";
-import { sendPaymentFailedEmail } from "@/lib/lifecycle";
+import { sendPaymentFailedEmail, sendSubscriptionStartedEmail } from "@/lib/lifecycle";
 import type Stripe from "stripe";
 import { enforceOneTrialPerCard, saveSubscription, stripe } from "@/lib/billing";
 import { alertOwner, logEvent } from "@/lib/events";
@@ -80,6 +80,7 @@ async function notifySubscription(s: Stripe, event: Stripe.Event) {
     const trial = sub.status === "trialing";
     await logEvent("billing.subscribed", `${trial ? "Started a free trial" : "Subscribed"} (${plan})`, { email, meta: { subscription: sub.id } });
     await alertOwner(trial ? "New free trial" : "New paying customer", [`${who} ${trial ? "started a free trial" : "subscribed"} on the ${plan} plan.`], { key: `sub:${sub.id}` });
+    await sendSubscriptionStartedEmail(sub).catch((err) => console.error("[stripe webhook] subscription email", err));
   } else if (event.type === "customer.subscription.updated" && prev.status === "trialing" && sub.status === "active") {
     await logEvent("billing.converted", `Trial turned into a paid subscription (${plan})`, { email, meta: { subscription: sub.id } });
     await alertOwner("A trial just converted", [`${who}'s free trial ended and their first payment went through.`], { key: `paid:${sub.id}` });

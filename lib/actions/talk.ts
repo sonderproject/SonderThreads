@@ -1,5 +1,6 @@
 "use server";
 
+import { createHash } from "crypto";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { queryOne } from "@/lib/db/client";
@@ -36,7 +37,9 @@ export async function requestTalk(formData: FormData): Promise<void> {
   if (!org) back("org");
 
   const h = await headers();
-  const ip = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+  const rawIp = (h.get("x-forwarded-for") ?? "").split(",")[0].trim() || h.get("x-real-ip") || "unknown";
+  // Only a hash is kept: enough to rate-limit, never the address itself.
+  const ip = createHash("sha256").update(`talk:${rawIp}`).digest("hex").slice(0, 32);
   const recent = await queryOne<{ n: number }>(
     `select count(*)::int as n from app_events
       where kind = 'support.message' and meta->>'topic' = 'Talk to us' and meta->>'ip' = $1 and created_at > now() - interval '1 hour'`,

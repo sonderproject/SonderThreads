@@ -69,7 +69,7 @@ function compose(opts: {
   lines: string[];
   cta?: { label: string; path: string };
   unsubscribe?: boolean;
-}): { to: string; subject: string; text: string; html: string } {
+}): { to: string; subject: string; text: string; html: string; headers?: Record<string, string> } {
   const cta = opts.cta ? { label: opts.cta.label, url: `${appUrl()}${opts.cta.path}` } : null;
   const greet = `Hi ${firstName(opts.to)},`;
   const sign = "Dante, founder of Surfdesk";
@@ -98,7 +98,9 @@ ${p(sign)}
 ${unsub ? `<p style="margin:18px 0 0;color:#6b6b66;font-size:12px"><a href="${escapeHtml(unsub)}" style="color:#6b6b66">Unsubscribe from tips</a></p>` : ""}
 ${postalAddress() ? `<p style="margin:6px 0 0;color:#6b6b66;font-size:12px">Sonder Project, ${escapeHtml(postalAddress()!)}</p>` : ""}
 </div>`;
-  return { to: opts.to.email, subject: opts.subject, text, html };
+  // One-click unsubscribe in the mail app itself (RFC 8058; Gmail and Yahoo expect it).
+  const headers = unsub ? { "List-Unsubscribe": `<${unsub}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" } : undefined;
+  return { to: opts.to.email, subject: opts.subject, text, html, headers };
 }
 
 async function send(r: Recipient, kind: string, ref: string, mail: ReturnType<typeof compose>): Promise<boolean> {
@@ -392,5 +394,48 @@ export async function sendPaymentFailedEmail(invoiceId: string, customerId: stri
       cta: { label: "Update your card", path: "/billing" },
     });
     await send(r, "payment_failed", invoiceId, mail);
+  }
+}
+
+/**
+ * Stripe webhook: a subscription (or card trial) just started. California's auto-renewal law
+ * requires an acknowledgment the customer can keep: the renewal terms, the price, and how to cancel.
+ * One email per subscription to the people who pay.
+ */
+export async function sendSubscriptionStartedEmail(sub: {
+  id: string;
+  customer: string | { id: string };
+  status: string;
+  trial_end: number | null;
+  items: { data: { quantity?: number | null; price: { unit_amount: number | null } }[] };
+}): Promise<void> {
+  const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
+  const acct = await queryOne<{ user_id: string | null; org_id: string | null }>(
+    `select user_id, org_id from billing_accounts where stripe_customer_id = $1`,
+    [customerId],
+  );
+  if (!acct) return;
+  const cents = sub.items.data.reduce((t, i) => t + (i.price.unit_amount ?? 0) * (i.quantity ?? 1), 0);
+  const trialEnd = sub.status === "trialing" && sub.trial_end ? fmtDay(new Date(sub.trial_end * 1000)) : null;
+  const people = await query<Who>(
+    acct.org_id ? `${WHO} where m.org_id = $1 and m.role = 'admin'` : `${WHO} where u.id = $1`,
+    [acct.org_id ?? acct.user_id],
+  );
+  for (const r of people) {
+    if (skip(r)) continue;
+    const mail = compose({
+      to: r,
+      subject: "Your Surfdesk subscription: the details",
+      lines: [
+        trialEnd
+          ? `Your free trial${r.org_name ? ` for ${r.org_name}` : ""} runs until ${trialEnd}. Nothing is charged before then.`
+          : `Thanks for subscribing${r.org_name ? ` for ${r.org_name}` : ""}.`,
+        `Your plan renews automatically every month at ${formatCents(cents)} (plus any tax, after any first-month discount) until you cancel.`,
+        `Cancel any time in Billing; you keep access until the end of the period you paid for.${trialEnd ? ` Cancel before ${trialEnd} and you won't be charged at all.` : ""}`,
+        "Keep this email for your records.",
+      ],
+      cta: { label: "Manage your subscription", path: "/billing" },
+    });
+    await send(r, "subscription_started", sub.id, mail);
   }
 }
