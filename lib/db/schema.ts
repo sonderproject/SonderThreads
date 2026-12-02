@@ -1933,7 +1933,7 @@ alter table check_ins add column if not exists paid_at timestamptz;
 alter table check_ins add column if not exists paid_cents int check (paid_cents is null or paid_cents >= 0);
 create unique index if not exists check_ins_payment_link_idx on check_ins (payment_link_id) where payment_link_id is not null;
 
--- Surfdesk Referrals (Nov 30, 2026; lib/referrals-program.ts). A business's or nonprofit's customers
+-- Surfdesk Referrals (Nov 30, 2026). Removed from the app Dec 2, 2026 (code deleted, tables and data kept). A business's or nonprofit's customers
 -- send friends through a public link (/r/<org_code>) or a personal advocate link (/r/<org_code>/<token>).
 -- Separate from partner-agency referrals (the referrals table, /refer/<code>). One program per
 -- organization. Free tier: 1 program, 10 referrals a calendar month, badge always on; Business adds

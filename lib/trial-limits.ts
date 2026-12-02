@@ -4,7 +4,7 @@
  * form_submissions_trial_cap in lib/db/schema.ts); keep them in step.
  */
 export const ORG_TRIAL_PEOPLE_LIMIT = 25;
-/** Trial dates and lengths (lib/billing.ts decides access with them; lib/org-plan.ts reads them for referrals). */
+/** Trial dates and lengths (lib/billing.ts decides access with them). */
 export const ORG_TRIAL_DAYS = 14;
 export const ORG_CARD_TRIALS_FROM = new Date("2026-11-12T09:00:00Z");
 export const ORG_NO_CARD_FROM = new Date("2026-11-30T12:00:00Z");

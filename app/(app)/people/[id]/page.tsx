@@ -1,9 +1,5 @@
 import { query, queryOne } from "@/lib/db/client";
 import { Avatar } from "@/components/ui/Avatar";
-import { PersonReferralCard } from "@/components/people/PersonReferralCard";
-import { REFERRAL_STATUSES } from "@/lib/referrals-program";
-import { orgPlan } from "@/lib/org-plan";
-import { appUrl } from "@/lib/email";
 import { canSendPaymentLinks } from "@/lib/payments";
 import Link from "next/link";
 import { getMemberPolicy } from "@/lib/member-policy";
@@ -125,36 +121,6 @@ export default async function PersonProfilePage({
     ? await queryOne<{ name: string | null; email: string; phone: string | null; job_title: string | null }>(`select name, email, phone, job_title from users where id = $1`, [me])
     : null;
   const paymentLinks = await canSendPaymentLinks();
-  // Surfdesk Referrals: this client's personal link, the friends they sent, and who referred them (organization clients).
-  const referralCard =
-    person.org_id && membership?.active
-      ? await (async () => {
-          const [plan, adv, sent, by, program] = await Promise.all([
-            orgPlan(membership.orgId),
-            queryOne<{ advocate_token: string }>(`select advocate_token from referral_advocates where person_id = $1 and org_id = $2`, [person.id, membership.orgId]),
-            query<{ id: string; first_name: string; last_name: string | null; status: string; created_at: string }>(
-              `select id, first_name, last_name, status, created_at from customer_referrals where advocate_person_id = $1 and org_id = $2 order by created_at desc limit 50`,
-              [person.id, membership.orgId],
-            ),
-            queryOne<{ name: string | null; advocate_id: string | null }>(
-              `select coalesce(a.display_name, c.referrer_name) as name, c.advocate_person_id as advocate_id
-                 from customer_referrals c left join people a on a.id = c.advocate_person_id
-                where c.referred_person_id = $1 and c.org_id = $2 order by c.created_at desc limit 1`,
-              [person.id, membership.orgId],
-            ),
-            queryOne<{ org_code: string }>(`select org_code from referral_programs where org_id = $1`, [membership.orgId]),
-          ]);
-          return {
-            business: plan === "business",
-            url: adv && program ? `${appUrl()}/r/${program.org_code}/${adv.advocate_token}` : null,
-            sent: sent.map((r) => {
-              const st = REFERRAL_STATUSES.find((x) => x.value === r.status)!;
-              return { id: r.id, name: [r.first_name, r.last_name].filter(Boolean).join(" "), status: r.status, statusLabel: st.label, tone: st.tone, when: shortDate(r.created_at, tz) };
-            }),
-            referredBy: by?.name ? { name: by.name, personId: by.advocate_id } : null,
-          };
-        })()
-      : null;
   const canTagPrograms = Boolean(membership?.active && (membership.role !== "case_manager" || person.user_id === me));
 
   const openTasks = tasks.filter((t) => !t.completed);
@@ -309,18 +275,6 @@ export default async function PersonProfilePage({
           )}
         </div>
 </Section>
-
-      {referralCard && (
-        <PersonReferralCard
-          personId={person.id}
-          existingUrl={referralCard.url}
-          canLink={canTagPrograms}
-          business={referralCard.business}
-          canRedeem={membership?.role !== "case_manager"}
-          sent={referralCard.sent}
-          referredBy={referralCard.referredBy}
-        />
-      )}
 
       <Section title="Summary">
         <p className="card px-3 py-2.5 text-sm text-text-muted">{person.summary ?? "No summary yet."}</p>

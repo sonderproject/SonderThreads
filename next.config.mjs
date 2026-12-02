@@ -28,6 +28,10 @@ const nextConfig = {
       { source: "/for/small-business", destination: "/business", permanent: true },
       // Preview address of the homepage before it went live (Nov 23, 2026).
       { source: "/welcome-v2", destination: "/", permanent: true },
+      // Surfdesk Referrals (customer rewards) removed Dec 2, 2026; partner referrals live at /referrals.
+      { source: "/referral-program", destination: "/", permanent: true },
+      { source: "/r/:path*", destination: "/", permanent: false },
+      { source: "/referrals/partners", destination: "/referrals", permanent: true },
     ];
   },
   // Browser security headers on every response.

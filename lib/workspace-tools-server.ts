@@ -8,9 +8,7 @@ export async function workspaceTools(userId: string, orgId: string): Promise<{ p
             exists (select 1 from forms where org_id = $2) as forms,
             exists (select 1 from workflows where org_id = $2) as automations,
             (select count(*) from memberships where org_id = $2 and active) > 1 as messages,
-            (exists (select 1 from customer_referrals where org_id = $2)
-             or exists (select 1 from referral_advocates where org_id = $2)
-             or exists (select 1 from referrals where org_id = $2)) as referrals`,
+            exists (select 1 from referrals where org_id = $2) as referrals`,
     [userId, orgId],
   );
   return {

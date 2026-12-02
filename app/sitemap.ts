@@ -19,7 +19,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
     },
     { url: `${SITE_URL}/features`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${SITE_URL}/security`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.6 },
-    { url: `${SITE_URL}/referral-program`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.8 },
     { url: `${SITE_URL}/talk`, lastModified: new Date(), changeFrequency: "monthly" as const, priority: 0.6 },
     ...LANDING_LINKS.map((p) => ({
       url: `${SITE_URL}${p.path}`,

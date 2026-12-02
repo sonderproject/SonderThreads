@@ -1,363 +1,330 @@
 import Link from "next/link";
-import QRCode from "qrcode";
+import { loadReferralSettings } from "@/lib/referral-settings";
+import { formatSlot } from "@/lib/referral-slots";
 import { notFound } from "next/navigation";
-import { query } from "@/lib/db/client";
 import { getMembership } from "@/lib/org";
-import { orgPlan } from "@/lib/org-plan";
-import { appUrl } from "@/lib/email";
 import { getTimeZone } from "@/lib/timezone";
 import { shortDate } from "@/lib/team";
-import { getTerms } from "@/lib/terms-server";
-import { countNewReferrals } from "@/lib/referrals";
-import { REFERRAL_LIMITS, REFERRAL_STATUSES, ensureProgram, monthCount, type ReferralStatus } from "@/lib/referrals-program";
-import { acceptFriendReferral, declineFriendReferral, markRewardEarned, markRewardRedeemed, saveReferralProgram } from "@/lib/actions/friend-referrals";
-import { ReferralsTabs } from "@/components/referrals/ReferralsTabs";
-import { CrmSync } from "@/components/referrals/CrmSync";
-import { CopyText } from "@/components/org/CopyText";
-import { OfferFromLanding } from "@/components/referrals/OfferFromLanding";
-
-export const dynamic = "force-dynamic";
+import {
+  STATUS_LABELS,
+  findLikelyMatches,
+  formatDob,
+  listReferralDepartments,
+  listReferrals,
+  type ReferralRow,
+} from "@/lib/referrals";
+import { acceptReferral, declineReferral, matchReferral } from "@/lib/actions/referrals";
 
 const SAVED: Record<string, string> = {
-  accepted: "Accepted and in People.",
-  declined: "Declined. It stays in the list.",
-  earned: "Reward earned.",
-  redeemed: "Reward marked redeemed.",
-  program: "Saved.",
+  accepted: "Accepted. The client was added to the organization.",
+  matched: "Added to the existing client.",
+  declined: "Declined. It stays in the log.",
 };
 const ERRORS: Record<string, string> = {
   gone: "That referral was already handled.",
-  role: "Only Admins and Managers can change the program.",
-  code: "Use 3–40 lowercase letters, numbers or dashes for the link name.",
-  "code-taken": "That link name is taken. Try another.",
-  "people-limit": "Your free trial's 25-person limit is reached. Add a card in Billing to add more people.",
+  match: "That client couldn't be found.",
 };
+const STATUS_TONE: Record<string, string> = { new: "tag-e", accepted: "tag-n", matched: "tag-v", declined: "tag-u" };
 
 const btn = "rounded-full border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg-hover";
-const primary = "rounded-full bg-accent px-3 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim";
 
-type Row = {
-  id: string;
-  first_name: string;
-  last_name: string | null;
-  email: string | null;
-  phone: string | null;
-  note: string | null;
-  status: ReferralStatus;
-  source: string;
-  referrer_name: string | null;
-  referrer_contact: string | null;
-  advocate_id: string | null;
-  advocate_name: string | null;
-  referred_person_id: string | null;
-  created_at: string;
-  reward_earned_at: string | null;
-  reward_redeemed_at: string | null;
-};
+function timeOf(v: string, timeZone: string): string {
+  return new Date(v).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone });
+}
 
-/**
- * Surfdesk Referrals: friends sent by clients (Pipeline & rewards, Program & share, CRM sync), and
- * partner referrals on their own tab. Admins and Managers. Works on the free tier too.
- */
+/** Admins: referrals from partners (other agencies, /refer/<code>): new ones to accept (Inbox) and every one ever sent (Log). */
 export default async function ReferralsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tab?: string; status?: string; saved?: string; error?: string; person?: string }>;
+  searchParams: Promise<{ tab?: string; dept?: string; from?: string; to?: string; service?: string; saved?: string; error?: string; person?: string }>;
 }) {
   const m = await getMembership();
-  if (!m?.active || m.role === "case_manager") notFound();
-  const isAdmin = m.role === "admin";
+  if (!m?.active || m.role !== "admin") notFound();
   const sp = await searchParams;
-  const tab = sp.tab === "program" ? "program" : sp.tab === "crm" && isAdmin ? "crm" : "pipeline";
-  const [program, plan, used, tz, terms, partners] = await Promise.all([
-    ensureProgram(m.orgId, m.orgName, m.orgKind),
-    orgPlan(m.orgId),
-    monthCount(m.orgId),
-    getTimeZone(),
-    getTerms(),
-    isAdmin ? countNewReferrals(m.orgId).catch(() => 0) : Promise.resolve(0),
+  const tab = sp.tab === "log" ? "log" : "inbox";
+  const tz = await getTimeZone();
+  const filters = { dept: sp.dept || null, from: sp.from || null, to: sp.to || null, service: sp.service || null };
+  const refSettings = await loadReferralSettings(m.orgId);
+  const apptTz = refSettings.tz;
+
+  const [waiting, log, departments] = await Promise.all([
+    listReferrals(m.orgId, {}, "new"),
+    tab === "log" ? listReferrals(m.orgId, filters) : Promise.resolve([] as ReferralRow[]),
+    tab === "log" ? listReferralDepartments(m.orgId) : Promise.resolve([] as string[]),
   ]);
-  const business = plan === "business";
-  const link = `${appUrl()}/r/${program.orgCode}`;
-  const status = REFERRAL_STATUSES.some((s) => s.value === sp.status) ? (sp.status as ReferralStatus) : null;
-  const rows =
-    tab === "pipeline"
-      ? await query<Row>(
-          `select c.id, c.first_name, c.last_name, c.email, c.phone, c.note, c.status, c.source, c.referrer_name, c.referrer_contact,
-                  c.advocate_person_id as advocate_id, a.display_name as advocate_name, c.referred_person_id,
-                  c.created_at, c.reward_earned_at, c.reward_redeemed_at
-             from customer_referrals c left join people a on a.id = c.advocate_person_id and a.deleted_at is null
-            where c.org_id = $1 ${status ? "and c.status = $2" : ""}
-            order by c.created_at desc limit 300`,
-          status ? [m.orgId, status] : [m.orgId],
-        )
-      : [];
-  const submittedCount = tab === "pipeline" ? rows.filter((r) => r.status === "submitted").length : 0;
-  const [qrSvg, qrPng] =
-    tab === "program"
-      ? await Promise.all([
-          QRCode.toString(link, { type: "svg", margin: 1, errorCorrectionLevel: "M", color: { dark: "#0b1220", light: "#ffffff" } }),
-          QRCode.toDataURL(link, { margin: 2, width: 1200, errorCorrectionLevel: "M", color: { dark: "#0b1220", light: "#ffffff" } }),
-        ])
-      : ["", ""];
-  const embed = `<a href="${link}" data-surfdesk-referral>Refer a friend</a>\n<script src="${appUrl()}/embed/referral.js" async></script>`;
+  const matches = tab === "inbox" ? await Promise.all(waiting.map((r) => findLikelyMatches(m.orgId, r))) : [];
+
+  const byDept = new Map<string, number>();
+  for (const r of log) {
+    const k = r.referrer_department.trim();
+    const key = [...byDept.keys()].find((x) => x.toLowerCase() === k.toLowerCase()) ?? k;
+    byDept.set(key, (byDept.get(key) ?? 0) + 1);
+  }
+  const becameClients = log.filter((r) => r.status === "accepted" || r.status === "matched").length;
+  const qs = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
 
   return (
     <div className="space-y-6">
-      <ReferralsTabs current={tab} orgName={m.orgName} isAdmin={isAdmin} counts={{ pipeline: submittedCount || undefined, partners: partners || undefined }} />
-
-      {!business && (
-        <p className="flag text-sm">
-          Free plan: {Math.min(used, REFERRAL_LIMITS.freePerMonth)} of {REFERRAL_LIMITS.freePerMonth} referrals this month
-          {used >= REFERRAL_LIMITS.freePerMonth ? ". New referrals are paused until next month" : ""}.{" "}
-          {isAdmin ? (
-            <Link href="/billing" className="underline">
-              Upgrade to Business
-            </Link>
-          ) : (
-            "Business"
-          )}{" "}
-          for unlimited referrals, personal client links and CRM sync.
+      <div className="space-y-1">
+        <p className="eyebrow text-text-faint">{m.orgName}</p>
+        <h1 className="page-title">Referrals</h1>
+        <p className="text-sm text-text-muted">
+          Clients sent to you by other agencies and partners through your referral link.{" "}
+          <Link href="/organization#referrals" className="text-accent hover:underline">
+            Get the link →
+          </Link>
         </p>
-      )}
+      </div>
+
+      <div className="inline-flex rounded-full border border-border bg-bg-raised p-0.5 text-sm" role="group" aria-label="Referrals view">
+        <Link
+          href="/referrals"
+          aria-pressed={tab === "inbox"}
+          className={`rounded-full px-4 py-1.5 font-medium ${tab === "inbox" ? "bg-accent text-bg" : "text-text-muted hover:text-text"}`}
+        >
+          Inbox{waiting.length > 0 && ` (${waiting.length})`}
+        </Link>
+        <Link
+          href="/referrals?tab=log"
+          aria-pressed={tab === "log"}
+          className={`rounded-full px-4 py-1.5 font-medium ${tab === "log" ? "bg-accent text-bg" : "text-text-muted hover:text-text"}`}
+        >
+          Log
+        </Link>
+      </div>
+
+      {sp.error && ERRORS[sp.error] && <p className="flag text-sm">{ERRORS[sp.error]}</p>}
       {sp.saved && SAVED[sp.saved] && (
-        <p role="status" className="rounded-xl bg-accent-soft p-3 text-sm text-accent">
+        <p className="text-sm text-accent">
           {SAVED[sp.saved]}{" "}
           {sp.person && (
             <Link href={`/people/${sp.person}`} className="underline">
-              Open their profile
+              Open client
             </Link>
           )}
         </p>
       )}
-      {sp.error && ERRORS[sp.error] && <p className="flag text-sm">{ERRORS[sp.error]}</p>}
 
-      {tab === "pipeline" && (
-        <div className="space-y-4">
-          <nav aria-label="Filter by status" className="flex flex-wrap gap-1.5 text-sm">
-            <Link href="/referrals" aria-current={!status ? "page" : undefined} className={`rounded-full border px-3 py-1 ${!status ? "border-accent bg-accent-soft text-accent" : "border-border text-text-muted hover:text-text"}`}>
-              All
-            </Link>
-            {REFERRAL_STATUSES.map((s) => (
-              <Link
-                key={s.value}
-                href={`/referrals?status=${s.value}`}
-                aria-current={status === s.value ? "page" : undefined}
-                className={`rounded-full border px-3 py-1 ${status === s.value ? "border-accent bg-accent-soft text-accent" : "border-border text-text-muted hover:text-text"}`}
-              >
-                {s.label}
-              </Link>
+      {tab === "inbox" ? (
+        waiting.length === 0 ? (
+          <div className="card p-6 text-center text-sm text-text-muted">No referrals waiting. New ones show up here and in Notifications.</div>
+        ) : (
+          <ul className="space-y-3">
+            {waiting.map((r, i) => (
+              <li key={r.id} id={`r-${r.id}`} className="card scroll-mt-20 space-y-3 p-4">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <p className="font-display text-lg">
+                      {r.first_name} {r.last_name}
+                    </p>
+                    <p className="text-sm text-text-muted tabular-nums">
+                      {r.phone} · born {formatDob(r.dob)}
+                    </p>
+                  </div>
+                  <p className="text-right text-xs text-text-muted">
+                    From <span className="text-text">{r.referrer_name}</span>, {r.referrer_department}
+                    {r.referrer_email && (
+                      <>
+                        <br />
+                        <a href={`mailto:${r.referrer_email}`} className="text-accent hover:underline">
+                          {r.referrer_email}
+                        </a>
+                      </>
+                    )}
+                    <br />
+                    {shortDate(r.created_at, tz)} · {timeOf(r.created_at, tz)}
+                  </p>
+                </div>
+                {(r.appointment_at || r.waitlisted) && (
+                  <p className="text-sm">
+                    {r.appointment_at ? (
+                      <span className="tag tag-n">Appointment {formatSlot(new Date(r.appointment_at), apptTz)}</span>
+                    ) : (
+                      <span className="tag tag-e">Waiting for next opening</span>
+                    )}
+                  </p>
+                )}
+                {r.services && r.services.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5">
+                    {r.services.map((svc) => (
+                      <span key={svc} className="rounded-full border border-border px-2.5 py-0.5 text-xs text-text-muted">
+                        {svc}
+                      </span>
+                    ))}
+                  </div>
+                )}
+                {r.notes && <p className="whitespace-pre-line rounded-xl border border-border-subtle p-3 text-sm text-text">{r.notes}</p>}
+
+                {matches[i]?.length > 0 && (
+                  <div className="space-y-2 rounded-xl border border-border-subtle p-3">
+                    <p className="text-xs font-medium text-text-muted">Might already be a client:</p>
+                    {matches[i].map((p) => (
+                      <form key={p.id} action={matchReferral} className="flex flex-wrap items-center justify-between gap-2">
+                        <input type="hidden" name="id" value={r.id} />
+                        <input type="hidden" name="person_id" value={p.id} />
+                        <Link href={`/people/${p.id}`} className="text-sm text-accent hover:underline">
+                          {p.display_name}
+                          {p.birthday ? ` · born ${formatDob(p.birthday)}` : ""}
+                        </Link>
+                        <button type="submit" className={btn}>
+                          Already a client
+                        </button>
+                      </form>
+                    ))}
+                  </div>
+                )}
+
+                <div className="flex flex-wrap items-center gap-2">
+                  <form action={acceptReferral}>
+                    <input type="hidden" name="id" value={r.id} />
+                    <button type="submit" className="rounded-full bg-accent px-4 py-1.5 text-sm font-semibold text-bg hover:bg-accent-dim">
+                      Accept as new client
+                    </button>
+                  </form>
+                  <details className="group">
+                    <summary className={`${btn} cursor-pointer list-none`}>Decline</summary>
+                    <form action={declineReferral} className="mt-2 flex flex-wrap gap-2">
+                      <input type="hidden" name="id" value={r.id} />
+                      <input name="reason" maxLength={500} placeholder="Reason (optional)" className="input max-w-xs" />
+                      <button type="submit" className={btn}>
+                        Decline referral
+                      </button>
+                    </form>
+                  </details>
+                </div>
+              </li>
             ))}
-          </nav>
-          {rows.length === 0 ? (
-            <div className="card space-y-2 p-6 text-center">
-              <p className="text-sm text-text-muted">{status ? "Nothing here." : "No referrals yet. Share your link to get the first one."}</p>
-              {!status && (
-                <Link href="/referrals?tab=program" className="text-sm text-accent hover:underline">
-                  Get your link and QR code →
-                </Link>
-              )}
-            </div>
-          ) : (
-            <ul className="divide-y divide-border-subtle card">
-              {rows.map((r) => {
-                const st = REFERRAL_STATUSES.find((s) => s.value === r.status)!;
-                const by = r.advocate_name ?? r.referrer_name;
-                return (
-                  <li key={r.id} className="flex flex-wrap items-start justify-between gap-3 p-4">
-                    <div className="min-w-0 space-y-0.5">
-                      <p className="font-medium text-text">
-                        {r.referred_person_id ? (
-                          <Link href={`/people/${r.referred_person_id}`} className="hover:text-accent">
-                            {[r.first_name, r.last_name].filter(Boolean).join(" ")}
-                          </Link>
-                        ) : (
-                          [r.first_name, r.last_name].filter(Boolean).join(" ")
-                        )}{" "}
-                        <span className={`tag ml-1 ${st.tone}`}>{st.label}</span>
-                      </p>
-                      <p className="text-sm text-text-muted">{[r.email, r.phone].filter(Boolean).join(" · ")}</p>
-                      <p className="text-xs text-text-faint">
-                        {shortDate(r.created_at, tz)}
-                        {by ? (
-                          <>
-                            {" "}
-                            · referred by{" "}
-                            {r.advocate_id ? (
-                              <Link href={`/people/${r.advocate_id}`} className="hover:text-accent">
-                                {by}
-                              </Link>
-                            ) : (
-                              by
-                            )}
-                            {r.referrer_contact && !r.advocate_id ? ` (${r.referrer_contact})` : ""}
-                          </>
-                        ) : null}
-                        {r.reward_earned_at ? ` · reward earned ${shortDate(r.reward_earned_at, tz)}` : ""}
-                        {r.reward_redeemed_at ? ` · redeemed ${shortDate(r.reward_redeemed_at, tz)}` : ""}
-                      </p>
-                      {r.note && <p className="whitespace-pre-line text-sm text-text-muted">“{r.note}”</p>}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {r.status === "submitted" && (
-                        <>
-                          <form action={acceptFriendReferral}>
-                            <input type="hidden" name="id" value={r.id} />
-                            <button className={primary}>Accept into People</button>
-                          </form>
-                          <form action={declineFriendReferral}>
-                            <input type="hidden" name="id" value={r.id} />
-                            <button className={btn}>Decline</button>
-                          </form>
-                        </>
-                      )}
-                      {r.status === "accepted" && (
-                        <form action={markRewardEarned}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <button className={btn}>Mark reward earned</button>
-                        </form>
-                      )}
-                      {r.status === "reward_earned" && (
-                        <form action={markRewardRedeemed}>
-                          <input type="hidden" name="id" value={r.id} />
-                          <button className={primary}>Mark reward redeemed</button>
-                        </form>
-                      )}
-                    </div>
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {program.milestone === "first_visit" && (
-            <p className="text-xs text-text-muted">
-              Rewards are earned automatically when an accepted friend&apos;s first {terms.checkInLower} is logged.
-            </p>
-          )}
-        </div>
-      )}
-
-      {tab === "program" && <OfferFromLanding />}
-      {tab === "program" && (
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_320px]">
-          <form action={saveReferralProgram} className="card space-y-4 p-5">
-            <label className="flex items-center gap-2 text-sm text-text">
-              <input type="checkbox" name="enabled" defaultChecked={program.enabled} />
-              Referral link is on
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">Headline</span>
-              <input name="headline" defaultValue={program.headline} maxLength={120} className="input" />
-            </label>
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">A few words about you (optional)</span>
-              <textarea name="description" defaultValue={program.description ?? ""} maxLength={600} rows={3} className="input" />
-            </label>
-            <div className="grid gap-3 sm:grid-cols-2">
-              <label className="block space-y-1">
-                <span className="text-xs text-text-muted">Your friend gets</span>
-                <input name="referred_offer" defaultValue={program.referredOffer ?? ""} maxLength={80} placeholder="$20 off your first visit" className="input" />
-              </label>
-              <label className="block space-y-1">
-                <span className="text-xs text-text-muted">The client who referred them gets</span>
-                <input name="referrer_reward" defaultValue={program.referrerReward ?? ""} maxLength={80} placeholder="$20 off your next visit" className="input" />
-              </label>
-            </div>
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">The reward is earned</span>
-              <select name="milestone" defaultValue={program.milestone} className="input">
-                <option value="first_visit">Automatically, at the friend&apos;s first {terms.checkInLower}</option>
-                <option value="manual">When I mark it</option>
+          </ul>
+        )
+      ) : (
+        <div className="space-y-4">
+          <form className="card flex flex-wrap items-end gap-3 p-4" action="/referrals">
+            <input type="hidden" name="tab" value="log" />
+            <label className="space-y-1 text-sm">
+              <span className="text-text-muted">Department</span>
+              <select name="dept" defaultValue={filters.dept ?? ""} className="input">
+                <option value="">All</option>
+                {departments.map((d) => (
+                  <option key={d} value={d}>
+                    {d}
+                  </option>
+                ))}
               </select>
             </label>
-            <label className="block space-y-1">
-              <span className="text-xs text-text-muted">Link name</span>
-              <span className="flex items-center gap-1 text-sm text-text-muted">
-                <span className="shrink-0">{appUrl().replace(/^https?:\/\//, "")}/r/</span>
-                <input name="org_code" defaultValue={program.orgCode} maxLength={40} pattern="[a-z0-9][a-z0-9-]{2,39}" className="input font-mono text-xs" />
-              </span>
-              <span className="block text-xs text-text-faint">Changing it stops the old link and QR code.</span>
-            </label>
-            <label className={`flex items-start gap-2 text-sm ${business ? "text-text" : "text-text-faint"}`}>
-              <input type="checkbox" name="show_branding" defaultChecked={program.showBranding || !business} disabled={!business} className="mt-1" />
-              <span>
-                Show &quot;Powered by Surfdesk&quot; on the page
-                {!business && <span className="block text-xs">Always on with the free plan.</span>}
-              </span>
-            </label>
-            {terms.audience !== "nonprofit" && (
-              <p className="text-xs text-text-muted">
-                Health and medical practices: rewards for patient referrals can be restricted (for example anti-kickback and fee-splitting rules).
-                Check before offering one. Rewards are between you and your clients.
-              </p>
+            {refSettings.services.length > 0 && (
+              <label className="space-y-1 text-sm">
+                <span className="text-text-muted">Service</span>
+                <select name="service" defaultValue={filters.service ?? ""} className="input">
+                  <option value="">All</option>
+                  {refSettings.services.map((svc) => (
+                    <option key={svc} value={svc}>
+                      {svc}
+                    </option>
+                  ))}
+                </select>
+              </label>
             )}
-            <button className={primary}>Save</button>
+            <label className="space-y-1 text-sm">
+              <span className="text-text-muted">From</span>
+              <input type="date" name="from" defaultValue={filters.from ?? ""} className="input" />
+            </label>
+            <label className="space-y-1 text-sm">
+              <span className="text-text-muted">To</span>
+              <input type="date" name="to" defaultValue={filters.to ?? ""} className="input" />
+            </label>
+            <button type="submit" className={btn}>
+              Filter
+            </button>
+            <div className="ml-auto flex gap-2">
+              <a href={`/api/referrals/export?format=xlsx${qs ? `&${qs}` : ""}`} className={btn}>
+                Excel
+              </a>
+              <a href={`/api/referrals/export?format=csv${qs ? `&${qs}` : ""}`} className={btn}>
+                CSV
+              </a>
+            </div>
           </form>
 
-          <aside className="space-y-4">
-            <div className="card space-y-3 p-4">
-              <p className="section-label">Your link</p>
-              <CopyText value={link} />
-              <a href={link} target="_blank" rel="noopener" className="text-sm text-accent hover:underline">
-                Open the page →
-              </a>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <div className="card p-4">
+              <p className="eyebrow text-text-faint">Referrals</p>
+              <p className="font-display text-4xl font-light tabular-nums">{log.length}</p>
             </div>
-            <div className="card space-y-3 p-4 text-center">
-              <p className="section-label text-left">QR code</p>
-              <div
-                className="mx-auto w-48 rounded-xl bg-white p-2 [&_svg]:block [&_svg]:h-auto [&_svg]:w-full"
-                role="img"
-                aria-label="QR code for your referral link"
-                dangerouslySetInnerHTML={{ __html: qrSvg }}
-              />
-              <div className="flex flex-wrap justify-center gap-2">
-                <a href={qrPng} download={`${program.orgCode}-referral-qr.png`} className={btn}>
-                  PNG
-                </a>
-                <a href={`data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`} download={`${program.orgCode}-referral-qr.svg`} className={btn}>
-                  SVG
-                </a>
-              </div>
-              <p className="text-xs text-text-muted">Print it for your front desk, receipts or business cards.</p>
+            <div className="card p-4">
+              <p className="eyebrow text-text-faint">Became clients</p>
+              <p className="font-display text-4xl font-light tabular-nums">{becameClients}</p>
             </div>
-            <div className="card space-y-2 p-4">
-              <p className="section-label">Button for your website</p>
-              <p className="text-xs text-text-muted">Paste this where you want a &quot;Refer a friend&quot; button. It opens your page in a new window.</p>
-              <textarea readOnly value={embed} rows={3} className="input font-mono text-xs" aria-label="Website button code" />
+            <div className="card p-4">
+              <p className="eyebrow text-text-faint">By department</p>
+              <p className="text-sm text-text">
+                {byDept.size === 0
+                  ? "None yet"
+                  : [...byDept.entries()]
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([d, n]) => `${d}: ${n}`)
+                      .join(" · ")}
+              </p>
             </div>
-            {business ? (
-              <p className="text-xs text-text-muted">Personal links for each client: open their profile and use &quot;Referral link &amp; rewards&quot;.</p>
-            ) : null}
-          </aside>
+          </div>
+
+          <div className="card overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="eyebrow border-b border-border text-left text-text-faint">
+                  <th className="px-4 py-2 font-semibold">Sent</th>
+                  <th className="px-3 py-2 font-semibold">Client</th>
+                  <th className="px-3 py-2 font-semibold">Referred by</th>
+                  <th className="px-3 py-2 font-semibold">Department</th>
+                  <th className="px-3 py-2 font-semibold">Appointment</th>
+                  <th className="px-3 py-2 font-semibold">Services</th>
+                  <th className="px-3 py-2 font-semibold">Outcome</th>
+                  <th className="px-4 py-2 font-semibold">Handled by</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-border-subtle">
+                {log.length === 0 && (
+                  <tr>
+                    <td colSpan={8} className="px-4 py-6 text-center text-text-muted">
+                      No referrals{qs ? " match these filters" : " yet"}.
+                    </td>
+                  </tr>
+                )}
+                {log.map((r) => (
+                  <tr key={r.id} className="align-top">
+                    <td className="whitespace-nowrap px-4 py-3 tabular-nums">
+                      {shortDate(r.created_at, tz)}
+                      <span className="block text-xs text-text-muted">{timeOf(r.created_at, tz)}</span>
+                    </td>
+                    <td className="px-3 py-3">
+                      {r.person_id ? (
+                        <Link href={`/people/${r.person_id}`} className="text-accent hover:underline">
+                          {r.first_name} {r.last_name}
+                        </Link>
+                      ) : (
+                        `${r.first_name} ${r.last_name}`
+                      )}
+                    </td>
+                    <td className="px-3 py-3">{r.referrer_name}</td>
+                    <td className="px-3 py-3">{r.referrer_department}</td>
+                    <td className="whitespace-nowrap px-3 py-3 tabular-nums">
+                      {r.appointment_at ? formatSlot(new Date(r.appointment_at), apptTz) : r.waitlisted ? "Next opening" : "—"}
+                    </td>
+                    <td className="px-3 py-3 text-text-muted">{r.services?.join(", ") || "—"}</td>
+                    <td className="px-3 py-3">
+                      <span className={`tag ${STATUS_TONE[r.status]}`}>{STATUS_LABELS[r.status]}</span>
+                      {r.decline_reason && <span className="block text-xs text-text-muted">{r.decline_reason}</span>}
+                    </td>
+                    <td className="px-4 py-3 text-text-muted">
+                      {r.handled_by_name ?? "—"}
+                      {r.handled_at && <span className="block text-xs">{shortDate(r.handled_at, tz)}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
       )}
-
-      {tab === "crm" &&
-        (business ? (
-          <>
-            <CrmSync
-              webhookUrl={program.webhookUrl}
-              includeContacts={program.webhookContacts}
-              hasSecret={program.hasWebhookSecret}
-              apiKeyHint={program.apiKeyHint}
-              appUrl={appUrl()}
-            />
-            <div className="card flex flex-wrap items-center justify-between gap-3 p-4">
-              <p className="text-sm text-text-muted">Every referral, with status and dates, as a spreadsheet.</p>
-              <a href="/api/referrals/customers/export" className={btn}>
-                Download CSV
-              </a>
-            </div>
-          </>
-        ) : (
-          <div className="card space-y-2 p-6 text-center">
-            <p className="font-display text-lg">Connect the CRM you already use</p>
-            <p className="text-sm text-text-muted">Webhooks, the conversion API and CSV export come with Surfdesk Business.</p>
-            <Link href="/billing" className={`${primary} inline-block`}>
-              Upgrade to Business
-            </Link>
-          </div>
-        ))}
     </div>
   );
 }

@@ -25,8 +25,8 @@ export default async function ToolsPage({ searchParams }: { searchParams: Promis
     { key: "forms", href: "/forms", title: "Forms", hint: "Intake, sign-up and feedback forms with a link and QR code; new people can land in People for you." },
     { key: "automations", href: "/automations", title: "Automations", hint: "When something happens, Surfdesk makes the task, note or alert for you." },
     { key: "messages", href: "/messages", title: "Messages", hint: "Channels and private chats with your team, with clients tagged by name." },
-    ...(manager
-      ? [{ key: "referrals" as const, href: "/referrals", title: "Referrals", hint: "A referral link and QR code your clients share with friends, with rewards tracked for you." }]
+    ...(membership.role === "admin"
+      ? [{ key: "referrals" as const, href: "/referrals", title: "Referrals", hint: "Other agencies and partners send you clients through your referral link; you accept them in one tap." }]
       : []),
   ];
   const extras: Extra[] = manager

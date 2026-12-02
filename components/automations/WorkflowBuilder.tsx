@@ -303,7 +303,7 @@ export function WorkflowBuilder({
         </div>
         <div className="grid gap-2 sm:grid-cols-2">
           <select aria-label="Trigger" value={d.trigger.type} onChange={(e) => setTrigger(e.target.value as TriggerType)} className="input" disabled={!canEdit}>
-            {TRIGGERS.map((t) => (
+            {TRIGGERS.filter((t) => t.type !== "referral_converted" || t.type === d.trigger.type).map((t) => (
               <option key={t.type} value={t.type}>
                 {t.label}
               </option>
