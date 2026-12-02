@@ -12,7 +12,7 @@ import { IDLE_MINUTES_COOKIE, REMEMBER_COOKIE, STAY_SIGNED_IN, defaultIdleMinute
  */
 export async function POST() {
   const response = new NextResponse(null, { status: 204, headers: { "Cache-Control": "no-store" } });
-  const user = await getSessionUser();
+  const user = await getSessionUser({ allowPendingCode: true });
   if (!user) return response;
   const row = await queryOne<{ idle_timeout_minutes: number | null; stay_signed_in: boolean | null; chosen: boolean | null; in_org: boolean }>(
     `select s.idle_timeout_minutes, s.stay_signed_in, s.idle_timeout_chosen as chosen,

@@ -181,7 +181,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       canExport={policy.canExport}
       tools={tools}
     >
-      {showOwner && <OfflineReady />}
+      <OfflineReady />
       {access && billingEnabled() && <BillingBanner access={access} />}
       {showOwner && app.maintenanceOn && (
         <p className="flag mb-4 text-sm">Maintenance mode is on: everyone else sees the &ldquo;back soon&rdquo; page. Turn it off in the command center.</p>

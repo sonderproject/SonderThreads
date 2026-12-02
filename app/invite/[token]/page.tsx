@@ -23,7 +23,7 @@ export default async function GuestInvite({ params, searchParams }: {
   const event = allowed && validRsvpToken(token) ? await publicCalendarInvite(token).catch(() => null) : null;
   const active = event?.status === "active";
   const open = active && new Date(event.endsAt).getTime() > Date.now();
-  const viewer = active ? await getSessionUser().catch(() => null) : null;
+  const viewer = active ? await getSessionUser({ allowPendingCode: true }).catch(() => null) : null;
   const requested = isRsvpChoice(sp.reply) ? sp.reply : null;
   const notice = !allowed || sp.error === "busy" ? "Too many attempts. Try again later."
     : sp.error ? "The response could not be saved. Check that this invitation is still open." : null;

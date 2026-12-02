@@ -3,9 +3,9 @@
 import { useEffect } from "react";
 
 /**
- * Offline screen (Dec 2, 2026), on the owner account only while it's tried out: makes sure the service worker
- * is installed and has saved /offline.html, so losing the connection shows a friendly page. Rendered by
- * app/(app)/layout.tsx when the viewer is the owner; everyone else is unchanged.
+ * Offline screen (Dec 2, 2026; every signed-in user since the owner tried it): makes sure the service worker
+ * is installed and has saved /offline.html, so losing the connection shows a friendly page instead of the
+ * browser's error. Rendered by app/(app)/layout.tsx.
  */
 export function OfflineReady() {
   useEffect(() => {

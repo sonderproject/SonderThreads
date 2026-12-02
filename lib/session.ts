@@ -17,6 +17,8 @@ export interface SessionUser {
   id: string;
   email: string;
   name: string | null;
+  /** Their organization requires a sign-in code and they haven't added one yet (Settings → Organization). */
+  mustAddCode?: boolean;
 }
 
 export type AuthState =
@@ -75,14 +77,16 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
   }
   if (!claims?.sub) return { status: "signed-out" };
 
-  type Row = { id: string; email: string; name: string | null; mfa_enabled: boolean; suspended: string | null };
+  type Row = { id: string; email: string; name: string | null; mfa_enabled: boolean; suspended: string | null; must_add_code?: boolean };
   // suspended: the reason (or '') when the account, or the organization it's in, is suspended.
   const [found, settings] = await Promise.all([
     queryOne<Row>(
       `select u.id, u.email, u.name, u.mfa_enabled,
               case when u.suspended_at is not null then coalesce(u.suspended_reason, '')
                    else (select coalesce(o.suspended_reason, '') from memberships m join organizations o on o.id = m.org_id
-                          where m.user_id = u.id and m.active and o.suspended_at is not null limit 1) end as suspended
+                          where m.user_id = u.id and m.active and o.suspended_at is not null limit 1) end as suspended,
+              (not u.mfa_enabled and exists (select 1 from memberships m join organizations o on o.id = m.org_id
+                                              where m.user_id = u.id and m.active and o.require_sign_in_code)) as must_add_code
          from users u where u.id = $1`,
       [claims.sub],
     ),
@@ -110,11 +114,15 @@ export const getAuthState = cache(async (): Promise<AuthState> => {
     if (row.suspended !== null) return { status: "suspended", id: row.id, email: row.email, reason: row.suspended || null };
     if (inMaintenance(settings)) return { status: "maintenance", id: row.id, email: row.email };
   }
-  return { status: "signed-in", user: { id: row.id, email: row.email, name: row.name } };
+  return { status: "signed-in", user: { id: row.id, email: row.email, name: row.name, ...(row.must_add_code ? { mustAddCode: true } : {}) } };
 });
 
 /** The fully signed-in user (2FA passed if it's on), or null. */
-export async function getSessionUser(): Promise<SessionUser | null> {
+export async function getSessionUser(opts: { allowPendingCode?: boolean } = {}): Promise<SessionUser | null> {
   const state = await getAuthState();
-  return state.status === "signed-in" ? state.user : null;
+  if (state.status !== "signed-in") return null;
+  // The team requires a sign-in code and this person has none yet: API routes treat them as signed out
+  // until they add it (only staying signed in, via the heartbeat, still works).
+  if (state.user.mustAddCode && !opts.allowPendingCode) return null;
+  return state.user;
 }

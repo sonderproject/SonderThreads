@@ -23,6 +23,11 @@ export async function requireUserId(): Promise<string> {
   if (!inKioskAction()) {
     const [c, h] = await Promise.all([cookies(), headers()]);
     if (c.get(KIOSK_COOKIE)?.value === "1" && h.get("next-action")) throw new Error("Not available on the kiosk.");
+    // The team requires a sign-in code (Settings → Organization): until they add one, nothing can be
+    // saved or changed except on the security page where they set it up. Pages already redirect there.
+    if (state.user.mustAddCode && h.get("next-action") && !(h.get("x-pathname") ?? "").startsWith("/settings/security")) {
+      throw new Error("Your organization asks everyone to use a sign-in code. Set yours up in Settings → Privacy & security first.");
+    }
   }
   return state.user.id;
 }

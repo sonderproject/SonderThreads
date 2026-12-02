@@ -1,5 +1,5 @@
 // Service worker: shows push notifications and opens the app when one is tapped.
-// Offline screen (Dec 2, 2026, owner account only for now): the page sends "offline-on" (components/OfflineReady.tsx),
+// Offline screen (Dec 2, 2026, every signed-in user): the page sends "offline-on" (components/OfflineReady.tsx),
 // which saves /offline.html; with no connection, a page load then shows it instead of the browser's error.
 // Without that saved copy (everyone else), a failed load fails exactly as before.
 const OFFLINE_CACHE = "sd-offline-v1";
