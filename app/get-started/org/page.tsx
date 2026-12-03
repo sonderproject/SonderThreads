@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { calculateMonthlyPriceCents, formatCents } from "@/lib/pricing";
 import { SubmitButton } from "@/components/setup/SubmitButton";
 import { SetupFrame } from "@/components/setup/SetupFrame";
 import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
@@ -73,7 +74,7 @@ export default async function OrgBasicsPage({ searchParams }: { searchParams: Pr
               {INDUSTRIES[k.value].map((i) => (
                 <label
                   key={i.value}
-                  className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm text-text transition-colors hover:bg-bg-hover has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2"
+                  className="cursor-pointer rounded-2xl border border-border px-3 py-1.5 text-sm text-text transition-colors hover:bg-bg-hover has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2"
                 >
                   <input
                     type="radio"
@@ -96,14 +97,18 @@ export default async function OrgBasicsPage({ searchParams }: { searchParams: Pr
             {TEAM_SIZES.map((t) => (
               <label
                 key={t.value}
-                className="cursor-pointer rounded-full border border-border px-3 py-1.5 text-sm text-text transition-colors hover:bg-bg-hover has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2"
+                className="cursor-pointer rounded-2xl border border-border px-3 py-1.5 text-sm text-text transition-colors hover:bg-bg-hover has-[:checked]:border-accent has-[:checked]:bg-accent has-[:checked]:text-bg has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-accent has-[:focus-visible]:ring-offset-2"
               >
                 <input type="radio" name="size" value={t.value} required defaultChecked={draft?.size === t.value} className="sr-only" />
                 {t.label}
+                <span className="block text-xs tabular-nums opacity-75">{sizePrice(t.value)}/mo</span>
               </label>
             ))}
           </div>
-          <p className="text-xs text-text-muted">Counting you. Staff only, not clients. You can add or remove seats any time.</p>
+          <p className="text-xs text-text-muted">
+            Counting you. Staff only, not clients. 14 days free, no card needed. Pay monthly, or yearly with 2 months free; change
+            seats any time.
+          </p>
         </fieldset>
 
         <div className="flex items-center justify-between gap-3 pt-2">
@@ -117,4 +122,12 @@ export default async function OrgBasicsPage({ searchParams }: { searchParams: Pr
       </form>
     </SetupFrame>
   );
+}
+
+/** "$114–190": the monthly price across a team-size range (lib/pricing.ts), so the cost is clear before the account. */
+function sizePrice(value: string): string {
+  const [lo, hi] = value.endsWith("+") ? [Number.parseInt(value, 10) + 1, null] : value.split("-").map(Number);
+  const low = calculateMonthlyPriceCents("organization", lo!);
+  if (!hi) return `${formatCents(low)}+`;
+  return `${formatCents(low)}–${formatCents(calculateMonthlyPriceCents("organization", hi)).slice(1)}`;
 }
