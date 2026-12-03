@@ -87,7 +87,7 @@ export function renderNote(content: string, onToggle?: (line: number) => void): 
     if (h) {
       const big = h[1].length === 1;
       blocks.push(
-        <p key={i} className={`${big ? "text-lg" : "text-base"} mt-1 font-semibold text-text first:mt-0`}>
+        <p key={i} className={`${big ? "text-[1.2em]" : "text-[1.05em]"} mt-[0.4em] font-semibold text-text first:mt-0`}>
           {inline(line.slice(h[0].length), `h${i}`)}
         </p>,
       );
@@ -112,12 +112,12 @@ export function renderNote(content: string, onToggle?: (line: number) => void): 
                   e.stopPropagation();
                   onToggle(at);
                 }}
-                className={`mt-[0.2em] flex h-[1.05em] w-[1.05em] shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent text-bg" : "border-text-faint hover:border-accent"}`}
+                className={`mt-[0.18em] flex h-[1.15em] w-[1.15em] shrink-0 items-center justify-center rounded-full border-[1.5px] ${done ? "border-accent bg-accent text-bg" : "border-text-faint hover:border-accent"}`}
               >
                 {done && <Tick />}
               </button>
             ) : (
-              <span aria-hidden className={`mt-[0.2em] flex h-[1.05em] w-[1.05em] shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent text-bg" : "border-text-faint"}`}>
+              <span aria-hidden className={`mt-[0.18em] flex h-[1.15em] w-[1.15em] shrink-0 items-center justify-center rounded-full border-[1.5px] ${done ? "border-accent bg-accent text-bg" : "border-text-faint"}`}>
                 {done && <Tick />}
               </span>
             )}

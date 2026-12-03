@@ -43,6 +43,7 @@ Loaded with `next/font` in `app/layout.tsx`.
 | Tags (`.tag`) | Inter | 0.68rem, pill | 600 |
 
 - Outfit is for headings and the brand only; everything else is Inter.
+- Exception: the note page's writing area uses the reader's choice from "Aa" (system/Inter, Newsreader serif, JetBrains Mono) and size (`components/notes/note-look.tsx`); its toolbar stays Inter.
 - Numbers in columns use `tabular-nums`.
 
 ## Shape

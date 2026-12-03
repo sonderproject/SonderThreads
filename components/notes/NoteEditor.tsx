@@ -13,7 +13,8 @@ import { createNoteSafe, deleteNote, finishNote, restoreNote, setNotePerson, set
 import { createTaskSafe, deleteTask } from "@/lib/actions/tasks";
 import { extractDate, extractRecurrence } from "@/lib/ai/date";
 import { CHECK_LINE, hasTaskTag, joinTitle, lineAt, splitTitle, tagTaskLine, taskTextFromLine, toggleCheckLine } from "@/lib/note-format";
-import { Check, ListChecks, ListTodo, Trash2 } from "lucide-react";
+import { Check, ChevronLeft, ListChecks, ListTodo, Trash2 } from "lucide-react";
+import { NoteLookMenu, useNoteLook } from "./note-look";
 import { PROSE_INPUT } from "@/lib/input-props";
 import { autoGrow } from "@/lib/auto-grow";
 import type { Note } from "@/lib/types";
@@ -90,7 +91,9 @@ export function NoteEditor({
   const [pinned, setPinned] = useState(Boolean(note?.pinned_at));
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [preview, setPreview] = useState(false);
+  // Like iPhone Notes, a saved note opens formatted (ticks, bold, headings); a tap on the text starts editing.
+  const [preview, setPreview] = useState(() => !!note?.content.trim());
+  const [pickPerson, setPickPerson] = useState(false);
 
   // Refs so the save queue and the leave-page flush always see the latest values.
   const latest = useRef({ content, personId, noteId });
@@ -308,6 +311,10 @@ export function NoteEditor({
     };
   }, []);
   const barOnKeyboard = typing && keyboard > 120;
+  const look = useNoteLook();
+  // The title wraps onto more lines instead of being cut off, at any text size.
+  const titleBox = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => autoGrow(titleBox.current, Infinity), [title, look.px, look.face]);
 
   async function changePerson(next: string | null) {
     setPersonId(next);
@@ -352,6 +359,7 @@ export function NoteEditor({
 
   const tools = (
     <>
+      <NoteLookMenu look={look} up={barOnKeyboard} />
       {(
         [
           ["bold", "B", "Bold (Ctrl/⌘+B)", "font-bold"],
@@ -414,9 +422,10 @@ export function NoteEditor({
         <button
           type="button"
           onClick={back}
-          className="-ml-2 flex h-9 items-center gap-1 rounded-full px-2 text-sm text-text-muted hover:bg-bg-hover hover:text-text"
+          className="-ml-2 flex h-9 items-center rounded-full pl-1 pr-2 text-[15px] font-medium text-accent hover:bg-bg-hover"
         >
-          ← Notes
+          <ChevronLeft className="h-5 w-5" aria-hidden />
+          Notes
         </button>
         <span
           className={`ml-auto flex items-center gap-1 pr-1 text-xs ${state === "error" ? "text-danger" : "text-text-faint"}`}
@@ -445,9 +454,19 @@ export function NoteEditor({
         >
           <Trash2 className="h-4 w-4" aria-hidden />
         </button>
+        {typing && (
+          <button
+            type="button"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => textRef.current?.blur()}
+            className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-accent hover:bg-bg-hover sm:hidden"
+          >
+            Done
+          </button>
+        )}
       </div>
 
-      <div className="card space-y-3 px-4 pb-4 pt-5 sm:px-10 sm:pb-8 sm:pt-8">
+      <div className="card space-y-3 px-4 pb-4 pt-5 max-sm:rounded-none max-sm:border-0 max-sm:bg-transparent max-sm:px-1 max-sm:pt-0 max-sm:shadow-none sm:px-12 sm:pb-10 sm:pt-8">
         {/* Who it's about and when, on one quiet line. */}
         <div className="flex flex-wrap items-center gap-2 text-sm">
           {personId ? (
@@ -466,20 +485,34 @@ export function NoteEditor({
               </button>
             </span>
           ) : (
-            <div className="w-full sm:w-64">
-              <SearchPicker options={people} onPick={(o) => changePerson(o.id)} placeholder="About someone? (optional)" emptyMessage="No one by that name" />
-            </div>
-          )}
-          {created && (
-            <span className="text-xs text-text-faint">
-              {created.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
-            </span>
+            pickPerson ? (
+              <div className="w-full sm:w-64">
+                <SearchPicker options={people} onPick={(o) => changePerson(o.id)} placeholder="Who's it about?" emptyMessage="No one by that name" />
+              </div>
+            ) : (
+              <button
+                type="button"
+                onClick={() => setPickPerson(true)}
+                className="rounded-full border border-dashed border-border px-3 py-1 text-xs text-text-muted hover:border-accent hover:text-accent"
+              >
+                + Add a person
+              </button>
+            )
           )}
         </div>
 
-        <input
+        {/* Like iPhone Notes: the date, small and centred, above the writing. */}
+        <p className="pt-1 text-center text-xs text-text-faint">
+          {(created ?? new Date()).toLocaleString(undefined, { month: "long", day: "numeric", year: "numeric", hour: "numeric", minute: "2-digit" })}
+        </p>
+
+        <div className="space-y-2" style={{ fontFamily: look.family, fontSize: look.px }}>
+
+        <textarea
+          ref={titleBox}
+          rows={1}
           value={title}
-          onChange={(e) => changeTitle(e.target.value)}
+          onChange={(e) => changeTitle(e.target.value.replace(/\n/g, " "))}
           onBlur={() => void save()}
           onKeyDown={(e) => {
             if (e.key === "Enter") {
@@ -491,7 +524,7 @@ export function NoteEditor({
           aria-label="Title"
           maxLength={200}
           enterKeyHint="next"
-          className="block w-full border-0 bg-transparent px-0 font-display text-3xl font-light tracking-[-0.01em] text-text outline-none placeholder:text-text-faint focus:ring-0 sm:text-4xl"
+          className="block w-full resize-none overflow-hidden border-0 bg-transparent p-0 text-[1.65em] font-bold leading-tight tracking-[-0.015em] text-text outline-none placeholder:font-bold placeholder:text-text-faint focus:ring-0"
         />
 
         {error && <p className="text-sm text-danger">{error}</p>}
@@ -502,8 +535,8 @@ export function NoteEditor({
           aria-label="Formatting"
           className={
             barOnKeyboard
-              ? "fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t border-border bg-bg-raised px-2 py-1 shadow-lg [scrollbar-width:none]"
-              : "sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 -mx-2 flex items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-bg-raised p-1 shadow-sm [scrollbar-width:none]"
+              ? "fixed inset-x-0 z-40 flex font-sans text-[16px] items-center gap-0.5 overflow-x-auto border-t border-border bg-bg-raised px-2 py-1 shadow-lg [scrollbar-width:none]"
+              : "sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 -mx-2 flex font-sans text-[16px] items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-bg-raised p-1 shadow-sm [scrollbar-width:none]"
           }
           style={barOnKeyboard ? { bottom: keyboard } : undefined}
         >
@@ -511,11 +544,18 @@ export function NoteEditor({
         </div>
 
         {preview ? (
-          <div className="min-h-[50vh] cursor-text py-2" onClick={() => setPreview(false)}>
+          <div
+            className="min-h-[50vh] cursor-text py-1"
+            onClick={(e) => {
+              if ((e.target as HTMLElement).closest("button, a, [role=checkbox]")) return;
+              setPreview(false);
+              requestAnimationFrame(() => textRef.current?.focus());
+            }}
+          >
             {content.trim() ? (
               <>
                 {title.trim() && <p className="sr-only">{title}</p>}
-                <NoteText content={body} collapse={false} onToggle={toggleLine} className="text-base leading-relaxed" />
+                <NoteText content={body} collapse={false} onToggle={toggleLine} className="!text-[1em] leading-[1.55]" />
               </>
             ) : (
               <p className="text-text-faint">Nothing written yet.</p>
@@ -537,10 +577,11 @@ export function NoteEditor({
               onKeyDown={onKeyDown}
               placeholder="Start writing… Type [ ] for a checklist."
               aria-label="Note"
-              className="block min-h-[50vh] w-full resize-none border-0 bg-transparent px-0 py-1 text-base leading-relaxed text-text outline-none placeholder:text-text-faint focus:ring-0"
+              className="block min-h-[50vh] w-full resize-none border-0 bg-transparent px-0 py-1 text-[1em] leading-[1.55] text-text outline-none placeholder:text-text-faint focus:ring-0"
             />
           </Dictate>
         )}
+        </div>
       </div>
     </div>
   );
