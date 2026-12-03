@@ -4,7 +4,7 @@ import { appUrl, escapeHtml, sendEmail } from "@/lib/email";
 import { isLikelyBot, logEvent } from "@/lib/events";
 import { ownerEmails } from "@/lib/owner";
 import { INDIVIDUAL_NO_CARD_FROM, INDIVIDUAL_TRIAL_DAYS, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS, SKIP_TRIAL_OFFER } from "@/lib/billing";
-import { calculateMonthlyPriceCents, formatCents } from "@/lib/pricing";
+import { formatCents, priceCents, type BillingInterval } from "@/lib/pricing";
 import { SUPPORT_EMAIL } from "@/lib/settings-options";
 
 /**
@@ -331,8 +331,9 @@ export async function runLifecycleEmails(since: Date = LIFECYCLE_FROM): Promise<
     plan: string;
     seats: number | null;
     ends: string | Date;
+    billing_interval: BillingInterval | null;
   }>(
-    `select id as billing_id, user_id, org_id, plan, seats, current_period_end as ends from billing_accounts
+    `select id as billing_id, user_id, org_id, plan, seats, current_period_end as ends, billing_interval from billing_accounts
       where status = 'trialing' and stripe_subscription_id is not null and not cancel_at_period_end
         and current_period_end between now() and now() + interval '2 days'
       limit ${PER_RUN}`,
@@ -345,10 +346,10 @@ export async function runLifecycleEmails(since: Date = LIFECYCLE_FROM): Promise<
       t.org_id ? `${WHO} where m.org_id = $1 and m.role = 'admin'` : `${WHO} where u.id = $1`,
       [t.org_id ?? t.user_id],
     );
+    const yearly = t.billing_interval === "year";
     let price = "";
     try {
-      const cents =
-        t.plan === "individual" ? calculateMonthlyPriceCents("individual", 1) : t.plan === "org" && t.seats ? calculateMonthlyPriceCents("organization", t.seats) : null;
+      const cents = planCents(t.plan, t.seats, yearly ? "year" : "month");
       if (cents) price = ` ${formatCents(cents)}${t.plan === "org" ? ` for ${t.seats} seats` : ""}`;
     } catch {
       // leave the amount out
@@ -359,7 +360,7 @@ export async function runLifecycleEmails(since: Date = LIFECYCLE_FROM): Promise<
         to: r,
         subject: "Your Surfdesk free trial ends in 2 days",
         lines: [
-          `Your free trial${r.org_name ? ` for ${r.org_name}` : ""} ends on ${fmtDay(endsAt)}. On that day your card on file will be charged${price} for the first month, then monthly until you cancel.`,
+          `Your free trial${r.org_name ? ` for ${r.org_name}` : ""} ends on ${fmtDay(endsAt)}. On that day your card on file will be charged${price} for the first ${yearly ? "year, then every year" : "month, then monthly"} until you cancel.`,
           "Nothing to do if you'd like to keep going. To change seats or cancel before then, go to Billing.",
         ],
         cta: { label: "Review billing", path: "/billing" },
@@ -367,6 +368,11 @@ export async function runLifecycleEmails(since: Date = LIFECYCLE_FROM): Promise<
       if (await send(r, "trial_ending", ref, mail)) sent++;
     }
   }
+  // Yearly plans: the renewal reminder, about 30 days ahead.
+  sent += await sendYearlyRenewalReminders().catch((err) => {
+    console.error("[lifecycle] yearly renewal reminders failed", err);
+    return 0;
+  });
   return sent;
 }
 
@@ -407,15 +413,20 @@ export async function sendSubscriptionStartedEmail(sub: {
   customer: string | { id: string };
   status: string;
   trial_end: number | null;
-  items: { data: { quantity?: number | null; price: { unit_amount: number | null } }[] };
+  items: { data: { quantity?: number | null; price: { unit_amount: number | null; recurring?: { interval: string } | null } }[] };
 }): Promise<void> {
   const customerId = typeof sub.customer === "string" ? sub.customer : sub.customer.id;
-  const acct = await queryOne<{ user_id: string | null; org_id: string | null }>(
-    `select user_id, org_id from billing_accounts where stripe_customer_id = $1`,
+  const acct = await queryOne<{ user_id: string | null; org_id: string | null; plan: string }>(
+    `select user_id, org_id, plan from billing_accounts where stripe_customer_id = $1`,
     [customerId],
   );
   if (!acct) return;
-  const cents = sub.items.data.reduce((t, i) => t + (i.price.unit_amount ?? 0) * (i.quantity ?? 1), 0);
+  const item = sub.items.data[0];
+  const interval: BillingInterval = item?.price.recurring?.interval === "year" ? "year" : "month";
+  // Business prices are tiered (no unit amount), so the amount comes from lib/pricing.ts.
+  const cents =
+    planCents(acct.plan, item?.quantity ?? 1, interval) ??
+    sub.items.data.reduce((t, i) => t + (i.price.unit_amount ?? 0) * (i.quantity ?? 1), 0);
   const trialEnd = sub.status === "trialing" && sub.trial_end ? fmtDay(new Date(sub.trial_end * 1000)) : null;
   const people = await query<Who>(
     acct.org_id ? `${WHO} where m.org_id = $1 and m.role = 'admin'` : `${WHO} where u.id = $1`,
@@ -430,12 +441,64 @@ export async function sendSubscriptionStartedEmail(sub: {
         trialEnd
           ? `Your free trial${r.org_name ? ` for ${r.org_name}` : ""} runs until ${trialEnd}. Nothing is charged before then.`
           : `Thanks for subscribing${r.org_name ? ` for ${r.org_name}` : ""}.`,
-        `Your plan renews automatically every month at ${formatCents(cents)} (plus any tax, after any first-month discount) until you cancel.`,
-        `Cancel any time in Billing; you keep access until the end of the period you paid for.${trialEnd ? ` Cancel before ${trialEnd} and you won't be charged at all.` : ""}`,
+        interval === "year"
+          ? `Your plan renews automatically every year at ${formatCents(cents)} (plus any tax) until you cancel. We'll email you before each yearly renewal.`
+          : `Your plan renews automatically every month at ${formatCents(cents)} (plus any tax, after any first-month discount) until you cancel.`,
+        interval === "year"
+          ? `Cancel any time in Billing: the next renewal is stopped and you keep access until the end of the year you paid for. Yearly payments aren't refunded.${trialEnd ? ` Cancel before ${trialEnd} and you won't be charged at all.` : ""}`
+          : `Cancel any time in Billing; you keep access until the end of the period you paid for.${trialEnd ? ` Cancel before ${trialEnd} and you won't be charged at all.` : ""}`,
         "Keep this email for your records.",
       ],
       cta: { label: "Manage your subscription", path: "/billing" },
     });
     await send(r, "subscription_started", sub.id, mail);
   }
+}
+
+/** One period's price for a plan, or null when it can't be worked out (legacy plans, no seats). */
+function planCents(plan: string, seats: number | null, interval: BillingInterval): number | null {
+  try {
+    if (plan === "individual") return priceCents("individual", 1, interval);
+    if (plan === "org" && seats) return priceCents("organization", seats, interval);
+  } catch {
+    // fall through
+  }
+  return null;
+}
+
+/**
+ * Yearly renewal reminder (California's auto-renewal law: 15–45 days before a renewal of a plan of a
+ * year or more). Sent once per renewal, about 30 days ahead, with the amount, the date and how to cancel.
+ */
+export async function sendYearlyRenewalReminders(): Promise<number> {
+  let sent = 0;
+  const due = await query<{ billing_id: string; user_id: string | null; org_id: string | null; plan: string; seats: number | null; ends: string | Date }>(
+    `select id as billing_id, user_id, org_id, plan, seats, current_period_end as ends from billing_accounts
+      where billing_interval = 'year' and status = 'active' and stripe_subscription_id is not null and not cancel_at_period_end
+        and current_period_end between now() + interval '16 days' and now() + interval '35 days'
+      limit ${PER_RUN}`,
+  );
+  for (const t of due) {
+    const renews = new Date(t.ends);
+    const ref = `${t.billing_id}:${renews.toISOString().slice(0, 10)}`;
+    const cents = planCents(t.plan, t.seats, "year");
+    const people = await query<Who>(
+      t.org_id ? `${WHO} where m.org_id = $1 and m.role = 'admin'` : `${WHO} where u.id = $1`,
+      [t.org_id ?? t.user_id],
+    );
+    for (const r of people) {
+      if (skip(r)) continue;
+      const mail = compose({
+        to: r,
+        subject: `Your Surfdesk plan renews on ${fmtDay(renews)}`,
+        lines: [
+          `Your yearly plan${r.org_name ? ` for ${r.org_name}` : ""} renews automatically on ${fmtDay(renews)}${cents ? `. Your card on file will be charged ${formatCents(cents)}${t.plan === "org" && t.seats ? ` for ${t.seats} seats` : ""} (plus any tax) for the next year` : ""}.`,
+          "Nothing to do if you'd like to keep going. To change seats or cancel before then, go to Billing. Cancelling stops the renewal; yearly payments aren't refunded.",
+        ],
+        cta: { label: "Review billing", path: "/billing" },
+      });
+      if (await send(r, "yearly_renewal", ref, mail)) sent++;
+    }
+  }
+  return sent;
 }

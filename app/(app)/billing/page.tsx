@@ -1,7 +1,8 @@
 import { RenewalConsent } from "@/components/billing/RenewalConsent";
+import { IntervalToggle } from "@/components/billing/IntervalToggle";
 import Link from "next/link";
 import { LEGACY_ORG_PLANS, ORG_TRIAL_FORM_LIMIT, ORG_TRIAL_PEOPLE_LIMIT, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
-import { MIN_ORG_SEATS, calculateMonthlyPriceCents, formatCents, orgTier } from "@/lib/pricing";
+import { MIN_ORG_SEATS, formatCents, orgTier, priceCents } from "@/lib/pricing";
 import { SeatCalculator } from "@/components/billing/SeatCalculator";
 import { SeatManager } from "@/components/billing/SeatManager";
 import { SUPPORT_EMAIL } from "@/lib/settings-options";
@@ -12,6 +13,7 @@ import {
   confirmCheckout,
   openBillingPortal,
   startCheckout,
+  switchToYearly,
 } from "@/lib/actions/billing";
 
 const ERRORS: Record<string, string> = {
@@ -19,6 +21,7 @@ const ERRORS: Record<string, string> = {
     "Billing isn't switched on yet. Nothing is charged until it is.",
   admin: "Only an organization admin can change the plan.",
   consent: "Tick the box to confirm your plan renews automatically until you cancel.",
+  yearly: "Couldn't switch to yearly just now. Nothing was charged; try again or contact support.",
   seats: "Choose at least 1 seat, and at least as many as your members and pending invites. Over 500? Contact us about Enterprise.",
 };
 
@@ -54,9 +57,9 @@ const PLAN_NAMES: Record<string, string> = {
 export default async function BillingPage({
   searchParams,
 }: {
-  searchParams: Promise<{ error?: string; checkout?: string; offer?: string }>;
+  searchParams: Promise<{ error?: string; checkout?: string; offer?: string; billing?: string }>;
 }) {
-  const { error, checkout, offer } = await searchParams;
+  const { error, checkout, offer, billing } = await searchParams;
   // Came from "Get started now: 30% off" on the landing page: lead with that button.
   const leadWithOffer = offer === "skip";
   if (checkout)
@@ -72,14 +75,18 @@ export default async function BillingPage({
   const inUse = usage ? usage.active + usage.pending : 1;
   const onSeatPlan = a.plan === "org" && subscribed;
   const legacyPlan = (LEGACY_ORG_PLANS as readonly string[]).includes(a.plan ?? "");
+  const yearly = a.row?.billing_interval === "year";
+  // Monthly Individual or Business plans can move to yearly (2 months free).
+  const canGoYearly = subscribed && a.canManage && !isComp && !yearly && (a.plan === "individual" || a.plan === "org");
   const purchased = onSeatPlan ? Math.max(MIN_ORG_SEATS, a.row?.seats ?? MIN_ORG_SEATS) : null;
   const welcome =
     Boolean(checkout) && subscribed && a.row?.welcomed_subscription_id !== a.row?.stripe_subscription_id;
   const me = welcome
     ? await queryOne<{ name: string | null }>(`select name from users where id = $1`, [await requireUserId()])
     : null;
+  const period = yearly ? "year" : "month";
   const price =
-    a.plan === "individual" ? "$9" : purchased ? formatCents(calculateMonthlyPriceCents("organization", purchased)) : null;
+    a.plan === "individual" ? formatCents(priceCents("individual", 1, period)) : purchased ? formatCents(priceCents("organization", purchased, period)) : null;
 
   return (
     <div className="max-w-xl space-y-6">
@@ -90,6 +97,7 @@ export default async function BillingPage({
         <h1 className="page-title">Billing</h1>
       </div>
 
+      {billing === "yearly" && yearly && <p className="text-sm text-accent">You&apos;re on yearly billing now. Thanks!</p>}
       {error && ERRORS[error] && (
         <p className="flag text-sm">{ERRORS[error]}</p>
       )}
@@ -136,7 +144,7 @@ export default async function BillingPage({
             subscribed &&
             a.status === "active" &&
             a.row?.current_period_end &&
-            `Renews ${fmt(a.row.current_period_end)}.`}
+            `${yearly ? "Yearly plan. " : ""}Renews ${fmt(a.row.current_period_end)}.`}
           {a.state === "grace" &&
             `Your last payment didn't go through. Update your card by ${fmt(a.endsAt)} to keep full access.`}
           {a.state === "setup" &&
@@ -161,7 +169,7 @@ export default async function BillingPage({
               <span style={{ width: `${Math.min(100, (inUse / purchased) * 100)}%` }} />
             </div>
             <p className="text-text-muted">
-              {formatCents(calculateMonthlyPriceCents("organization", purchased))} / month ·{" "}
+              {formatCents(priceCents("organization", purchased, yearly ? "year" : "month"))} / {yearly ? "year" : "month"} ·{" "}
               {orgTier(purchased) === "small_team" ? "Business: $19 a seat" : "Organization rate: $349 for 20 seats, $15 each after"}
             </p>
           </div>
@@ -184,6 +192,28 @@ export default async function BillingPage({
             <SeatManager purchased={purchased} inUse={inUse} />
           </div>
         )}
+        {canGoYearly && (
+          <form action={switchToYearly} className="space-y-2 border-t border-border pt-4">
+            <p className="eyebrow text-text-faint">Switch to yearly</p>
+            <p className="text-sm text-text">
+              Pay for 10 months, get 12:{" "}
+              <strong className="tabular-nums">
+                {formatCents(a.plan === "org" ? priceCents("organization", purchased ?? MIN_ORG_SEATS, "year") : priceCents("individual", 1, "year"))} a year
+              </strong>
+              {a.plan === "org" && purchased ? ` for ${purchased} ${purchased === 1 ? "seat" : "seats"}` : ""}.
+            </p>
+            <p className="text-xs text-text-muted">
+              {a.status === "trialing"
+                ? "Nothing is charged before your free trial ends; then you're charged for the year."
+                : "You're charged for the year today, minus credit for the unused part of this month."}{" "}
+              It then renews every year until you cancel. Yearly payments aren&apos;t refunded.
+            </p>
+            <RenewalConsent interval="year" />
+            <button type="submit" className={secondary}>
+              Switch to yearly
+            </button>
+          </form>
+        )}
         {subscribed && a.canManage && !isComp && (
           <form action={openBillingPortal} className="pt-2">
             <button type="submit" className={secondary}>
@@ -201,13 +231,16 @@ export default async function BillingPage({
           )}
           {a.scope === "individual" ? (
             <>
-              <form action={startCheckout} className="card space-y-3 p-5">
+              <form action={startCheckout} className="interval-scope card space-y-3 p-5">
                 <input type="hidden" name="plan" value="individual" />
                 <p className="font-display text-2xl font-light">Individual</p>
+                <IntervalToggle />
                 <p className="font-display text-4xl font-light tabular-nums">
-                  $9
+                  <span className="if-month">$9</span>
+                  <span className="if-year">$90</span>
                   <span className="ml-1 font-sans text-base text-text-muted">
-                    / month
+                    <span className="if-month">/ month</span>
+                    <span className="if-year">/ year · 2 months free</span>
                   </span>
                 </p>
                 <p className="text-sm text-text-muted">
@@ -220,7 +253,7 @@ export default async function BillingPage({
                 <RenewalConsent />
                 {a.state === "trial" && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
-                    Get started now: 30% off your first month
+                    <span className="if-month">Get started now: 30% off your first month</span><span className="if-year">Get started now</span>
                   </button>
                 )}
                 <button
@@ -232,15 +265,24 @@ export default async function BillingPage({
                 </button>
                 {a.state === "trial" && !leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={secondary} disabled={!billingEnabled()}>
-                    Skip the trial: 30% off your first month
+                    <span className="if-month">Skip the trial: 30% off your first month</span><span className="if-year">Skip the trial: start today</span>
                   </button>
                 )}
-                <p className="text-xs text-text-muted">
+                <p className="if-month text-xs text-text-muted">
                   {a.state === "trial"
                     ? "Your plan renews automatically: after your free trial you're charged $9 every month until you cancel. If you skip the trial, you're charged $6.30 today for your first month, then $9 every month."
                     : "Your plan renews automatically: you're charged $9 every month until you cancel."}{" "}
-                  Cancel any time in Settings → Subscription; you keep access until the end of the month you paid for. By
-                  continuing you agree to the{" "}
+                  Cancel any time in Settings → Subscription; you keep access until the end of the month you paid for.
+                </p>
+                <p className="if-year text-xs text-text-muted">
+                  {a.state === "trial"
+                    ? "Your plan renews automatically: after your free trial you're charged $90 for the year, then $90 every year until you cancel. If you skip the trial, you're charged $90 today."
+                    : "Your plan renews automatically: you're charged $90 a year until you cancel."}{" "}
+                  We email you before each renewal. Cancelling stops the next renewal and you keep access until the end of the year you paid for;
+                  yearly payments aren&apos;t refunded.
+                </p>
+                <p className="text-xs text-text-muted">
+                  By continuing you agree to the{" "}
                   <Link href="/terms#fees" className="text-accent hover:underline">
                     Terms of service
                   </Link>
@@ -262,9 +304,10 @@ export default async function BillingPage({
             </>
           ) : (
             <>
-              <form action={startCheckout} className="card space-y-4 p-5">
-                <div>
+              <form action={startCheckout} className="interval-scope card space-y-4 p-5">
+                <div className="space-y-2">
                   <p className="font-display text-2xl font-light">Team plan</p>
+                  <IntervalToggle />
                   {a.state === "setup" && (
                     <p className="mt-1 text-sm text-text">
                       $0 today. Your 14-day free trial starts now, and you&apos;re only charged for your seats after it ends.
@@ -286,13 +329,15 @@ export default async function BillingPage({
                 <SeatCalculator name="seats" min={Math.max(MIN_ORG_SEATS, inUse)} initial={Math.max(MIN_ORG_SEATS, inUse)} />
                 <p className="text-xs text-text-muted">
                   You need at least {Math.max(MIN_ORG_SEATS, inUse)} seats for your current members and pending invites. Add
-                  or remove seats any time; changes are prorated.
+                  or remove seats any time.
+                  <span className="if-month"> Changes are prorated.</span>
+                  <span className="if-year"> Added seats are charged now for the rest of the year; removed seats aren&apos;t refunded.</span>
                   {a.state === "trial" && a.endsAt ? ` Your free trial continues until ${fmt(a.endsAt)}; you won't be charged before then.` : ""}
                 </p>
                 <RenewalConsent />
                 {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
-                    Get started now: 30% off your first month
+                    <span className="if-month">Get started now: 30% off your first month</span><span className="if-year">Get started now</span>
                   </button>
                 )}
                 <button type="submit" className={leadWithOffer && (a.state === "setup" || a.state === "trial") ? secondary : primary} disabled={!billingEnabled()}>
@@ -300,16 +345,25 @@ export default async function BillingPage({
                 </button>
                 {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && !leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={secondary} disabled={!billingEnabled()}>
-                    Skip the trial: 30% off your first month
+                    <span className="if-month">Skip the trial: 30% off your first month</span><span className="if-year">Skip the trial: start today</span>
                   </button>
                 )}
-                <p className="text-xs text-text-muted">
+                <p className="if-month text-xs text-text-muted">
                   The plan renews automatically every month at the price shown for your seats (plus prorated changes when you
                   add or remove seats) until you cancel.
                   {a.state === "trial" || a.state === "setup"
                     ? " Nothing is charged before your free trial ends. If you skip the trial, you're charged today, with 30% off your first month."
                     : ""} Cancel any time in Settings →
-                  Subscription; you keep access until the end of the month you paid for. By continuing you agree to the{" "}
+                  Subscription; you keep access until the end of the month you paid for.
+                </p>
+                <p className="if-year text-xs text-text-muted">
+                  The plan renews automatically every year at the price shown for your seats (plus added seats, charged when you
+                  add them) until you cancel. We email you before each renewal.
+                  {a.state === "trial" || a.state === "setup" ? " Nothing is charged before your free trial ends. If you skip the trial, you're charged for the year today." : ""}{" "}
+                  Cancelling stops the next renewal and you keep access until the end of the year you paid for; yearly payments aren&apos;t refunded.
+                </p>
+                <p className="text-xs text-text-muted">
+                  By continuing you agree to the{" "}
                   <Link href="/terms#fees" className="text-accent hover:underline">
                     Terms of service
                   </Link>

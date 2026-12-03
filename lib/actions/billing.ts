@@ -7,7 +7,7 @@ import { requireUserId } from "@/lib/current-user";
 import { appUrl } from "@/lib/email";
 import { logEvent } from "@/lib/events";
 import { toActionResult, type ActionResult } from "@/lib/validation";
-import { MAX_SELF_SERVE_SEATS, MIN_ORG_SEATS, calculateMonthlyPriceCents, minimumSeats } from "@/lib/pricing";
+import { MAX_SELF_SERVE_SEATS, MIN_ORG_SEATS, minimumSeats, priceCents, type BillingInterval } from "@/lib/pricing";
 import {
   INDIVIDUAL_TRIAL_DAYS,
   ORG_TRIAL_DAYS,
@@ -20,6 +20,7 @@ import {
   saveOfferEligible,
   saveSubscription,
   seatUsage,
+  subscriptionInterval,
   stripe,
   type PaidPlan,
 } from "@/lib/billing";
@@ -44,6 +45,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
   if (formData.get("renewal_consent") !== "on") redirect(fromSetup ? "/setup/org/plan?error=consent" : "/billing?error=consent");
   // Organizations always get the seat-based plan; the price comes from lib/pricing.ts via the verified Stripe price.
   const plan: PaidPlan = access.scope === "individual" ? "individual" : "org";
+  // Monthly or yearly (2 months free, no refunds). Anything but "year" is monthly.
+  const interval: BillingInterval = formData.get("interval") === "year" ? "year" : "month";
 
   const me = await queryOne<{ email: string; name: string | null }>(`select email, name from users where id = $1`, [userId]);
   const kind = access.scope === "org" ? "org" : "user";
@@ -69,12 +72,14 @@ export async function startCheckout(formData: FormData): Promise<void> {
   // "Skip the trial": a first subscription can start paying today with 30% off the first month instead.
   const skip =
     formData.get("skip") === "1" && !access.row?.stripe_subscription_id && (access.state === "setup" || access.state === "trial");
-  const coupon = skip ? await skipTrialCoupon() : null;
+  // The skip offer is 30% off the first month; yearly already has 2 months free, so yearly skips start today at the yearly price.
+  const coupon = skip && interval === "month" ? await skipTrialCoupon() : null;
   // card_trial marks a fresh card-first trial, which the one-trial-per-card check applies to.
   const metadata = {
     kind,
     owner_id: ownerId,
     plan,
+    interval,
     // When they ticked "renews automatically" (evidence of consent, kept on the Stripe subscription).
     renewal_consent_at: new Date().toISOString(),
     // Org trials that add a card mid-trial count too: one free trial per card, ever.
@@ -85,7 +90,7 @@ export async function startCheckout(formData: FormData): Promise<void> {
   const session = await s.checkout.sessions.create({
     mode: "subscription",
     customer,
-    line_items: [{ price: await priceId(plan), quantity }],
+    line_items: [{ price: await priceId(plan, interval), quantity }],
     subscription_data: {
       metadata,
       ...(trialEnd && !skip ? { trial_end: trialEnd } : {}),
@@ -193,11 +198,13 @@ export async function finishWelcome(): Promise<void> {
 
 export type SeatPreview = {
   seats: number;
-  currentMonthlyCents: number;
-  newMonthlyCents: number;
-  /** Charged now for the rest of this month (more seats), or 0. */
+  /** "month" or "year": what the two prices below are per. */
+  interval: BillingInterval;
+  currentPeriodCents: number;
+  newPeriodCents: number;
+  /** Charged now for the rest of this period (more seats), or 0. */
   dueNowCents: number;
-  /** Credit toward the next bill for the rest of this month (fewer seats), or 0. */
+  /** Credit toward the next bill (fewer seats, monthly only), or 0. Yearly plans get no refund for removed seats. */
   creditCents: number;
   trialing: boolean;
 };
@@ -226,9 +233,11 @@ export async function previewSeatChange(seats: number): Promise<ActionResult<Sea
     if (n === null) throw new Error(seatRangeMessage(u.active + u.pending));
     const current = item.quantity ?? MIN_ORG_SEATS;
     const trialing = sub.status === "trialing";
+    const interval = subscriptionInterval(sub);
     let dueNowCents = 0;
     let creditCents = 0;
-    if (!trialing && n !== current) {
+    // Yearly: fewer seats means no refund and nothing to preview.
+    if (!trialing && n !== current && !(interval === "year" && n < current)) {
       const preview = await s.invoices.createPreview({
         customer: typeof sub.customer === "string" ? sub.customer : sub.customer.id,
         subscription: sub.id,
@@ -244,8 +253,9 @@ export async function previewSeatChange(seats: number): Promise<ActionResult<Sea
     }
     return {
       seats: n,
-      currentMonthlyCents: calculateMonthlyPriceCents("organization", Math.max(MIN_ORG_SEATS, current)),
-      newMonthlyCents: calculateMonthlyPriceCents("organization", n),
+      interval,
+      currentPeriodCents: priceCents("organization", Math.max(MIN_ORG_SEATS, current), interval),
+      newPeriodCents: priceCents("organization", n, interval),
       dueNowCents,
       creditCents,
       trialing,
@@ -255,8 +265,9 @@ export async function previewSeatChange(seats: number): Promise<ActionResult<Sea
 
 /**
  * Billing → Change seats → Confirm. More seats: the difference for the rest
- * of this month is charged now. Fewer seats: the difference is credited to
- * the next bill. Never below the seats in use (members + pending invites).
+ * of this period is charged now. Fewer seats: monthly plans get the difference
+ * credited to the next bill; yearly plans get no refund (the next renewal is
+ * billed for the new count). Never below the seats in use (members + pending invites).
  */
 export async function changeSeats(seats: number): Promise<ActionResult<{ seats: number }>> {
   return toActionResult(async () => {
@@ -268,7 +279,8 @@ export async function changeSeats(seats: number): Promise<ActionResult<{ seats: 
     if (n === current) return { seats: n };
     const updated = await s.subscriptions.update(sub.id, {
       items: [{ id: item.id, quantity: n }],
-      proration_behavior: sub.status === "trialing" ? "none" : n > current ? "always_invoice" : "create_prorations",
+      proration_behavior:
+        sub.status === "trialing" ? "none" : n > current ? "always_invoice" : subscriptionInterval(sub) === "year" ? "none" : "create_prorations",
       payment_behavior: "pending_if_incomplete",
     });
     await saveSubscription(updated);
@@ -281,4 +293,36 @@ export async function changeSeats(seats: number): Promise<ActionResult<{ seats: 
 function seatRangeMessage(inUse: number): string {
   const min = Math.max(MIN_ORG_SEATS, inUse);
   return `Choose between ${min} and ${MAX_SELF_SERVE_SEATS} seats${inUse > MIN_ORG_SEATS ? ` (${inUse} are in use by members and pending invites)` : ""}. For more, contact us about Enterprise.`;
+}
+
+/**
+ * Billing → "Switch to yearly": moves a monthly Individual or Business plan to the yearly price now.
+ * Stripe credits the unused part of this month and charges the year today (during a trial, nothing
+ * until it ends). Needs the yearly renewal box ticked, like checkout.
+ */
+export async function switchToYearly(formData: FormData): Promise<void> {
+  const { s, access, subId } = await manageable();
+  if (formData.get("renewal_consent") !== "on") redirect("/billing?error=consent");
+  const plan = access.row?.plan;
+  if (plan !== "individual" && plan !== "org") redirect("/billing");
+  const sub = await s.subscriptions.retrieve(subId);
+  const item = sub.items.data[0];
+  if (!item || subscriptionInterval(sub) === "year" || sub.status === "canceled") redirect("/billing");
+  const price = await priceId(plan as PaidPlan, "year");
+  try {
+    const updated = await s.subscriptions.update(sub.id, {
+      items: [{ id: item.id, price, quantity: item.quantity ?? 1 }],
+      proration_behavior: sub.status === "trialing" ? "none" : "always_invoice",
+      payment_behavior: "pending_if_incomplete",
+      cancel_at_period_end: false,
+      metadata: { ...sub.metadata, interval: "year", renewal_consent_at: new Date().toISOString() },
+    });
+    await saveSubscription(updated);
+  } catch (err) {
+    console.error("[billing] switch to yearly failed", err);
+    redirect("/billing?error=yearly");
+  }
+  await logEvent("billing.switched_yearly", `Switched to yearly (${access.orgName ?? "individual"})`, { meta: { subscription: sub.id } });
+  revalidatePath("/", "layout");
+  redirect("/billing?billing=yearly");
 }

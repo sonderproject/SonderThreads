@@ -82,3 +82,19 @@ test("seat downgrade: never below 1 or below members + pending invites", () => {
   assert.equal(minimumSeats(2, 0), 2);
   assert.equal(minimumSeats(7, 3), 10);
 });
+
+test("yearly: 10 months' price, tiers x10 match the formula", async () => {
+  const { priceCents, yearlyTiers } = await import("../lib/pricing.ts");
+  assert.equal(priceCents("individual", 1, "year"), 9000);
+  assert.equal(priceCents("organization", 1, "year"), 19000);
+  assert.equal(priceCents("organization", 19, "year"), 349000);
+  assert.equal(priceCents("organization", 20, "year"), 349000);
+  assert.equal(priceCents("organization", 21, "year"), 364000);
+  assert.equal(priceCents("organization", 5, "month"), 9500);
+  const yearly = yearlyTiers(ORG_PRICE_TIERS);
+  assert.ok(orgPriceTiersMatch(yearly, "year"));
+  assert.equal(orgPriceTiersMatch(yearly, "month"), false);
+  assert.equal(orgPriceTiersMatch(ORG_PRICE_TIERS, "year"), false);
+  // Stripe returns up_to: null for the last tier.
+  assert.ok(orgPriceTiersMatch(yearlyTiers([...ORG_PRICE_TIERS.slice(0, 2), { up_to: null, unit_amount: 1500 }]), "year"));
+});

@@ -5,7 +5,7 @@ import { isOwnerAccount } from "@/lib/owner";
 import Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
-import { MIN_ORG_SEATS, orgPriceTiersMatch, seatsAfterAdding } from "@/lib/pricing";
+import { INDIVIDUAL_CENTS, MIN_ORG_SEATS, YEARLY_MONTHS_PAID, orgPriceTiersMatch, seatsAfterAdding, yearlyTiers, type BillingInterval, type Tier } from "@/lib/pricing";
 
 /**
  * Billing. Individuals: $9/month after a 7-day free trial. Organizations buy
@@ -50,6 +50,14 @@ export const PRICES = {
   team: "threads_org_team_monthly",
 } as const;
 export type PaidPlan = keyof typeof PRICES;
+/**
+ * Yearly prices (Dec 3, 2026): made by the app itself the first time someone picks yearly, on the same
+ * Stripe product as the monthly price, with every amount x10 (lib/pricing.ts), then checked against the formula.
+ */
+export const YEARLY_PRICES = {
+  individual: "surfdesk_individual_yearly",
+  org: "surfdesk_org_yearly",
+} as const;
 /** Plans whose Stripe quantity follows active members automatically (the old model). */
 export const LEGACY_ORG_PLANS = ["seat", "team"] as const;
 
@@ -65,20 +73,77 @@ export function billingEnabled(): boolean {
 }
 
 const priceIds = new Map<string, string>();
-export async function priceId(plan: PaidPlan): Promise<string> {
+export async function priceId(plan: PaidPlan, interval: BillingInterval = "month"): Promise<string> {
+  if (interval === "year") {
+    if (plan !== "individual" && plan !== "org") throw new Error("Yearly billing is only for the Individual and Business plans.");
+    return yearlyPriceId(plan);
+  }
   const key = PRICES[plan];
   const hit = priceIds.get(key);
   if (hit) return hit;
-  const s = stripe();
-  if (!s) throw new Error("Billing isn't set up yet.");
-  const res = await s.prices.list({ lookup_keys: [key], active: true, limit: 1, expand: ["data.tiers"] });
-  const price = res.data[0];
+  const price = await findPrice(key);
   const id = price?.id;
   if (!id) throw new Error(`Stripe price ${key} not found.`);
   // Server-side guard: never charge organizations with a price that doesn't match lib/pricing.ts.
   if (plan === "org" && !orgPriceTiersMatch(price.tiers)) throw new Error(`Stripe price ${key} doesn't match Surfdesk's pricing.`);
   priceIds.set(key, id);
   return id;
+}
+
+async function findPrice(key: string): Promise<Stripe.Price | undefined> {
+  const s = stripe();
+  if (!s) throw new Error("Billing isn't set up yet.");
+  const res = await s.prices.list({ lookup_keys: [key], active: true, limit: 1, expand: ["data.tiers"] });
+  return res.data[0];
+}
+
+/** The verified yearly price, created from the monthly one the first time it's needed. */
+async function yearlyPriceId(plan: "individual" | "org"): Promise<string> {
+  const key = YEARLY_PRICES[plan];
+  const hit = priceIds.get(key);
+  if (hit) return hit;
+  let price = await findPrice(key);
+  if (!price) {
+    const monthly = await findPrice(PRICES[plan]);
+    if (!monthly) throw new Error(`Stripe price ${PRICES[plan]} not found.`);
+    const product = typeof monthly.product === "string" ? monthly.product : monthly.product.id;
+    const base = {
+      product,
+      currency: monthly.currency,
+      lookup_key: key,
+      nickname: plan === "org" ? "Business, yearly" : "Individual, yearly",
+      tax_behavior: monthly.tax_behavior ?? undefined,
+    } as const;
+    try {
+      price =
+        plan === "org"
+          ? await stripe()!.prices.create(
+              {
+                ...base,
+                billing_scheme: "tiered",
+                tiers_mode: "graduated",
+                recurring: { interval: "year", usage_type: "licensed" },
+                tiers: yearlyTiers((monthly.tiers ?? []) as Tier[]).map((t) => ({
+                  up_to: t.up_to === null ? "inf" : t.up_to,
+                  unit_amount: t.unit_amount ?? 0,
+                  ...(t.flat_amount ? { flat_amount: t.flat_amount } : {}),
+                })),
+                expand: ["tiers"],
+              })
+          : await stripe()!.prices.create(
+              { ...base, unit_amount: (monthly.unit_amount ?? 0) * YEARLY_MONTHS_PAID, recurring: { interval: "year" } });
+    } catch {
+      // Lookup keys are unique in Stripe: if another request made it first, use that one.
+      price = await findPrice(key);
+    }
+  }
+  if (!price) throw new Error(`Stripe price ${key} couldn't be created.`);
+  const ok =
+    price.recurring?.interval === "year" &&
+    (plan === "org" ? orgPriceTiersMatch(price.tiers, "year") : price.unit_amount === INDIVIDUAL_CENTS * YEARLY_MONTHS_PAID);
+  if (!ok) throw new Error(`Stripe price ${key} doesn't match Surfdesk's pricing.`);
+  priceIds.set(key, price.id);
+  return price.id;
 }
 
 export type BillingRow = {
@@ -95,6 +160,8 @@ export type BillingRow = {
   cancel_at_period_end: boolean;
   save_offer_used_at: string | null;
   welcomed_subscription_id: string | null;
+  /** "year" for yearly plans; "month" or null (older rows) for monthly. */
+  billing_interval: BillingInterval | null;
 };
 
 export type Access = {
@@ -245,6 +312,11 @@ export async function syncOrgSeats(orgId: string): Promise<void> {
   }
 }
 
+/** Monthly or yearly, from the subscription's price. */
+export function subscriptionInterval(sub: Stripe.Subscription): BillingInterval {
+  return sub.items.data[0]?.price?.recurring?.interval === "year" ? "year" : "month";
+}
+
 /** Mirrors a Stripe subscription into billing_accounts (from the webhook and after checkout). */
 export async function saveSubscription(sub: Stripe.Subscription): Promise<void> {
   const kind = sub.metadata?.kind;
@@ -255,11 +327,12 @@ export async function saveSubscription(sub: Stripe.Subscription): Promise<void> 
   const status = sub.status;
   const seats = sub.items.data[0]?.quantity ?? null;
   const periodEnd = sub.current_period_end ? new Date(sub.current_period_end * 1000).toISOString() : null;
+  const interval = subscriptionInterval(sub);
   const col = kind === "user" ? "user_id" : "org_id";
   const pastDue = status === "past_due" || status === "unpaid";
   await query(
-    `insert into billing_accounts (${col}, plan, status, stripe_customer_id, stripe_subscription_id, seats, current_period_end, past_due_since, cancel_at_period_end)
-     values ($1, $2, $3, $4, $5, $6, $7, case when $8 then now() end, $9)
+    `insert into billing_accounts (${col}, plan, status, stripe_customer_id, stripe_subscription_id, seats, current_period_end, past_due_since, cancel_at_period_end, billing_interval)
+     values ($1, $2, $3, $4, $5, $6, $7, case when $8 then now() end, $9, $10)
      on conflict (${col}) do update set
        plan = case when billing_accounts.plan = 'comp' then 'comp' else excluded.plan end,
        status = case when billing_accounts.plan = 'comp' then 'comp' else excluded.status end,
@@ -269,8 +342,9 @@ export async function saveSubscription(sub: Stripe.Subscription): Promise<void> 
        current_period_end = excluded.current_period_end,
        past_due_since = case when $8 then coalesce(billing_accounts.past_due_since, now()) end,
        cancel_at_period_end = excluded.cancel_at_period_end,
+       billing_interval = excluded.billing_interval,
        updated_at = now()`,
-    [ownerId, plan, status, customer, sub.id, seats, periodEnd, pastDue, Boolean(sub.cancel_at_period_end)],
+    [ownerId, plan, status, customer, sub.id, seats, periodEnd, pastDue, Boolean(sub.cancel_at_period_end), interval],
   );
 }
 
@@ -374,6 +448,8 @@ export function saveOfferEligible(a: Access): boolean {
   return (
     a.scope === "individual" &&
     r?.plan === "individual" &&
+    // The "$5 for 2 months" offer is for monthly plans; yearly is already paid ahead.
+    r.billing_interval !== "year" &&
     Boolean(r.stripe_subscription_id) &&
     (r.status === "active" || r.status === "trialing") &&
     !r.save_offer_used_at

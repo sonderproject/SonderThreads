@@ -66,7 +66,7 @@ export const ORG_PRICE_TIERS = [
   { up_to: "inf" as const, unit_amount: EXTRA_SEAT_CENTS },
 ];
 
-type Tier = { up_to: number | null | "inf"; unit_amount?: number | null; flat_amount?: number | null };
+export type Tier = { up_to: number | null | "inf"; unit_amount?: number | null; flat_amount?: number | null };
 
 /** What a graduated price with these tiers charges for `qty` units (Stripe's rules). */
 export function graduatedTotalCents(tiers: Tier[], qty: number): number {
@@ -82,13 +82,40 @@ export function graduatedTotalCents(tiers: Tier[], qty: number): number {
   return total;
 }
 
-/** True when a Stripe price's tiers charge exactly calculateMonthlyPriceCents for every self-serve seat count. */
-export function orgPriceTiersMatch(tiers: Tier[] | null | undefined): boolean {
+/** True when a Stripe price's tiers charge exactly the formula (monthly, or yearly = 10 months) for every self-serve seat count. */
+export function orgPriceTiersMatch(tiers: Tier[] | null | undefined, interval: BillingInterval = "month"): boolean {
   if (!tiers?.length) return false;
   for (let seats = MIN_ORG_SEATS; seats <= MAX_SELF_SERVE_SEATS; seats++) {
-    if (graduatedTotalCents(tiers, seats) !== calculateMonthlyPriceCents("organization", seats)) return false;
+    if (graduatedTotalCents(tiers, seats) !== priceCents("organization", seats, interval)) return false;
   }
   return true;
+}
+
+/**
+ * Yearly billing (owner's decision, Dec 3, 2026): pay for 10 months, get 12 ("2 months free").
+ * Individual $90/yr; Business $190 a seat a year; 19–20 seats $3,490; $150 for each seat over 20.
+ * No refunds on yearly: cancelling stops the next renewal and access lasts to the end of the year.
+ */
+export type BillingInterval = "month" | "year";
+export const YEARLY_MONTHS_PAID = 10;
+
+/** What one billing period costs: a month, or a year (10 months' price). */
+export function priceCents(accountType: AccountType, seats: number, interval: BillingInterval): number {
+  return calculateMonthlyPriceCents(accountType, seats) * (interval === "year" ? YEARLY_MONTHS_PAID : 1);
+}
+
+/** Tiers for the yearly Stripe price: each monthly tier × 10. */
+export function yearlyTiers(tiers: Tier[]): Tier[] {
+  return tiers.map((t) => ({
+    up_to: t.up_to === null ? "inf" : t.up_to,
+    unit_amount: (t.unit_amount ?? 0) * YEARLY_MONTHS_PAID,
+    ...(t.flat_amount ? { flat_amount: t.flat_amount * YEARLY_MONTHS_PAID } : {}),
+  }));
+}
+
+/** "$90/year" or "$9/month". */
+export function perPeriod(cents: number, interval: BillingInterval): string {
+  return `${formatCents(cents)}/${interval}`;
 }
 
 /**

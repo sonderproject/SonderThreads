@@ -9,12 +9,14 @@ import {
   formatCents,
   orgTier,
   perSeatCents,
+  YEARLY_MONTHS_PAID,
 } from "@/lib/pricing";
 
 /**
  * Seat count → monthly price, live. Display only: checkout and seat changes
  * recompute the price on the server (lib/pricing.ts + the verified Stripe price).
- * With `name`, it also submits the seat count as a form field.
+ * With `name`, it also submits the seat count as a form field. Inside an .interval-scope with an
+ * IntervalToggle it shows the yearly total (10 months) when Yearly is picked; elsewhere monthly only.
  */
 export function SeatCalculator({ min = 2, initial = 5, name }: { min?: number; initial?: number; name?: string }) {
   const [raw, setRaw] = useState(String(Math.max(min, initial)));
@@ -55,8 +57,10 @@ export function SeatCalculator({ min = 2, initial = 5, name }: { min?: number; i
       </div>
 
       <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1" aria-live="polite">
-        <span className="font-display text-4xl font-light tabular-nums text-text">{formatCents(total)}</span>
-        <span className="text-sm text-text-muted">/ month</span>
+        <span className="if-month font-display text-4xl font-light tabular-nums text-text">{formatCents(total)}</span>
+        <span className="if-month text-sm text-text-muted">/ month</span>
+        <span className="if-year font-display text-4xl font-light tabular-nums text-text">{formatCents(total * YEARLY_MONTHS_PAID)}</span>
+        <span className="if-year text-sm text-text-muted">/ year</span>
         <span className={`tag ${tier === "small_team" ? "tag-n" : "tag-v"}`}>{tier === "small_team" ? "Business" : "Organization"}</span>
       </div>
       <p className="text-xs text-text-muted">

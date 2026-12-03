@@ -1,5 +1,6 @@
 import { SeatCalculator } from "@/components/billing/SeatCalculator";
-import { EXTRA_SEAT_CENTS, INDIVIDUAL_CENTS, ORG_BASE_CENTS, ORG_INCLUDED_SEATS, SEAT_CENTS, SMALL_TEAM_MAX_SEATS } from "@/lib/pricing";
+import { EXTRA_SEAT_CENTS, INDIVIDUAL_CENTS, ORG_BASE_CENTS, ORG_INCLUDED_SEATS, SEAT_CENTS, SMALL_TEAM_MAX_SEATS, YEARLY_MONTHS_PAID } from "@/lib/pricing";
+import { IntervalToggle } from "@/components/billing/IntervalToggle";
 import { TrackedLink } from "./Track";
 
 export type PlanKey = "individual" | "team" | "organization" | "enterprise";
@@ -7,12 +8,14 @@ export type PlanKey = "individual" | "team" | "organization" | "enterprise";
 const usd = (cents: number) => `$${cents % 100 === 0 ? cents / 100 : (cents / 100).toFixed(2)}`;
 
 /** Prices come from lib/pricing.ts, the same numbers checkout charges. */
-const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: string; fine: string; features: string[] }> = {
+/** Yearly = 10 months' price (lib/pricing.ts YEARLY_MONTHS_PAID). */
+const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: string; yearly?: { price: string; unit: string; fine?: string }; fine: string; features: string[] }> = {
   individual: {
     name: "Individual",
     who: "For one person.",
     price: usd(INDIVIDUAL_CENTS),
     unit: "/ month",
+    yearly: { price: usd(INDIVIDUAL_CENTS * YEARLY_MONTHS_PAID), unit: "/ year" },
     fine: "7-day free trial. No card needed to start.",
     features: ["Your own private workspace", "Tasks, notes, lists and calendar", "Smart command box and voice", "Clients and follow-ups if you need them"],
   },
@@ -21,6 +24,7 @@ const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: 
     who: `For a business of one, or a team of up to ${SMALL_TEAM_MAX_SEATS}.`,
     price: usd(SEAT_CENTS),
     unit: "/ person / month",
+    yearly: { price: usd(SEAT_CENTS * YEARLY_MONTHS_PAID), unit: "/ person / year" },
     fine: "14 days free, no card needed.",
     features: ["Everything in Individual", "Smart forms, automations and scheduled reports", "Shared client list, team chat and roles", "One bill for the whole team"],
   },
@@ -29,6 +33,10 @@ const PLANS: Record<PlanKey, { name: string; who: string; price: string; unit?: 
     who: `For ${SMALL_TEAM_MAX_SEATS + 1} people or more.`,
     price: usd(ORG_BASE_CENTS),
     unit: "/ month",
+    yearly: { price: usd(ORG_BASE_CENTS * YEARLY_MONTHS_PAID).replace(/\B(?=(\d{3})+$)/, ","),
+      unit: "/ year",
+      fine: `${ORG_INCLUDED_SEATS} seats included. Each extra seat ${usd(EXTRA_SEAT_CENTS * YEARLY_MONTHS_PAID)}/year. 14 days free, no card needed.`,
+    },
     fine: `${ORG_INCLUDED_SEATS} seats included. Each extra seat ${usd(EXTRA_SEAT_CENTS)}/month. 14 days free, no card needed.`,
     features: ["Everything in Business", "Team dashboard and activity log", "Branded PDF reports", "Onboarding help and data import"],
   },
@@ -62,7 +70,8 @@ export function PlanCards({
 }) {
   const cols = plans.length === 1 ? "max-w-md" : plans.length === 3 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2 lg:grid-cols-4";
   return (
-    <div className="space-y-6">
+    <div className="interval-scope space-y-6">
+      {plans.some((k) => PLANS[k].yearly) && <IntervalToggle />}
       {swipe && <p className="text-xs text-text-muted sm:hidden">Swipe to compare plans →</p>}
       <div
         className={
@@ -90,11 +99,18 @@ export function PlanCards({
                 </div>
                 <p className="text-sm text-text-muted">{p.who}</p>
               </div>
-              <p className="font-display text-4xl font-light tabular-nums">
+              <p className={`font-display text-4xl font-light tabular-nums ${p.yearly ? "if-month" : ""}`}>
                 {p.price}
                 {p.unit && <span className="ml-1 font-sans text-sm text-text-muted">{p.unit}</span>}
               </p>
-              <p className="-mt-2 text-xs text-text-muted">{p.fine}</p>
+              {p.yearly && (
+                <p className="if-year font-display text-4xl font-light tabular-nums">
+                  {p.yearly.price}
+                  <span className="ml-1 font-sans text-sm text-text-muted">{p.yearly.unit}</span>
+                </p>
+              )}
+              <p className={`-mt-2 text-xs text-text-muted ${p.yearly?.fine ? "if-month" : ""}`}>{p.fine}</p>
+              {p.yearly?.fine && <p className="if-year -mt-2 text-xs text-text-muted">{p.yearly.fine}</p>}
               <ul className="flex-1 space-y-2 text-sm">
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-2">
@@ -132,7 +148,11 @@ export function PlanCards({
           <SeatCalculator initial={5} />
         </div>
       )}
-      {note && <p className="text-xs text-text-muted">Skip the trial and get 30% off your first month. Cancel any time.</p>}
+      {note && <p className="if-month text-xs text-text-muted">Skip the trial and get 30% off your first month. Cancel any time.</p>}
+      <p className="if-year text-xs text-text-muted">
+        Yearly: pay for 10 months, get 12. Each extra Organization seat is {usd(EXTRA_SEAT_CENTS * YEARLY_MONTHS_PAID)} a year. Cancel any time to stop the
+        next renewal; yearly payments aren&apos;t refunded.
+      </p>
     </div>
   );
 }

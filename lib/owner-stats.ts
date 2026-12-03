@@ -1,6 +1,7 @@
 import type Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
 import { stripe } from "@/lib/billing";
+import { priceCents } from "@/lib/pricing";
 
 /*
  * Numbers for the owner command center (callers must have passed requireOwner()).
@@ -23,13 +24,20 @@ export async function stripeNumbers() {
     let mrr = 0;
     let count = 0;
     for (const sub of subs.data.filter((x) => ours(x.metadata))) {
-      let amount = sub.items.data.reduce((sum, it) => sum + (it.price.unit_amount ?? 0) * (it.quantity ?? 1), 0);
+      const yearly = sub.items.data[0]?.price.recurring?.interval === "year";
+      // Business prices are tiered (no unit amount): the amount comes from lib/pricing.ts.
+      let amount = sub.items.data.reduce((sum, it) => {
+        if (it.price.unit_amount !== null) return sum + it.price.unit_amount * (it.quantity ?? 1);
+        if (sub.metadata?.plan === "org" && it.quantity) return sum + priceCents("organization", it.quantity, yearly ? "year" : "month");
+        return sum;
+      }, 0);
       for (const d of sub.discounts ?? []) {
         if (typeof d === "string") continue;
         if (d.coupon.amount_off) amount -= d.coupon.amount_off;
         else if (d.coupon.percent_off) amount -= Math.round((amount * d.coupon.percent_off) / 100);
       }
-      mrr += Math.max(0, amount);
+      // Yearly plans count as a twelfth of the year each month.
+      mrr += Math.round(Math.max(0, amount) / (yearly ? 12 : 1));
       count++;
     }
     const charges = invoices.data

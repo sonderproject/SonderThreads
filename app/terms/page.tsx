@@ -224,8 +224,9 @@ export default function TermsPage() {
 
       <LegalSection title="Fees, renewal and cancellation" id="fees">
         <p>
-          <strong>Your plan renews automatically every month until you cancel.</strong> We charge the card on file at the
-          start of each monthly period. Payments are processed by Stripe.
+          <strong>Your plan renews automatically, every month or every year depending on what you choose, until you
+          cancel.</strong> We charge the card on file at the start of each monthly or yearly period. Payments are processed
+          by Stripe.
         </p>
         <ul>
           <li>
@@ -244,6 +245,16 @@ export default function TermsPage() {
             card (organizations created before November 12, 2026 keep the 30-day trial they started with). Adding or removing seats changes the monthly charge, and the difference for the
             current month is prorated. Enterprise pricing is agreed in writing.
           </li>
+          <li>
+            <strong>Yearly billing:</strong> the Individual and Business plans can be paid yearly for the price of 10
+            months: $90 a year for Individual; for organizations $190 per seat a year for up to 18 seats, $3,490 a year for
+            19 or 20 seats, and $150 a year for each seat over 20. A yearly plan renews every year until you cancel, and we
+            email you before each yearly renewal with the date and amount. Seats added during the year are charged right
+            away for the rest of the year; seats removed during the year aren&apos;t refunded, and the next renewal is
+            billed for the new number of seats. If you switch a monthly plan to yearly, the unused part of the current
+            month is credited and the year is charged that day. The 30% skip-the-trial discount and other first-month
+            offers apply to monthly plans only.
+          </li>
         </ul>
         <p>
           <strong>Skipping the trial:</strong> instead of a free trial, you can start paying right away with 30% off
@@ -251,13 +262,15 @@ export default function TermsPage() {
         </p>
         <p>
           <strong>How to cancel:</strong> any time, online, in Settings → Subscription (organization admins cancel for
-          their organization). Cancelling stops the next renewal; you keep access until the end of the month you&apos;ve
-          already paid for. When you cancel we may offer you a lower price to stay, which you&apos;re free to decline.
+          their organization). Cancelling stops the next renewal; you keep access until the end of the month or year
+          you&apos;ve already paid for. When you cancel we may offer you a lower price to stay, which you&apos;re free to decline.
           You can also email {mail} to cancel.
         </p>
         <p>
-          <strong>Refunds:</strong> payments aren&apos;t refundable and we don&apos;t give credit for partial months,
-          except where the law requires it or we tell you otherwise in writing.
+          <strong>Refunds:</strong> payments aren&apos;t refundable and we don&apos;t give credit for partial months or
+          years, except where the law requires it or we tell you otherwise in writing. <strong>Yearly payments are not
+          refunded</strong>, in whole or in part, if you cancel during the year: cancelling stops the next renewal, and you
+          keep full access until the end of the year you paid for.
         </p>
         <p>
           If a trial ends without a subscription or a payment fails, your account becomes view-only: you can still see

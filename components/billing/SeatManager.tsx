@@ -72,16 +72,18 @@ export function SeatManager({ purchased, inUse }: { purchased: number; inUse: nu
       {preview && (
         <div className="space-y-3 rounded-2xl border border-border p-4 text-sm">
           <p className="text-text">
-            {purchased} → {preview.seats} seats: {formatCents(preview.currentMonthlyCents)} → <strong>{formatCents(preview.newMonthlyCents)}</strong> a month.
+            {purchased} → {preview.seats} seats: {formatCents(preview.currentPeriodCents)} → <strong>{formatCents(preview.newPeriodCents)}</strong> a {preview.interval}.
           </p>
           <p className="text-text-muted">
             {preview.trialing
               ? "You're in your free trial, so nothing is charged today. The new amount starts when the trial ends."
               : preview.dueNowCents > 0
-                ? `${formatCents(preview.dueNowCents)} is charged now for the rest of this billing month.`
+                ? `${formatCents(preview.dueNowCents)} is charged now for the rest of this billing ${preview.interval}.`
                 : preview.creditCents > 0
                   ? `${formatCents(preview.creditCents)} is credited to your next bill for the rest of this month.`
-                  : "No charge today."}
+                  : preview.interval === "year" && preview.seats < purchased
+                    ? "Yearly plans aren't refunded for removed seats. Your next renewal is billed for the new number of seats."
+                    : "No charge today."}
           </p>
           <div className="flex flex-wrap gap-2">
             <button

@@ -904,6 +904,7 @@ end $$;
 alter table billing_accounts add column if not exists cancel_at_period_end boolean not null default false;
 alter table billing_accounts add column if not exists save_offer_used_at timestamptz;
 alter table billing_accounts add column if not exists welcomed_subscription_id text;
+alter table billing_accounts add column if not exists billing_interval text check (billing_interval in ('month', 'year'));
 
 -- One free trial per card: Stripe card fingerprints that already started an individual trial.
 create table if not exists trial_cards (

@@ -4,7 +4,8 @@ import { queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
 import { getMembership } from "@/lib/org";
 import { billingEnabled, getAccess, ORG_TRIAL_DAYS, SKIP_TRIAL_OFFER } from "@/lib/billing";
-import { calculateMonthlyPriceCents, formatCents, MAX_SELF_SERVE_SEATS, MIN_ORG_SEATS } from "@/lib/pricing";
+import { calculateMonthlyPriceCents, formatCents, MAX_SELF_SERVE_SEATS, MIN_ORG_SEATS, priceCents } from "@/lib/pricing";
+import { IntervalToggle } from "@/components/billing/IntervalToggle";
 import { startCheckout } from "@/lib/actions/billing";
 import { SubmitButton } from "@/components/setup/SubmitButton";
 import { SetupFrame } from "@/components/setup/SetupFrame";
@@ -39,7 +40,8 @@ export default async function SetupPlanPage({ searchParams }: { searchParams: Pr
   );
   const offerButton = (
     <SubmitButton key="offer" name="skip" value="1" pendingLabel="Opening secure checkout…" className={leadWithOffer ? primary : secondary}>
-      Skip the trial: {SKIP_TRIAL_OFFER.percentOff}% off your first month
+      <span className="if-month">Skip the trial: {SKIP_TRIAL_OFFER.percentOff}% off your first month</span>
+      <span className="if-year">Skip the trial: start today</span>
     </SubmitButton>
   );
 
@@ -49,12 +51,13 @@ export default async function SetupPlanPage({ searchParams }: { searchParams: Pr
       step={4}
       signedIn
       title={`Start ${m.orgName}`}
-      intro={`Pick your seats (one per staff member), then try it free for ${ORG_TRIAL_DAYS} days or start today with ${SKIP_TRIAL_OFFER.percentOff}% off.`}
+      intro={`Pick your seats (one per staff member) and monthly or yearly, then try it free for ${ORG_TRIAL_DAYS} days.`}
     >
-      <form action={startCheckout} className="space-y-5">
+      <form action={startCheckout} className="interval-scope space-y-5">
         <input type="hidden" name="from" value="setup" />
         {error && ERRORS[error] && <p role="alert" className="flag text-sm">{ERRORS[error]}</p>}
         <section className="card space-y-3 p-5">
+          <IntervalToggle />
           <label className="flex flex-wrap items-center justify-between gap-3">
             <span>
               <span className="block text-sm font-medium text-text">Seats</span>
@@ -70,9 +73,14 @@ export default async function SetupPlanPage({ searchParams }: { searchParams: Pr
               className="input w-24 text-center tabular-nums"
             />
           </label>
-          <p className="text-sm text-text-muted">
+          <p className="if-month text-sm text-text-muted">
             {seats} seats: <strong className="text-text tabular-nums">{formatCents(monthly)}/month</strong>. With the offer, your first month is{" "}
             <strong className="text-text tabular-nums">{formatCents(discounted)}</strong>. $19 a seat; 19–20 seats are $349 flat, then $15 per extra seat.
+          </p>
+          <p className="if-year text-sm text-text-muted">
+            {seats} seats: <strong className="text-text tabular-nums">{formatCents(priceCents("organization", seats, "year"))}/year</strong>, 2 months
+            free. $190 a seat a year; 19–20 seats are $3,490 flat, then $150 per extra seat. Added seats are charged for the rest of the year;
+            removed seats aren&apos;t refunded.
           </p>
         </section>
 
@@ -84,7 +92,11 @@ export default async function SetupPlanPage({ searchParams }: { searchParams: Pr
               Free trial: $0 today. Card required, one trial per card. You&apos;re charged after {ORG_TRIAL_DAYS} days unless you cancel in
               Billing.
             </li>
-            <li>Skip the trial: pay today with {SKIP_TRIAL_OFFER.percentOff}% off your first month, then the regular price. Cancel any time.</li>
+            <li className="if-month">Skip the trial: pay today with {SKIP_TRIAL_OFFER.percentOff}% off your first month, then the regular price. Cancel any time.</li>
+            <li className="if-year">
+              Yearly renews every year until you cancel; we email you before each renewal. Cancelling stops the next renewal; yearly payments
+              aren&apos;t refunded.
+            </li>
             <li>Payments are handled securely by Stripe.</li>
           </ul>
         </div>
