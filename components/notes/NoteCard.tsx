@@ -4,7 +4,9 @@ import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
-import { setNotePinned } from "@/lib/actions/notes";
+import { useEffect, useState } from "react";
+import { setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
+import { toggleCheckLine } from "@/lib/note-format";
 import type { Note } from "@/lib/types";
 import { isNew } from "@/lib/urgency";
 import { NoteText } from "@/components/notes/NoteText";
@@ -23,6 +25,15 @@ export function NoteCard({
 }) {
   const router = useRouter();
   const href = `/notes/${note.id}`;
+  // Checklist boxes tick right on the card (your own notes only), saved at once.
+  const [content, setContent] = useState(note.content);
+  useEffect(() => setContent(note.content), [note.content]);
+  async function toggle(line: number) {
+    const next = toggleCheckLine(content, line);
+    setContent(next);
+    const r = await updateNoteSafe(note.id, next);
+    if (!r.ok) setContent(content);
+  }
 
   async function togglePin() {
     await setNotePinned(note.id, !note.pinned_at);
@@ -40,7 +51,7 @@ export function NoteCard({
         router.push(href);
       }}
     >
-      <NoteText content={note.content} />
+      <NoteText content={content} onToggle={editable ? toggle : undefined} />
       <div className="mt-1.5 flex items-center justify-between gap-2">
         <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
           {personName && note.person_id && (

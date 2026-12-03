@@ -10,6 +10,10 @@ import { NoteText } from "@/components/notes/NoteText";
 import { PinIcon } from "@/components/notes/PinIcon";
 import { ShareToTeam } from "@/components/messages/ShareToTeam";
 import { createNoteSafe, deleteNote, finishNote, restoreNote, setNotePerson, setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
+import { createTaskSafe, deleteTask } from "@/lib/actions/tasks";
+import { extractDate, extractRecurrence } from "@/lib/ai/date";
+import { CHECK_LINE, hasTaskTag, joinTitle, lineAt, splitTitle, tagTaskLine, taskTextFromLine, toggleCheckLine } from "@/lib/note-format";
+import { Check, ListChecks, ListTodo, Trash2 } from "lucide-react";
 import { PROSE_INPUT } from "@/lib/input-props";
 import { autoGrow } from "@/lib/auto-grow";
 import type { Note } from "@/lib/types";
@@ -33,19 +37,20 @@ function wrapSelection(el: HTMLTextAreaElement, marker: string): { value: string
 }
 
 /** Toggles a line prefix ("# ", "- ", "1. ") on every line in the selection. */
-function togglePrefix(el: HTMLTextAreaElement, kind: "heading" | "bullet" | "numbered"): { value: string; start: number; end: number } {
+function togglePrefix(el: HTMLTextAreaElement, kind: "heading" | "bullet" | "numbered" | "check"): { value: string; start: number; end: number } {
   const { value, selectionStart: s, selectionEnd: e } = el;
   const lineStart = value.lastIndexOf("\n", s - 1) + 1;
   const lineEndIdx = value.indexOf("\n", e);
   const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
   const lines = value.slice(lineStart, lineEnd).split("\n");
-  const pattern = kind === "heading" ? /^#{1,3}\s+/ : kind === "bullet" ? /^\s*[-*•]\s+/ : /^\s*\d+[.)]\s+/;
+  const pattern =
+    kind === "check" ? CHECK_LINE : kind === "heading" ? /^#{1,3}\s+/ : kind === "bullet" ? /^\s*[-*•]\s+(?!\[[ xX]\]\s)/ : /^\s*\d+[.)]\s+/;
   const allHave = lines.every((l) => pattern.test(l));
   const next = lines
     .map((l, i) => {
-      const bare = l.replace(/^#{1,3}\s+|^\s*[-*•]\s+|^\s*\d+[.)]\s+/, "");
+      const bare = l.replace(/^\s*[-*]\s+\[[ xX]\]\s+|^#{1,3}\s+|^\s*[-*•]\s+|^\s*\d+[.)]\s+/, "");
       if (allHave) return bare;
-      return (kind === "heading" ? "# " : kind === "bullet" ? "- " : `${i + 1}. `) + bare;
+      return (kind === "heading" ? "## " : kind === "bullet" ? "- " : kind === "check" ? "- [ ] " : `${i + 1}. `) + bare;
     })
     .join("\n");
   const out = value.slice(0, lineStart) + next + value.slice(lineEnd);
@@ -53,8 +58,11 @@ function togglePrefix(el: HTMLTextAreaElement, kind: "heading" | "bullet" | "num
 }
 
 /**
- * A note on its own page: a big writing area that saves by itself as you type,
- * with simple formatting (bold, italic, headings, lists), the person it's about, pin and delete.
+ * A note on its own page (redesigned Dec 3, 2026): a title line, a big writing area that saves by itself
+ * as you type, simple formatting (bold, italic, headings, lists, checklists), "Make task" from the line
+ * the cursor is on, the person it's about, pin and delete. The title is kept as the note's first line
+ * ("# Title", lib/note-format.ts), so nothing changes in how notes are stored. On phones the formatting
+ * bar rides just above the keyboard while typing.
  * `note` is null for a brand-new note: it's created on the first save, so nothing empty is ever stored.
  */
 export function NoteEditor({
@@ -69,7 +77,14 @@ export function NoteEditor({
   const router = useRouter();
   const undo = useUndo();
   const textRef = useRef<HTMLTextAreaElement>(null);
-  const [content, setContent] = useState(note?.content ?? "");
+  const initial = splitTitle(note?.content ?? "");
+  const [title, setTitle] = useState(initial.title);
+  const [body, setBody] = useState(initial.body);
+  const content = joinTitle(title, body);
+  const titleRef = useRef(title);
+  titleRef.current = title;
+  const bodyRef = useRef(body);
+  bodyRef.current = body;
   const [noteId, setNoteId] = useState<string | null>(note?.id ?? null);
   const [personId, setPersonId] = useState<string | null>(note?.person_id ?? initialPersonId);
   const [pinned, setPinned] = useState(Boolean(note?.pinned_at));
@@ -117,8 +132,19 @@ export function NoteEditor({
     return queue.current;
   }, []);
 
+  /** A change to the writing area (the body). */
   function change(next: string) {
-    setContent(next);
+    bodyRef.current = next;
+    setBody(next);
+    schedule();
+  }
+  function changeTitle(next: string) {
+    titleRef.current = next;
+    setTitle(next);
+    schedule();
+  }
+  function schedule() {
+    latest.current.content = joinTitle(titleRef.current, bodyRef.current);
     setState("unsaved");
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(save, SAVE_DELAY_MS);
@@ -156,7 +182,7 @@ export function NoteEditor({
 
   useLayoutEffect(() => {
     if (!preview) autoGrow(textRef.current, Infinity);
-  }, [content, preview]);
+  }, [body, preview]);
 
   // Cursor position to restore right after a formatting change renders (before the next keystroke).
   const pendingSelection = useRef<{ start: number; end: number } | null>(null);
@@ -174,7 +200,7 @@ export function NoteEditor({
     change(edit.value);
   }
 
-  function format(kind: "bold" | "italic" | "heading" | "bullet" | "numbered") {
+  function format(kind: "bold" | "italic" | "heading" | "bullet" | "numbered" | "check") {
     const el = textRef.current;
     if (!el) return;
     if (preview) setPreview(false);
@@ -192,6 +218,14 @@ export function NoteEditor({
     const { value, selectionStart: pos } = el;
     const lineStart = value.lastIndexOf("\n", pos - 1) + 1;
     const line = value.slice(lineStart, pos);
+    const check = line.match(/^(\s*)[-*]\s+\[[ xX]\]\s+/);
+    if (check) {
+      e.preventDefault();
+      if (line.trim() === check[0].trim()) return apply({ value: value.slice(0, lineStart) + value.slice(pos), start: lineStart, end: lineStart });
+      const next = `${check[1]}- [ ] `;
+      const at = pos + 1 + next.length;
+      return apply({ value: `${value.slice(0, pos)}\n${next}${value.slice(pos)}`, start: at, end: at });
+    }
     const bullet = line.match(/^(\s*[-*•]\s+)/);
     const num = line.match(/^(\s*)(\d+)([.)]\s+)/);
     const prefix = bullet ? bullet[1] : num ? `${num[1]}${Number(num[2]) + 1}${num[3]}` : null;
@@ -205,6 +239,75 @@ export function NoteEditor({
       apply({ value: `${value.slice(0, pos)}\n${prefix}${value.slice(pos)}`, start: at, end: at });
     }
   }
+
+  /** Typing "[ ] " (or "[] ") at the start of a line makes it a checklist item. */
+  function typed(next: string, cursor: number) {
+    const fixed = next.replace(/^(\s*)\[ ?\] /gm, "$1- [ ] ");
+    if (fixed !== next) pendingSelection.current = { start: cursor + fixed.length - next.length, end: cursor + fixed.length - next.length };
+    change(fixed);
+  }
+
+  /** Preview: tick a checklist box (line number within the body). */
+  function toggleLine(line: number) {
+    change(toggleCheckLine(bodyRef.current, line));
+  }
+
+  // "Make task": the line the cursor is on (or the selected text) becomes a task, dated if it says when.
+  const [taskBusy, setTaskBusy] = useState(false);
+  async function makeTask() {
+    const el = textRef.current;
+    if (preview || !el) return setError("Tap a line in the note first, then Make task.");
+    const text = bodyRef.current;
+    const { selectionStart: s, selectionEnd: e } = el;
+    const line = lineAt(text, s);
+    const raw = s !== e ? text.slice(s, e) : line.text;
+    if (s === e && hasTaskTag(line.text)) return setError("That line is already a task.");
+    const words = taskTextFromLine(raw);
+    if (!words) return setError("Put the cursor on a line with words, then Make task.");
+    setError(null);
+    setTaskBusy(true);
+    try {
+      if (!latest.current.noteId) await save();
+      const tz = new Date().getTimezoneOffset();
+      const rec = extractRecurrence(words);
+      const when = extractDate(rec.remaining, new Date(), tz);
+      const taskTitle = (when.remaining || words).slice(0, 300);
+      const r = await createTaskSafe({
+        title: taskTitle.charAt(0).toUpperCase() + taskTitle.slice(1),
+        personId: latest.current.personId,
+        dueAt: when.date,
+        recurrence: rec.recurrence,
+        sourceNoteId: latest.current.noteId,
+      });
+      if (!r.ok) return setError(r.error);
+      const lineStart = s !== e ? lineAt(text, e).start : line.start;
+      change(tagTaskLine(bodyRef.current, lineStart));
+      const due = when.date ? ` for ${new Date(when.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}` : "";
+      undo.show(`Task added${due}`, async () => {
+        await deleteTask(r.data.id);
+        change(tagTaskLine(bodyRef.current, lineStart, true));
+      });
+    } finally {
+      setTaskBusy(false);
+    }
+  }
+
+  // Phones: while typing, the formatting bar sits just above the on-screen keyboard (thumb reach).
+  const [typing, setTyping] = useState(false);
+  const [keyboard, setKeyboard] = useState(0);
+  useEffect(() => {
+    const vv = window.visualViewport;
+    if (!vv) return;
+    const update = () => setKeyboard(Math.max(0, window.innerHeight - vv.height - vv.offsetTop));
+    update();
+    vv.addEventListener("resize", update);
+    vv.addEventListener("scroll", update);
+    return () => {
+      vv.removeEventListener("resize", update);
+      vv.removeEventListener("scroll", update);
+    };
+  }, []);
+  const barOnKeyboard = typing && keyboard > 120;
 
   async function changePerson(next: string | null) {
     setPersonId(next);
@@ -245,12 +348,69 @@ export function NoteEditor({
 
   const personName = personId ? people.find((p) => p.id === personId)?.label : null;
   const created = note ? new Date(note.created_at) : null;
-  const status =
-    state === "saving" ? "Saving…" : state === "unsaved" ? "Editing…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
+  const status = state === "saving" || state === "unsaved" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
+
+  const tools = (
+    <>
+      {(
+        [
+          ["bold", "B", "Bold (Ctrl/⌘+B)", "font-bold"],
+          ["italic", "I", "Italic (Ctrl/⌘+I)", "italic"],
+          ["heading", "H", "Heading", "font-semibold"],
+          ["bullet", "•", "Bullet list", ""],
+          ["numbered", "1.", "Numbered list", "text-xs"],
+        ] as const
+      ).map(([kind, label, tip, cls]) => (
+        <button
+          key={kind}
+          type="button"
+          title={tip}
+          aria-label={tip}
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={() => format(kind)}
+          className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 text-sm text-text-muted hover:bg-bg-hover hover:text-text ${cls}`}
+        >
+          {label}
+        </button>
+      ))}
+      <button
+        type="button"
+        title="Checklist (or type [ ] at the start of a line)"
+        aria-label="Checklist"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => format("check")}
+        className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 text-text-muted hover:bg-bg-hover hover:text-text"
+      >
+        <ListChecks className="h-4 w-4" aria-hidden />
+      </button>
+      <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
+      <button
+        type="button"
+        title="Make the line you're on a task (dated if it says when)"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => void makeTask()}
+        disabled={taskBusy}
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-accent hover:bg-bg-hover disabled:opacity-60"
+      >
+        <ListTodo className="h-4 w-4" aria-hidden />
+        {taskBusy ? "Adding…" : "Make task"}
+      </button>
+      <button
+        type="button"
+        onMouseDown={(e) => e.preventDefault()}
+        onClick={() => setPreview((p) => !p)}
+        aria-pressed={preview}
+        className={`ml-auto shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${preview ? "bg-accent text-bg" : "text-text-muted hover:bg-bg-hover hover:text-text"}`}
+      >
+        {preview ? "Edit" : "Preview"}
+      </button>
+    </>
+  );
 
   return (
-    <div className="mx-auto max-w-3xl space-y-3">
-      <div className="flex items-center gap-2">
+    <div className="mx-auto max-w-3xl space-y-4 pb-24 sm:pb-8">
+      {/* Top: back, saved state, pin, share, delete. */}
+      <div className="flex items-center gap-1">
         <button
           type="button"
           onClick={back}
@@ -258,7 +418,11 @@ export function NoteEditor({
         >
           ← Notes
         </button>
-        <span className={`ml-auto text-xs ${state === "error" ? "text-danger" : "text-text-faint"}`} aria-live="polite">
+        <span
+          className={`ml-auto flex items-center gap-1 pr-1 text-xs ${state === "error" ? "text-danger" : "text-text-faint"}`}
+          aria-live="polite"
+        >
+          {state === "saved" && <Check className="h-3.5 w-3.5" aria-hidden />}
           {status}
         </span>
         <button
@@ -272,103 +436,111 @@ export function NoteEditor({
           <PinIcon filled={pinned} size={16} />
         </button>
         {noteId && <ShareToTeam kind="note" id={noteId} className="rounded-full px-3 py-1.5 text-sm text-text-muted hover:bg-bg-hover hover:text-accent" />}
-        <button type="button" onClick={remove} className="rounded-full px-3 py-1.5 text-sm text-danger hover:bg-bg-hover">
-          Delete
-        </button>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        {personId ? (
-          <span className="inline-flex items-center gap-1 rounded-full border border-border bg-bg-raised py-0.5 pl-3 pr-1">
-            <Link href={`/people/${personId}`} className="text-accent hover:underline">
-              {personName ?? "Person"}
-            </Link>
-            <button
-              type="button"
-              onClick={() => changePerson(null)}
-              aria-label="Make this a standalone note"
-              title="Remove person"
-              className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted hover:bg-bg-hover hover:text-text"
-            >
-              ✕
-            </button>
-          </span>
-        ) : (
-          <div className="w-full sm:w-72">
-            <SearchPicker
-              options={people}
-              onPick={(o) => changePerson(o.id)}
-              placeholder="About someone? Type a name"
-              emptyMessage="No one by that name"
-            />
-          </div>
-        )}
-        {created && (
-          <span className="text-xs text-text-faint">
-            {created.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
-          </span>
-        )}
-      </div>
-
-      {error && <p className="text-sm text-danger">{error}</p>}
-
-      <div className="sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 flex items-center gap-1 rounded-full border border-border bg-bg-raised p-1 shadow-sm" role="toolbar" aria-label="Formatting">
-        {(
-          [
-            ["bold", "B", "Bold (Ctrl/⌘+B)", "font-bold"],
-            ["italic", "I", "Italic (Ctrl/⌘+I)", "italic"],
-            ["heading", "H", "Heading", "font-semibold"],
-            ["bullet", "•", "Bullet list", ""],
-            ["numbered", "1.", "Numbered list", "text-xs"],
-          ] as const
-        ).map(([kind, label, title, cls]) => (
-          <button
-            key={kind}
-            type="button"
-            title={title}
-            aria-label={title}
-            onMouseDown={(e) => e.preventDefault()}
-            onClick={() => format(kind)}
-            className={`flex h-8 min-w-8 items-center justify-center rounded-full px-2 text-sm text-text-muted hover:bg-bg-hover hover:text-text ${cls}`}
-          >
-            {label}
-          </button>
-        ))}
         <button
           type="button"
-          onClick={() => setPreview((p) => !p)}
-          aria-pressed={preview}
-          className={`ml-auto rounded-full px-3 py-1 text-xs font-medium ${preview ? "bg-accent text-bg" : "text-text-muted hover:bg-bg-hover hover:text-text"}`}
+          onClick={remove}
+          aria-label="Delete note"
+          title="Delete note"
+          className="flex h-9 w-9 items-center justify-center rounded-full text-text-muted hover:bg-bg-hover hover:text-danger"
         >
-          {preview ? "Edit" : "Preview"}
+          <Trash2 className="h-4 w-4" aria-hidden />
         </button>
       </div>
 
-      <div className="card px-4 py-3 sm:px-8 sm:py-6">
-      {preview ? (
-        <div className="min-h-[60vh] cursor-text py-2" onClick={() => setPreview(false)}>
-          {content.trim() ? (
-            <NoteText content={content} collapse={false} className="text-base leading-relaxed" />
+      <div className="card space-y-3 px-4 pb-4 pt-5 sm:px-10 sm:pb-8 sm:pt-8">
+        {/* Who it's about and when, on one quiet line. */}
+        <div className="flex flex-wrap items-center gap-2 text-sm">
+          {personId ? (
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent-soft py-0.5 pl-3 pr-1">
+              <Link href={`/people/${personId}`} className="text-accent hover:underline">
+                {personName ?? "Person"}
+              </Link>
+              <button
+                type="button"
+                onClick={() => changePerson(null)}
+                aria-label="Make this a standalone note"
+                title="Remove person"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted hover:bg-bg-hover hover:text-text"
+              >
+                ✕
+              </button>
+            </span>
           ) : (
-            <p className="text-text-faint">Nothing written yet.</p>
+            <div className="w-full sm:w-64">
+              <SearchPicker options={people} onPick={(o) => changePerson(o.id)} placeholder="About someone? (optional)" emptyMessage="No one by that name" />
+            </div>
+          )}
+          {created && (
+            <span className="text-xs text-text-faint">
+              {created.toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+            </span>
           )}
         </div>
-      ) : (
-        <Dictate value={content} onChange={change}>
-          <textarea
-            {...PROSE_INPUT}
-            ref={textRef}
-            autoFocus={!note}
-            value={content}
-            onChange={(e) => change(e.target.value)}
-            onBlur={() => void save()}
-            onKeyDown={onKeyDown}
-            placeholder="Start writing…"
-            aria-label="Note"
-            className="block min-h-[60vh] w-full resize-none border-0 bg-transparent px-0 py-2 text-base leading-relaxed text-text outline-none placeholder:text-text-faint focus:ring-0"
-          />
-        </Dictate>
-      )}
+
+        <input
+          value={title}
+          onChange={(e) => changeTitle(e.target.value)}
+          onBlur={() => void save()}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              textRef.current?.focus();
+            }
+          }}
+          placeholder="Title"
+          aria-label="Title"
+          maxLength={200}
+          enterKeyHint="next"
+          className="block w-full border-0 bg-transparent px-0 font-display text-3xl font-light tracking-[-0.01em] text-text outline-none placeholder:text-text-faint focus:ring-0 sm:text-4xl"
+        />
+
+        {error && <p className="text-sm text-danger">{error}</p>}
+
+        {/* Formatting: sticky under the top bar; on phones it moves above the keyboard while typing. */}
+        <div
+          role="toolbar"
+          aria-label="Formatting"
+          className={
+            barOnKeyboard
+              ? "fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t border-border bg-bg-raised px-2 py-1 shadow-lg [scrollbar-width:none]"
+              : "sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 -mx-2 flex items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-bg-raised p-1 shadow-sm [scrollbar-width:none]"
+          }
+          style={barOnKeyboard ? { bottom: keyboard } : undefined}
+        >
+          {tools}
+        </div>
+
+        {preview ? (
+          <div className="min-h-[50vh] cursor-text py-2" onClick={() => setPreview(false)}>
+            {content.trim() ? (
+              <>
+                {title.trim() && <p className="sr-only">{title}</p>}
+                <NoteText content={body} collapse={false} onToggle={toggleLine} className="text-base leading-relaxed" />
+              </>
+            ) : (
+              <p className="text-text-faint">Nothing written yet.</p>
+            )}
+          </div>
+        ) : (
+          <Dictate value={body} onChange={change}>
+            <textarea
+              {...PROSE_INPUT}
+              ref={textRef}
+              autoFocus={!note}
+              value={body}
+              onChange={(e) => typed(e.target.value, e.target.selectionStart)}
+              onFocus={() => setTyping(true)}
+              onBlur={() => {
+                setTyping(false);
+                void save();
+              }}
+              onKeyDown={onKeyDown}
+              placeholder="Start writing… Type [ ] for a checklist."
+              aria-label="Note"
+              className="block min-h-[50vh] w-full resize-none border-0 bg-transparent px-0 py-1 text-base leading-relaxed text-text outline-none placeholder:text-text-faint focus:ring-0"
+            />
+          </Dictate>
+        )}
       </div>
     </div>
   );

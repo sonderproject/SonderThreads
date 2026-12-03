@@ -1,6 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useRef, useState } from "react";
+import { CHECK_LINE } from "@/lib/note-format";
 
 const URL_RE = /(https?:\/\/[^\s<>"']+|www\.[^\s<>"']+)/gi;
 const TRAILING = /[.,;:!?)\]}'"]+$/;
@@ -69,11 +70,15 @@ function inline(text: string, key: string): React.ReactNode[] {
 }
 
 const BULLET = /^\s*[-*•]\s+/;
+const CHECK = CHECK_LINE;
 const NUMBERED = /^\s*(\d+)[.)]\s+/;
 const HEADING = /^(#{1,3})\s+/;
 
-/** Turns note text into blocks: headings (# ), bullet lists (- ), numbered lists (1. ) and lines. */
-export function renderNote(content: string): React.ReactNode[] {
+/**
+ * Turns note text into blocks: headings (# ), checklists (- [ ] / - [x]), bullet lists (- ), numbered
+ * lists (1. ) and lines. With `onToggle`, checklist boxes can be ticked (it gets the line number).
+ */
+export function renderNote(content: string, onToggle?: (line: number) => void): React.ReactNode[] {
   const lines = content.split("\n");
   const blocks: React.ReactNode[] = [];
   for (let i = 0; i < lines.length; ) {
@@ -89,13 +94,52 @@ export function renderNote(content: string): React.ReactNode[] {
       i++;
       continue;
     }
+    if (CHECK.test(line)) {
+      const items: React.ReactNode[] = [];
+      const first = i;
+      while (i < lines.length && CHECK.test(lines[i])) {
+        const at = i;
+        const done = lines[i].match(CHECK)![2].toLowerCase() === "x";
+        const label = inline(lines[i].replace(CHECK, ""), `c${i}`);
+        items.push(
+          <li key={i} className="flex items-start gap-2">
+            {onToggle ? (
+              <button
+                type="button"
+                role="checkbox"
+                aria-checked={done}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onToggle(at);
+                }}
+                className={`mt-[0.2em] flex h-[1.05em] w-[1.05em] shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent text-bg" : "border-text-faint hover:border-accent"}`}
+              >
+                {done && <Tick />}
+              </button>
+            ) : (
+              <span aria-hidden className={`mt-[0.2em] flex h-[1.05em] w-[1.05em] shrink-0 items-center justify-center rounded border ${done ? "border-accent bg-accent text-bg" : "border-text-faint"}`}>
+                {done && <Tick />}
+              </span>
+            )}
+            <span className={done ? "text-text-faint line-through" : ""}>{label}</span>
+          </li>,
+        );
+        i++;
+      }
+      blocks.push(
+        <ul key={`cl${first}`} className="space-y-1" aria-label="Checklist">
+          {items}
+        </ul>,
+      );
+      continue;
+    }
     if (BULLET.test(line) || NUMBERED.test(line)) {
       const numbered = NUMBERED.test(line);
       const pattern = numbered ? NUMBERED : BULLET;
       const startAt = numbered ? Number(line.match(NUMBERED)![1]) : undefined;
       const items: React.ReactNode[] = [];
       const first = i;
-      while (i < lines.length && pattern.test(lines[i])) {
+      while (i < lines.length && pattern.test(lines[i]) && !CHECK.test(lines[i])) {
         items.push(<li key={i}>{inline(lines[i].replace(pattern, ""), `l${i}`)}</li>);
         i++;
       }
@@ -126,7 +170,26 @@ export function renderNote(content: string): React.ReactNode[] {
  * Note text with formatting, line breaks and clickable links. On cards (collapse) long notes show
  * a few lines with "More"; on a note's own page the whole note shows.
  */
-export function NoteText({ content, collapse = true, className = "" }: { content: string; collapse?: boolean; className?: string }) {
+function Tick() {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className="h-[0.75em] w-[0.75em]" aria-hidden>
+      <path d="M3.5 8.5l3 3 6-7" />
+    </svg>
+  );
+}
+
+export function NoteText({
+  content,
+  collapse = true,
+  className = "",
+  onToggle,
+}: {
+  content: string;
+  collapse?: boolean;
+  className?: string;
+  /** Lets checklist boxes be ticked; gets the line number. */
+  onToggle?: (line: number) => void;
+}) {
   const ref = useRef<HTMLDivElement>(null);
   const [expanded, setExpanded] = useState(false);
   const [overflows, setOverflows] = useState(false);
@@ -149,7 +212,7 @@ export function NoteText({ content, collapse = true, className = "" }: { content
         className={`text-sm text-text [overflow-wrap:anywhere] ${className}`}
         style={clamped ? { display: "-webkit-box", WebkitBoxOrient: "vertical", WebkitLineClamp: COLLAPSED_LINES, overflow: "hidden", maxHeight: `${COLLAPSED_LINES * 1.4}rem` } : undefined}
       >
-        {renderNote(content)}
+        {renderNote(content, onToggle)}
       </div>
       {collapse && (overflows || expanded) && (
         <button

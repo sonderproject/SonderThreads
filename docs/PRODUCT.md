@@ -104,6 +104,7 @@ Individuals see "Meetings" and "Insights".
 ### Notes
 - Free-text notes, either standalone or about a person, with categories. Grouped by Today, Yesterday, This week and earlier.
 - **Pin** important notes to the top; open any note full screen for longer writing.
+- **Note page** (`/notes/new`, "+ New note" on Notes; redesigned Dec 3, 2026): a title line, formatting bar (bold, italic, heading, lists, **checklists**: type `[ ]` or tap the button; boxes tick on the note cards and in Preview), and **Make task**: the line the cursor is on becomes a task for the note's person, dated if it says when ("call Sam Friday"), tagged "→ task" with Undo. On phones the bar sits above the keyboard while typing. Stored as plain text (`# Title`, `- [ ]`, `lib/note-format.ts`), so exports and backups are unchanged. Test: `scripts/note-format.test.mts`.
 - Notes about a person feed an **AI summary** on their profile (short summary plus current status and next step), regenerated in the background.
 - Text boxes grow as you type.
 - **Spell check and autocorrect** (Settings → Account → Typing). Spell check (on by default) underlines misspellings in every text box. Autocorrect (off by default) fixes about 200 common typos as you type ("teh" → "the", "dont" → "don't"); Backspace right after a fix undoes it. Names, emails, links and numbers are never changed.
