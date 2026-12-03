@@ -55,14 +55,14 @@ const SAMPLE_OUTCOMES = [
 export type TryAudience = "home" | "business" | "nonprofit" | "individual";
 export const TRY_IT_COPY: Record<TryAudience, { placeholder: string; examples: string[]; trial: string; people: string }> = {
   home: {
-    placeholder: "Log a visit, a sale, a follow-up…",
+    placeholder: "A task, a reminder, a client, a note…",
     examples: [
-      "Ana – haircut $45",
-      "Marcus bought catering $200, remind me to follow up Friday",
+      "Remind me to send the proposal Friday at 10",
+      "Call Marcus back tomorrow at 2",
       "Follow up with Jessica next Tuesday at 3pm",
-      "Sarah – consultation $120",
+      "Sarah – strategy call $150",
       "Add Rosa Diaz 555-0142",
-      "Remind me to order supplies Monday",
+      "Add printer ink to my shopping list",
     ],
     trial: "Free trial, no card.",
     people: "Ana, Marcus, Sarah, Jessica…",

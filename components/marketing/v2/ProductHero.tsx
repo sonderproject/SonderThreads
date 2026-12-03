@@ -139,7 +139,7 @@ function Desktop() {
             <div className="card flex flex-col justify-between gap-3 p-4">
               <div>
                 <p className="eyebrow text-text-faint">Up next</p>
-                <p className="mt-1 font-display text-2xl font-light">Ana – color</p>
+                <p className="mt-1 font-display text-2xl font-light">Strategy call · Ana</p>
                 <p className="text-sm text-text-muted">Today · 2:30 PM</p>
               </div>
               <div className="space-y-1.5 text-xs text-text-muted">
@@ -186,7 +186,7 @@ function Phone() {
         </span>
       </div>
       <div className="flex-1 space-y-5 px-4 py-4">
-        <CommandBox text="Ana – consultation $120" action="log service" details="Consultation · Ana Ortiz · $120" compact />
+        <CommandBox text="Call Ana back tomorrow at 2" action="reminder" details={"\"Call Ana back\" · Tomorrow · 2:00 PM"} compact />
         <section>
           <Label more={false}>Today</Label>
           <TaskList rows={TODAY.slice(0, 3)} />
@@ -280,7 +280,7 @@ export function ProductHero() {
         <Check title="Reminder set" sub="Send the proposal · Fri 10:00 AM" />
       </Float>
       <Float className="right-[24%] top-[4%] hidden lg:block" delay="1.5s">
-        <Check title="Visit logged" sub="Consultation · $120 · Ana Ortiz" />
+        <Check title="Note saved" sub="Strategy call · Ana Ortiz" />
       </Float>
       <Float className="-left-2 bottom-[6%] hidden md:block lg:-left-14" delay="3s">
         <div className="flex items-center gap-3">

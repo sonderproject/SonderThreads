@@ -186,8 +186,11 @@ function takeDate(text: string, today: Wall): { date: Wall | null; rest: string;
   if ((m = text.match(new RegExp(`\\b(next\\s+|this\\s+|on\\s+)?(${names})\\b`, "i")))) {
     const target = WEEKDAY_ALIASES[m[2].toLowerCase()];
     const until = (target - today.getUTCDay() + 7) % 7 || 7;
+    // "next tuesday" = the Tuesday of next week (weeks start Monday): said on a Thursday it's 5 days
+    // away, said on a Monday it's 8. It used to always add a week (Thursday → 12 days, Dec 3, 2026).
     const isNext = /^next/i.test(m[1] ?? "");
-    return out(addDays(today, isNext ? until + 7 : until), m[0]);
+    const alreadyNextWeek = (today.getUTCDay() + 6) % 7 + until > 6;
+    return out(addDays(today, isNext && !alreadyNextWeek ? until + 7 : until), m[0]);
   }
 
   return { date: null, rest: text };

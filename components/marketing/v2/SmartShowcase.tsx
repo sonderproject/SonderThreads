@@ -13,11 +13,11 @@ type Copy = { visit: string; cards: { title: string; body: string }[] };
 
 const COPY: Record<ShowcaseAudience, Copy> = {
   home: {
-    visit: "Visit",
+    visit: "Meeting",
     cards: [
       { title: "Write a note. The reminders write themselves.", body: "Mention a time in a note and it's on your list for that day. Nothing to set up." },
       { title: "It learns how you work", body: "The phrases you use and the follow-ups you always set come back as one tap." },
-      { title: "Appointments log themselves", body: "When an appointment ends, it's recorded with the usual service and price. Just mark no-shows." },
+      { title: "Appointments log themselves", body: "When a meeting with a client ends, it's on their record. Nothing to type." },
     ],
   },
   business: {
@@ -61,7 +61,7 @@ export function SmartShowcase({ audience }: { audience: ShowcaseAudience }) {
             <div aria-hidden className={demo}>
               {i === 0 && <NoteDemo />}
               {i === 1 && <LearnDemo />}
-              {i === 2 && <LogDemo visit={c.visit} prices={audience !== "nonprofit"} />}
+              {i === 2 && <LogDemo visit={c.visit} prices={audience === "business" || audience === "individual"} />}
             </div>
             <div className="space-y-1.5">
               <p className="flex items-center gap-2 font-medium text-text">

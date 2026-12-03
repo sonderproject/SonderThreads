@@ -3,7 +3,10 @@ import { PlanCards } from "@/components/marketing/landing/PlanCards";
 import { LandingShell } from "@/components/marketing/landing/Shell";
 import { TrackedLink } from "@/components/marketing/landing/Track";
 import { Aurora } from "@/components/marketing/v2/Decor";
+import { AppFold } from "@/components/marketing/v2/AppFold";
+import { InsightsShowcase } from "@/components/marketing/v2/InsightsShowcase";
 import { ProductHero } from "@/components/marketing/v2/ProductHero";
+import { TeamChat } from "@/components/marketing/v2/TeamChat";
 import { StickyCta } from "@/components/marketing/v2/StickyCta";
 import { TryIt } from "@/components/marketing/v2/TryIt";
 import { SmartShowcase } from "@/components/marketing/v2/SmartShowcase";
@@ -17,9 +20,9 @@ import { INDIVIDUAL_CENTS, ORG_BASE_CENTS, SEAT_CENTS } from "@/lib/pricing";
  * The homepage (Nov 23, 2026). Signed-out visitors to "/" are shown this page (middleware
  * rewrites to it), so "/" is the canonical address. Full-width sections alternate sand, white,
  * dark and a surf-blue close. Short on purpose (Dec 3, 2026, owner: say what it is at once): one-line
- * promise + the product, a working "try it now" command box (lib/try-it.ts), three things it does for you,
- * quotes, pricing, close. Team chat, Insights charts and the security story live on /business,
- * /nonprofits and /security.
+ * promise + the product, five apps folding into one, a working "try it now" command box (lib/try-it.ts),
+ * three things it does for you, the Insights charts, team chat, quotes, pricing, close. Examples stay neutral
+ * (any business or person, never one trade).
  */
 export const metadata: Metadata = {
   title: { absolute: "Surfdesk | Tasks, Notes, Clients & Teams in One App" },
@@ -120,6 +123,9 @@ export default function WelcomePage() {
         </div>
       </section>
 
+      {/* 1a. Five apps fold into one: what it replaces, at a glance. */}
+      <AppFold />
+
       {/* 2. Try it now: the visitor uses the real command box before signing up. */}
       <section id="try" className="band relative scroll-mt-16 overflow-hidden">
         <Aurora tones={["var(--band-accent)", "var(--band-accent)", "var(--new)"]} strength={1.1} />
@@ -141,6 +147,32 @@ export default function WelcomePage() {
         <div className={`${WRAP} space-y-6 py-12 sm:py-16`}>
           <H2 accent="so you don't have to.">It remembers the details</H2>
           <SmartShowcase audience="home" />
+        </div>
+      </section>
+
+      {/* 3a. The app's real Insights/Impact charts with sample data. */}
+      <section className="relative overflow-hidden">
+        <Aurora tones={["var(--accent)", "var(--new)", "var(--warn)"]} strength={0.8} />
+        <div className={`${WRAP} space-y-8 py-12 sm:py-16`}>
+          <div className="space-y-4">
+            <H2 accent="At a glance.">See how you&apos;re doing.</H2>
+            <p className="max-w-2xl text-lg leading-relaxed text-text-muted">What you log turns into clear numbers. No spreadsheets.</p>
+          </div>
+          <InsightsShowcase page={PAGE} />
+        </div>
+      </section>
+
+      {/* 3b. Team chat, for teams. */}
+      <section className="relative overflow-hidden bg-accent-soft">
+        <div className={`${WRAP} grid gap-8 py-12 sm:py-16 lg:grid-cols-[0.85fr_1.15fr] lg:items-center`}>
+          <div className="space-y-4">
+            <H2 accent="right next to the work.">Talk as a team,</H2>
+            <p className="max-w-md text-lg leading-relaxed text-text-muted">Chats linked to the clients they&apos;re about. Private chats stay private.</p>
+            <TrackedLink page={PAGE} cta="chat_team_trial" href={TEAM} className="hidden text-sm font-semibold text-accent hover:underline sm:inline-block">
+              Start a free team trial →
+            </TrackedLink>
+          </div>
+          <TeamChat />
         </div>
       </section>
 
