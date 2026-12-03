@@ -20,3 +20,12 @@ test("a bare weekday is the next time it comes around", () => {
   assert.equal(day("thursday", "2026-12-03T15:00:00Z"), "2026-12-10");
   assert.equal(day("this friday", "2026-12-03T15:00:00Z"), "2026-12-04");
 });
+
+test("extractTime: the time of day in a calendar title (Dec 3, 2026 bug: 'at 2pm' saved at 9 AM)", async () => {
+  const { extractTime } = await import("../lib/ai/date.ts");
+  assert.deepEqual(extractTime("ponsettia bowl at 2pm"), { time: { h: 14, m: 0 }, remaining: "ponsettia bowl" });
+  assert.deepEqual(extractTime("Poinsettia Bowl 2:30 pm"), { time: { h: 14, m: 30 }, remaining: "Poinsettia Bowl" });
+  assert.deepEqual(extractTime("call Sam at 3"), { time: { h: 15, m: 0 }, remaining: "call Sam" });
+  assert.equal(extractTime("dentist").time, null);
+  assert.equal(extractTime("in 2 hours check oven").time, null);
+});

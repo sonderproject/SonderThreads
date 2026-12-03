@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createTaskSafe } from "@/lib/actions/tasks";
+import { extractTime } from "@/lib/ai/date";
 import { RecurrenceSelect } from "@/components/tasks/RecurrenceSelect";
 import type { Person, TaskRecurrence } from "@/lib/types";
 import { Dictate } from "@/components/voice/Dictate";
@@ -40,8 +41,11 @@ export function QuickAddTaskForm({
     setSaving(true);
     setError(null);
     const [y, m, d] = date.split("-").map(Number);
-    const dueAt = new Date(y, m - 1, d, 9, 0, 0).toISOString();
-    const result = await createTaskSafe({ title, personId: personId || null, dueAt, recurrence: recurrence || null });
+    // A time in the title ("Poinsettia Bowl at 2pm") sets the time on the picked day; otherwise 9 AM.
+    const { time, remaining } = extractTime(title);
+    const dueAt = new Date(y, m - 1, d, time?.h ?? 9, time?.m ?? 0, 0).toISOString();
+    const name = time && remaining ? remaining : title.trim();
+    const result = await createTaskSafe({ title: name, personId: personId || null, dueAt, recurrence: recurrence || null });
     setSaving(false);
     if (result.ok) {
       onDone();

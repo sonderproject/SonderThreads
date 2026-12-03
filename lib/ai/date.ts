@@ -273,3 +273,13 @@ export function extractRecurrence(text: string): {
 
   return { recurrence: null, remaining: text };
 }
+
+/**
+ * Just the time of day written in a title ("Poinsettia Bowl at 2pm" → 14:00), for forms where the
+ * day is already picked (the calendar's add box). "in 2 hours" isn't a time of day, so it's ignored.
+ */
+export function extractTime(text: string): { time: { h: number; m: number } | null; remaining: string } {
+  const t = takeTime(text);
+  if (!t.time || t.relativeMs !== undefined) return { time: null, remaining: text.trim() };
+  return { time: t.time, remaining: tidy(t.rest) };
+}
