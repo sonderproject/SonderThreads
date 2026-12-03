@@ -283,3 +283,24 @@ export function extractTime(text: string): { time: { h: number; m: number } | nu
   if (!t.time || t.relativeMs !== undefined) return { time: null, remaining: text.trim() };
   return { time: t.time, remaining: tidy(t.rest) };
 }
+
+/**
+ * The day and the time of day a short title names, kept apart (quick-add boxes, lib/quick-add.ts):
+ * the form already has a day, so a time alone must land on that day, not on "today or tomorrow".
+ * day is the local date ("YYYY-MM-DD"); "in 2 hours" fills both.
+ */
+export function readWhen(
+  text: string,
+  now: Date = new Date(),
+  tzOffset: number = now.getTimezoneOffset(),
+): { day: string | null; time: { h: number; m: number } | null; remaining: string } {
+  const t = takeTime(text);
+  if (t.relativeMs !== undefined) {
+    const at = toWall(new Date(now.getTime() + t.relativeMs), tzOffset);
+    return { day: at.toISOString().slice(0, 10), time: { h: at.getUTCHours(), m: at.getUTCMinutes() }, remaining: tidy(t.rest) };
+  }
+  const d = takeDate(t.rest, dayStart(toWall(now, tzOffset)));
+  const time = t.time ?? d.impliedTime ?? null;
+  if (!d.date && !time) return { day: null, time: null, remaining: text.trim() };
+  return { day: d.date ? d.date.toISOString().slice(0, 10) : null, time, remaining: tidy(d.rest) };
+}

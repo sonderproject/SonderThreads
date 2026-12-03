@@ -99,6 +99,7 @@ Individuals see "Meetings" and "Insights".
 ### Tasks
 - Due dates and times, recurring tasks (the next one is always in the future, even if you complete a task weeks late), linked to a person or list.
 - Select several to complete or delete at once. Completing, deleting or moving anything shows an **Undo** bar for a few seconds.
+- **Quick-add boxes read like the command box** (Dec 3, 2026): the calendar's add box, New task and the + menu's task pull the day, time and repeat out of the title ("Poinsettia Bowl at 2pm" → 2 PM on the picked day, titled "Poinsettia Bowl"; "Call Sam Friday at 3"; "Standup every Monday at 9am"). The day picked in the form stays unless the text names another; the calendar box defaults to 9 AM, a task with a date and no time is all-day. Free word rules first, instantly; only when they find nothing but the words still sound dated ("lunch with Sam the day after the bowl game") the AI is asked for title, date, time, repeat and person (a person is linked only when the name fits exactly one contact). The AI step counts against the command cap and is skipped when an organization turned Smart features off; off, over the cap, slow (4 s) or failing, the rules' answer is used quietly. Code: `lib/quick-add.ts`, `lib/actions/quick-add.ts` (`readQuickAdd`), `readWhen` in `lib/ai/date.ts`; test `scripts/quick-add.test.mts`.
 - **Always private to their owner**, even inside an organization. Managers and Admins never read another person's tasks; organization reports can only count them.
 
 ### Notes

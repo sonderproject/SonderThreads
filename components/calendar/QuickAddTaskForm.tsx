@@ -4,7 +4,8 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/Button";
 import { createTaskSafe } from "@/lib/actions/tasks";
-import { extractTime } from "@/lib/ai/date";
+import { readQuickAdd } from "@/lib/actions/quick-add";
+import { quickDueAt } from "@/lib/quick-add";
 import { RecurrenceSelect } from "@/components/tasks/RecurrenceSelect";
 import type { Person, TaskRecurrence } from "@/lib/types";
 import { Dictate } from "@/components/voice/Dictate";
@@ -40,12 +41,21 @@ export function QuickAddTaskForm({
     if (!title.trim() || !date) return;
     setSaving(true);
     setError(null);
-    const [y, m, d] = date.split("-").map(Number);
-    // A time in the title ("Poinsettia Bowl at 2pm") sets the time on the picked day; otherwise 9 AM.
-    const { time, remaining } = extractTime(title);
-    const dueAt = new Date(y, m - 1, d, time?.h ?? 9, time?.m ?? 0, 0).toISOString();
-    const name = time && remaining ? remaining : title.trim();
-    const result = await createTaskSafe({ title: name, personId: personId || null, dueAt, recurrence: recurrence || null });
+    // Read like the command box (lib/actions/quick-add.ts): "Poinsettia Bowl at 2pm" → 2 PM on the picked
+    // day; a day named in the text wins over the picked one; no time → 9 AM.
+    const read = await readQuickAdd({
+      text: title,
+      pickedDay: date,
+      tzOffset: new Date().getTimezoneOffset(),
+      hasPerson: Boolean(personId),
+    }).catch(() => null);
+    const dueAt = quickDueAt(read ?? { day: null, time: null }, date, { defaultHour: 9 });
+    const result = await createTaskSafe({
+      title: read?.title || title.trim(),
+      personId: personId || read?.personId || null,
+      dueAt,
+      recurrence: recurrence || read?.recurrence || null,
+    });
     setSaving(false);
     if (result.ok) {
       onDone();

@@ -5,6 +5,8 @@ import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { createTaskSafe } from "@/lib/actions/tasks";
+import { readQuickAdd } from "@/lib/actions/quick-add";
+import { quickDueAt } from "@/lib/quick-add";
 import { RecurrenceSelect } from "@/components/tasks/RecurrenceSelect";
 import type { Person, TaskRecurrence } from "@/lib/types";
 import { Dictate } from "@/components/voice/Dictate";
@@ -47,11 +49,18 @@ function NewTaskForm({
     setSaving(true);
     setError(null);
     startTransition(async () => {
+      // Read like the command box: "Call Sam Friday at 3" → Friday 3 PM, titled "Call Sam".
+      const read = await readQuickAdd({
+        text: title,
+        pickedDay: dueAt || null,
+        tzOffset: new Date().getTimezoneOffset(),
+        hasPerson: Boolean(personId),
+      }).catch(() => null);
       const result = await createTaskSafe({
-        title,
-        personId: personId || null,
-        dueAt: dueAt ? new Date(dueAt).toISOString() : null,
-        recurrence: recurrence || null,
+        title: read?.title || title.trim(),
+        personId: personId || read?.personId || null,
+        dueAt: quickDueAt(read ?? { day: null, time: null }, dueAt || null),
+        recurrence: recurrence || read?.recurrence || null,
       });
       setSaving(false);
       if (result.ok) {
