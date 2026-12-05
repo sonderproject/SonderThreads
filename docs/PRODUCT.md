@@ -351,6 +351,7 @@ Private to the owner (see Security). Counts only, never client records.
 - **Audience**: who signs up, who sticks around, and which features they use.
 - **Inbox**: support messages from inside the app and "Talk to us" requests from organizations, with a check-off when handled.
 - **Health**: last email sent, last Stripe webhook, last background job run, push and text status, and other setup checks.
+- **AI costs** (Health tab, Dec 5, 2026): estimated AI spend today and this month, average per paid user vs trial user vs free-for-life, the 10 heaviest accounts and spend by feature. Every AI request (command box, voice transcription, note reading, summaries, note drafts) is logged with account, organization, provider, model, token counts, estimated cost, status and time, never the words. Prices are list prices in `lib/ai/costs.ts`; the provider bills are the real numbers.
 - Every owner action is logged and emailed to the owner.
 
 ---

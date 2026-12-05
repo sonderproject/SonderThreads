@@ -182,8 +182,8 @@ async function insightsFromNote(userId: string, note: Note, tzOffset = 0): Promi
   const now = new Date();
   const { system, user } = buildNoteInsightPrompt({ note: note.content, personName: person?.display_name ?? null, now, tzOffset: tz });
   const call = provider === "openai"
-    ? (await import("@/lib/ai/providers/openai")).chatJson(system, user)
-    : (await import("@/lib/ai/providers/anthropic")).completeJson(system, user);
+    ? (await import("@/lib/ai/providers/openai")).chatJson(system, user, { kind: "ai.note", userId })
+    : (await import("@/lib/ai/providers/anthropic")).completeJson(system, user, { kind: "ai.note", userId });
   const raw = await Promise.race([call, new Promise<never>((_, reject) => setTimeout(() => reject(new Error("timed out")), 8000))]);
   const insights = coerceNoteInsights(raw, { now, tzOffset: tz });
 

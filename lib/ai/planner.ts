@@ -11,8 +11,8 @@ export async function planWithAi(input: string, ctx: PlanContext): Promise<PlanA
   try {
     const raw =
       provider === "openai"
-        ? await (await import("./providers/openai")).chatJson(system, user)
-        : await (await import("./providers/anthropic")).completeJson(system, user);
+        ? await (await import("./providers/openai")).chatJson(system, user, { kind: "ai.command" })
+        : await (await import("./providers/anthropic")).completeJson(system, user, { kind: "ai.command" });
     const actions = coercePlan(raw, ctx);
     return actions.length ? actions : null;
   } catch (err) {

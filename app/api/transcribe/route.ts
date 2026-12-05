@@ -4,6 +4,8 @@ import { getSessionUser } from "@/lib/session";
 import { readOnlyReason } from "@/lib/billing";
 import { logEvent } from "@/lib/events";
 import { reportProviderFailure } from "@/lib/ai/credit-alert";
+import { logAiRequest } from "@/lib/ai/usage-log";
+import { usageFrom } from "@/lib/ai/costs";
 
 export const runtime = "nodejs";
 
@@ -49,8 +51,10 @@ export async function POST(request: Request) {
   const ext = audio.type.includes("mp4") || audio.type.includes("aac") ? "m4a" : "webm";
   const upstream = new FormData();
   upstream.append("file", audio, `voice.${ext}`);
-  upstream.append("model", process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe");
+  const model = process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe";
+  upstream.append("model", model);
 
+  const started = Date.now();
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {
     method: "POST",
     headers: { Authorization: `Bearer ${apiKey}` },
@@ -62,10 +66,12 @@ export async function POST(request: Request) {
     console.error("[transcribe] OpenAI error", res.status, detail.slice(0, 300));
     void logEvent("voice.transcribe_failed", `OpenAI ${res.status}`, { level: "error", meta: { type: audio.type || "unknown", bytes: audio.size } });
     void reportProviderFailure("openai", res.status, detail);
+    await logAiRequest({ provider: "openai", model, meta: { kind: "transcribe", userId: user.id }, ok: false, httpStatus: res.status, ms: Date.now() - started });
     return NextResponse.json({ error: "Couldn't transcribe that — try again." }, { status: 502 });
   }
 
-  const data = (await res.json()) as { text?: string };
+  const data = (await res.json()) as { text?: string; usage?: unknown };
+  await logAiRequest({ provider: "openai", model, meta: { kind: "transcribe", userId: user.id }, usage: usageFrom(data), ok: true, httpStatus: res.status, ms: Date.now() - started });
   // Counts only (never the words), so voice problems can be traced.
   console.log("[transcribe] ok", { bytes: audio.size, type: audio.type || "unknown", chars: (data.text ?? "").length });
   return NextResponse.json({ text: data.text ?? "" });

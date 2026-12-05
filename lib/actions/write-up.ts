@@ -62,8 +62,8 @@ export async function draftWriteUp(input: { personId: string; rough: string; for
       try {
         const raw =
           provider === "openai"
-            ? await (await import("@/lib/ai/providers/openai")).chatJson(system, user)
-            : await (await import("@/lib/ai/providers/anthropic")).completeJson(system, user);
+            ? await (await import("@/lib/ai/providers/openai")).chatJson(system, user, { kind: "ai.writeup", userId })
+            : await (await import("@/lib/ai/providers/anthropic")).completeJson(system, user, { kind: "ai.writeup", userId });
         const draft = coerceWriteUp(raw, format);
         if (draft) return { ok: true, data: { ...draft, usedAi: true } };
       } catch (err) {

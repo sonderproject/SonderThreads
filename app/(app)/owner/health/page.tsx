@@ -4,6 +4,8 @@ import { requireOwner } from "@/lib/owner";
 import { OwnerNav, when } from "@/components/owner/OwnerNav";
 import { healthChecks } from "@/lib/owner-stats";
 import { getAppSettings } from "@/lib/app-settings";
+import { aiCostStats } from "@/lib/ai/cost-stats";
+import { AiCostPanel } from "@/components/owner/AiCostPanel";
 
 export const metadata: Metadata = { title: "Health · Command center", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -20,7 +22,7 @@ function ago(v: string | null): number {
 /** Green/red: is each moving part working? */
 export default async function OwnerHealthPage() {
   await requireOwner();
-  const [h, app] = await Promise.all([healthChecks(), getAppSettings()]);
+  const [h, app, aiCosts] = await Promise.all([healthChecks(), getAppSettings(), aiCostStats()]);
   const dbBytes = Number(h?.db_bytes ?? 0);
   const HOUR = 3_600_000;
   const checks: Check[] = [
@@ -107,6 +109,8 @@ export default async function OwnerHealthPage() {
           </div>
         ))}
       </section>
+
+      <AiCostPanel stats={aiCosts} />
 
       <section className="space-y-3">
         <h2 className="section-label">Waiting on a setting</h2>

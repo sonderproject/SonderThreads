@@ -1,6 +1,6 @@
 # Weekend update (Dec 5–6, 2026): trial conversion, cancellation, cost visibility
 
-Status: **Phase 1 (audit) and Phase 2 (imports, read-only, welcome) done and pushed. Waiting for the owner's go before Phase 3.**
+Status: **Phases 1–3 done and pushed. Waiting for the owner's go before Phase 4.**
 
 ## Phase 1 — How access works today
 
@@ -79,3 +79,11 @@ Where the pieces live:
 - **Terms**: Individual and Business trial paragraphs say imports and restores open after the first payment; `LEGAL_VERSION` 2026-12-05.1 (everyone re-agrees); lawyer to-do updated.
 - **Checks**: typecheck, lint, `npm test` (212 pass), production build; DB tests `paid-imports` (new), `yearly-billing`, `org-trial`, `restore`, `backup-business` all pass on a throwaway Postgres. Screenshots: `docs/screenshots/weekend/phase2-*.png`.
 - **Not tested end to end**: a real Stripe payment flipping `paid_at` in production (needs a live checkout); the webhook path is the same `saveSubscription` the DB test runs.
+
+## Phase 3 — done (Dec 5, 2026)
+- **Log**: table `ai_requests` (server-only, RLS with no policies): user, organization, provider, model, kind, input/output tokens, audio seconds, estimated `cost_usd`, `priced`, status, HTTP status, duration, time. No column for prompt or reply text (the DB test checks this).
+- **Where it's written**: `chatJson` (OpenAI) and `completeJson` (Anthropic), which every AI text feature uses, with `kind` and `userId` passed by each caller (command box/planner, quick-add, note reading, write-ups, summaries); and `/api/transcribe`. Failed requests are logged too (cost 0). Logging never breaks a feature.
+- **Prices** (`lib/ai/costs.ts`, list prices as I know them; confirm against the provider pages): gpt-4o-mini $0.15 / $0.60 per million input/output tokens; Claude Haiku 4.5 $1 / $5; gpt-4o-mini-transcribe $3 audio in / $5 text out; whisper-1 $0.006 a minute. A model missing from the table is counted as "no price", never silently $0.
+- **Panel**: Health tab → "AI costs (estimated)": today and this month (requests, failures), average per paid / trial / free user, 10 heaviest accounts, spend by feature. Behind `requireOwner()` like the rest of the page. Pacific time days and months.
+- **Checks**: typecheck, lint, `npm test` (215 pass), production build; DB test `ai-costs` passes on a throwaway Postgres. Screenshot `docs/screenshots/weekend/phase3-desktop.png` (sample numbers).
+- **Not tested live**: a real OpenAI/Anthropic call writing a row in production. After deploy, use the command box once and check the Health tab.

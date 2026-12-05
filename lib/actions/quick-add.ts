@@ -36,8 +36,8 @@ export async function readQuickAdd(input: {
     try {
       const { system, user } = buildQuickAddPrompt({ text, pickedDay, now, tzOffset: tz });
       const call = provider === "openai"
-        ? (await import("@/lib/ai/providers/openai")).chatJson(system, user)
-        : (await import("@/lib/ai/providers/anthropic")).completeJson(system, user);
+        ? (await import("@/lib/ai/providers/openai")).chatJson(system, user, { kind: "ai.command", userId })
+        : (await import("@/lib/ai/providers/anthropic")).completeJson(system, user, { kind: "ai.command", userId });
       let timer: ReturnType<typeof setTimeout> | undefined;
       const raw = await Promise.race([
         call,
