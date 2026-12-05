@@ -147,6 +147,12 @@
 - Yearly seats: added seats are charged now (prorated); removed seats get no credit and the next renewal bills the new count (`changeSeats`). Monthly plans can "Switch to yearly" in Billing (`switchToYearly`: unused month credited, year charged now, renewal box required). The skip-the-trial 30% coupon and the "$5 for 2 months" save offer are monthly only.
 - California: renewal checkbox and the subscription email say "every year"; a reminder goes 16–35 days before each yearly renewal (`sendYearlyRenewalReminders` in `lib/lifecycle.ts`, once per renewal). Command center MRR counts yearly as a twelfth. DB test: `scripts/db-tests/yearly-billing.test.ts`.
 
+## Trials, offers and AI limits (owner's decisions, Dec 5, 2026)
+- No extra AI limits for trial accounts (they shouldn't feel limited); the per-user daily caps in `lib/usage.ts` apply to everyone.
+- Cancel flow keeps the existing one-time "$5 for 2 months" save offer; no 20% (or other) cancel offer.
+- Never create or change live Stripe coupons or prices without asking the owner first (reuse existing ones, e.g. `strynd_skip_trial_30_once`).
+- Weekend update plan and status: `WEEKEND_UPDATE.md`.
+
 ## Legal
 - `/terms` and `/privacy` show `LEGAL_UPDATED` from `lib/legal.ts`. When you change either page materially, bump `LEGAL_VERSION` and `LEGAL_UPDATED` there: everyone (and each organization's admin) is then asked to agree again (`app/accept-terms`), and each agreement is logged in `legal_acceptances`.
 
