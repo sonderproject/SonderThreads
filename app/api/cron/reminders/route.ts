@@ -124,7 +124,7 @@ async function sendDailySummaries(): Promise<number> {
   let sent = 0;
   for (const { user_id, tz, explicit } of users) {
     try {
-      const d = await queryOne<{ appts: number; first_at: string | null; today: number; overdue: number; task_id: string | null; task_title: string | null }>(
+      const d = await queryOne<{ appts: number; first_at: string | null; today: number; overdue: number; task_id: string | null; task_title: string | null; next_title: string | null; next_day: string | null }>(
         `with appts as (
            select starts_at from bookings
             where user_id = $1 and canceled_at is null and starts_at >= now()
@@ -139,12 +139,20 @@ async function sendDailySummaries(): Promise<number> {
             where user_id = $1 and deleted_at is null and completed = false and due_at is not null
               and (due_at at time zone $2)::date <= (now() at time zone $2)::date
          ),
-         top as (select id, title from open_tasks order by due_at limit 1)
+         top as (select id, title from open_tasks order by due_at limit 1),
+         next_task as (
+           select title, due_at from tasks
+            where user_id = $1 and deleted_at is null and completed = false and due_at is not null
+              and (due_at at time zone $2)::date > (now() at time zone $2)::date
+              and (due_at at time zone $2)::date <= (now() at time zone $2)::date + 7
+            order by due_at limit 1)
          select (select count(*) from appts)::int as appts,
                 (select to_char(min(starts_at) at time zone $2, 'FMHH12:MI AM') from appts) as first_at,
                 (select count(*) from open_tasks where due_at >= now())::int as today,
                 (select count(*) from open_tasks where due_at < now())::int as overdue,
-                (select id from top) as task_id, (select title from top) as task_title`,
+                (select id from top) as task_id, (select title from top) as task_title,
+                (select title from next_task) as next_title,
+                (select trim(to_char(due_at at time zone $2, 'Day')) from next_task) as next_day`,
         [user_id, tz],
       );
       const words = morningSummary({
@@ -153,8 +161,8 @@ async function sendDailySummaries(): Promise<number> {
         dueToday: d?.today ?? 0,
         overdue: d?.overdue ?? 0,
         task: d?.task_title ? { title: d.task_title } : null,
+        next: d?.next_title && d.next_day ? { title: d.next_title, day: d.next_day } : null,
       });
-      if (!words) continue;
       const channels: ("push" | "sms")[] = explicit ? ["push", "sms"] : ["push"];
       await sendPush(user_id, { title: words.title, body: words.body, url: "/", ...(d?.task_id && process.env.CRON_SECRET ? { taskToken: makeTaskToken(user_id, d.task_id) } : {}) });
       if (channels.includes("sms")) await deliver(user_id, { title: words.title, body: words.body, href: "/", channels: ["sms"] });

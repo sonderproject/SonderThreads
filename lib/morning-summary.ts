@@ -1,6 +1,7 @@
 /**
  * The morning summary's words (Dec 2, 2026). Plain module, tested in scripts/morning-summary.test.mts.
- * Nothing on today → no notification at all. Appointments show a time only (their titles are often client
+ * Sent every morning (owner's decision, Dec 5, 2026; quiet days used to send nothing): a quiet day says so and
+ * names the next task coming up this week, if any. Appointments show a time only (their titles are often client
  * names); the top task shows its title, like the existing "Due:" reminders. Never includes notes.
  */
 export type DayCounts = {
@@ -9,10 +10,15 @@ export type DayCounts = {
   dueToday: number;
   overdue: number;
   task: { title: string } | null;
+  /** The next open task due after today (within a week), for quiet days. */
+  next?: { title: string; day: string } | null;
 };
 
-export function morningSummary(d: DayCounts): { title: string; body: string } | null {
-  if (!d.appointments && !d.dueToday && !d.overdue) return null;
+export function morningSummary(d: DayCounts): { title: string; body: string } {
+  if (!d.appointments && !d.dueToday && !d.overdue) {
+    const next = d.next ? ` Next up: ${d.next.title.slice(0, 80)} on ${d.next.day}.` : " A clear day to get ahead.";
+    return { title: "Your day", body: `Nothing due today.${next}` };
+  }
   const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
   const parts = [
     d.appointments ? plural(d.appointments, "appointment") : null,
