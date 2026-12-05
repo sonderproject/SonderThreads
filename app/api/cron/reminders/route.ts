@@ -1,3 +1,4 @@
+import { pushTasksToGoogle } from "@/lib/calendar-connect";
 import { heartbeat } from "@/lib/heartbeat";
 import { NextResponse, type NextRequest } from "next/server";
 import { safeEqual } from "@/lib/auth";
@@ -95,7 +96,12 @@ export async function GET(request: NextRequest) {
     console.error("[cron/reminders] form retention failed", err);
     return 0;
   });
-  return NextResponse.json({ reminded: due.length, summaries, stuck, emails, automated, workflows, reports, purged });
+  // Dated tasks mirrored into each connected Google account's "Surfdesk" calendar (lib/calendar-connect.ts).
+  const calendarTasks = await pushTasksToGoogle().catch((err) => {
+    console.error("[cron/reminders] Google task sync failed", err);
+    return 0;
+  });
+  return NextResponse.json({ reminded: due.length, summaries, stuck, emails, automated, workflows, reports, purged, calendarTasks });
 }
 
 /**

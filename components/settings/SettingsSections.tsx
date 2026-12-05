@@ -19,6 +19,7 @@ import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
 import { ManageSubscriptionCard } from "@/components/billing/ManageSubscriptionCard";
 import { CalendarSyncSettings } from "@/components/settings/CalendarSyncSettings";
+import { calendarConnectState } from "@/lib/actions/calendar-connect";
 import { saveNoteFormat, saveNotePhrases, saveOrgTimeZone, saveRequireSignInCode, saveSmartFeatures } from "@/lib/actions/org";
 import type { CustomPhrases } from "@/lib/note-draft";
 import { FORMAT_DEFS, NOTE_FORMATS, defaultFormat } from "@/lib/write-up-shared";
@@ -52,7 +53,7 @@ import { formatPhone } from "@/lib/notify/phone";
 import packageJson from "@/package.json";
 import type { SettingsSlug } from "@/lib/settings-sections";
 
-export type SettingsQuery = { error?: string; saved?: string; required?: string; email?: string; billing?: string; owner?: string; returned?: string; refresh?: string };
+export type SettingsQuery = { error?: string; saved?: string; required?: string; email?: string; billing?: string; owner?: string; returned?: string; refresh?: string; calendar?: string };
 
 const EMAIL_ERRORS: Record<string, string> = {
   "email-invalid": "Enter a valid email address.",
@@ -110,7 +111,7 @@ export async function SettingsSection({ slug, q }: { slug: SettingsSlug; q: Sett
     case "payments":
       return <PaymentsSection q={q} />;
     case "calendar":
-      return <CalendarSection />;
+      return <CalendarSection q={q} />;
     case "security":
       return <SecuritySection q={q} />;
     case "organization":
@@ -236,9 +237,9 @@ async function TypingCard({ saved }: { saved: boolean }) {
   );
 }
 
-async function CalendarSection() {
-  const [linked, myLink] = await Promise.all([listLinkedCalendars(), getMyCalendarLink()]);
-  return <CalendarSyncSettings linked={linked} myLink={myLink} />;
+async function CalendarSection({ q }: { q: SettingsQuery }) {
+  const [linked, myLink, connect] = await Promise.all([listLinkedCalendars(), getMyCalendarLink(), calendarConnectState()]);
+  return <CalendarSyncSettings linked={linked} myLink={myLink} connect={connect} result={q.calendar ?? null} />;
 }
 
 async function AccountSection({ q }: { q: SettingsQuery }) {

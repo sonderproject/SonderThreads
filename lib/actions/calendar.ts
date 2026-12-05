@@ -12,6 +12,7 @@ import { dayKey, timeParts, zoneOffsetMs } from "@/lib/tz";
 import { appUrl } from "@/lib/email";
 import { parseIcs, type IcsOccurrence } from "@/lib/ical";
 import { CalendarFetchError, fetchCalendarText, normalizeCalendarUrl } from "@/lib/calendar-fetch";
+import { connectedCalendarEvents } from "@/lib/calendar-connect";
 import { toActionResult, type ActionResult } from "@/lib/validation";
 import {
   addDays,
@@ -93,7 +94,7 @@ async function feedText(url: string, fresh = false): Promise<string> {
 
 type FeedRow = { id: string; name: string; url: string; color: number; last_error: string | null; last_synced_at: string | null };
 
-function externalItems(feed: FeedRow, events: IcsOccurrence[], from: string, to: string, tz: string): CalendarItem[] {
+function externalItems(feed: Pick<FeedRow, "id" | "name" | "color">, events: IcsOccurrence[], from: string, to: string, tz: string): CalendarItem[] {
   const out: CalendarItem[] = [];
   events.forEach((e, i) => {
     const base = { kind: "external" as const, title: e.title, source: feed.name, color: feed.color, detail: e.location };
@@ -127,7 +128,7 @@ export async function getCalendarRange(
   const start = midnight(range.from, tz);
   const end = midnight(addDays(range.to, 1), tz);
 
-  const [tasks, birthdays, feeds, invitations] = await Promise.all([
+  const [tasks, birthdays, feeds, invitations, connected] = await Promise.all([
     query<Pick<Task, "id" | "title" | "due_at" | "completed">>(
       `select id, title, due_at, completed from tasks
        where user_id = $1 and deleted_at is null and due_at >= $2 and due_at < $3
@@ -144,6 +145,7 @@ export async function getCalendarRange(
       [userId],
     ),
     calendarInvitesFor(userId, start, end),
+    connectedCalendarEvents(userId, start, end, tz).catch(() => []),
   ]);
 
   const items: CalendarItem[] = [];
@@ -206,6 +208,12 @@ export async function getCalendarRange(
       return { id: feed.id, name: feed.name, color: feed.color, error };
     }),
   );
+
+  // Google / Apple calendars connected with a button (lib/calendar-connect.ts).
+  for (const c of connected) {
+    items.push(...externalItems(c, c.events, range.from, range.to, tz));
+    statuses.push({ id: c.id, name: c.name, color: c.color, error: c.error });
+  }
 
   return { items, feeds: statuses, today, timeZone: tz };
 }

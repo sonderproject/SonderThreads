@@ -49,8 +49,9 @@ export default function PrivacyPage() {
             device type so we can help.
           </li>
           <li>
-            <strong>Calendar links:</strong> the private links to any outside calendars you choose to show in Surfdesk
-            (see Calendar sync below).
+            <strong>Calendar links and connections:</strong> the private links to any outside calendars you choose to show
+            in Surfdesk, and, if you connect Google or Apple Calendar, the access it gives us, kept encrypted (see Calendar
+            sync below).
           </li>
           <li>
             <strong>Device and usage data:</strong> time zone, push notification subscriptions, and standard server
@@ -155,6 +156,37 @@ export default function PrivacyPage() {
             times of your open tasks, never notes or client details. If you subscribe to it in Google, Apple or Outlook,
             that company stores a copy under its own privacy policy. Anyone with the link can see those tasks; you can
             replace it in Settings → Calendar.
+          </li>
+          <li>
+            <strong>Connecting Google Calendar:</strong> if you tap Connect Google Calendar and allow it, Google gives us
+            access to see your calendars and events, and to make and manage one calendar of our own named
+            &ldquo;Surfdesk&rdquo; in your account. We keep the access (a token) encrypted, plus your Google email and the
+            names of your calendars. We read events only to show them on your Surfdesk calendar while you look at it; they
+            stay in memory for a few minutes and aren&apos;t saved to our database. If you leave &ldquo;Put my tasks in
+            Google Calendar&rdquo; on, we write the titles and due times of your open, dated tasks to that Surfdesk calendar,
+            never notes or client details. We never change or delete anything in your other calendars.
+          </li>
+          <li>
+            <strong>Google user data:</strong> Surfdesk&apos;s use and transfer of information received from Google APIs
+            follows the{" "}
+            <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">
+              Google API Services User Data Policy
+            </a>
+            , including the Limited Use requirements. We use Google Calendar data only to show your events and tasks to you
+            in Surfdesk. We don&apos;t sell it, use it for advertising, let people read it (except with your permission,
+            for security, or where the law requires), or use it to train AI models, and we don&apos;t send it to our AI
+            providers.
+          </li>
+          <li>
+            <strong>Connecting Apple Calendar:</strong> Apple asks other apps to sign in with your Apple ID email and an
+            app-specific password you make at Apple. We keep that password encrypted and use it only to read your iCloud
+            calendars&apos; events while you look at your Surfdesk calendar; events aren&apos;t saved to our database. We
+            don&apos;t write anything to your Apple calendars.
+          </li>
+          <li>
+            <strong>Disconnecting:</strong> in Settings → Calendar, Disconnect deletes the stored access at once; for Google
+            it also removes the Surfdesk calendar we made and cancels our access. You can also remove our access in your
+            Google account or delete the app-specific password at Apple.
           </li>
         </ul>
       </LegalSection>

@@ -247,7 +247,7 @@ export async function featureUse() {
             (select count(distinct user_id)::int from person_outcomes where deleted_at is null) as outcomes,
             (select count(distinct user_id)::int from usage_counters where kind = 'transcribe') as voice,
             (select count(distinct user_id)::int from usage_counters where kind in ('ai.command', 'ai.summary')) as ai,
-            (select count(distinct user_id)::int from (select user_id from calendar_feeds union select user_id from user_settings where calendar_feed_token is not null) c) as calendar,
+            (select count(distinct user_id)::int from (select user_id from calendar_feeds union select user_id from calendar_connections union select user_id from user_settings where calendar_feed_token is not null) c) as calendar,
             (select count(distinct user_id)::int from usage_counters where kind = 'export') as reports,
             (select count(*)::int from organizations where first_report_at is not null) as org_reports,
             (select count(*)::int from (select user_id from people where not is_sample group by user_id having count(*) >= 10) p) as import_people`,

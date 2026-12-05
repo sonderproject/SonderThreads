@@ -258,7 +258,7 @@ function Legend({ feeds }: { feeds: CalendarFeedStatus[] }) {
         </span>
       ))}
       <Link href="/settings/calendar" className="text-accent hover:underline">
-        {feeds.length ? "Linked calendars" : "Link Google, Apple or Outlook"}
+        {feeds.length ? "Your calendars" : "Connect Google or Apple Calendar"}
       </Link>
     </div>
   );

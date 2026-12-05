@@ -11,6 +11,8 @@ import {
   updateLinkedCalendar,
   type LinkedCalendar,
 } from "@/lib/actions/calendar";
+import type { CalendarConnectState } from "@/lib/actions/calendar-connect";
+import { CalendarConnect } from "@/components/settings/CalendarConnect";
 
 const COLORS = [1, 2, 3, 4] as const;
 const COLOR_NAMES = ["Teal", "Brown", "Green", "Slate"];
@@ -46,11 +48,36 @@ function syncedLabel(c: LinkedCalendar): string {
 }
 
 /** Settings → Calendar: show outside calendars in Surfdesk, and subscribe to Surfdesk from them. */
-export function CalendarSyncSettings({ linked, myLink }: { linked: LinkedCalendar[]; myLink: string }) {
+export function CalendarSyncSettings({
+  linked,
+  myLink,
+  connect,
+  result,
+}: {
+  linked: LinkedCalendar[];
+  myLink: string;
+  connect: CalendarConnectState;
+  result: string | null;
+}) {
+  // With the one-tap buttons available, pasting a link is the fallback (Outlook, Calendly), folded away unless already used.
+  if (!connect.google && !connect.apple) {
+    return (
+      <>
+        <LinkedCalendars linked={linked} />
+        <SubscribeToSurfdesk initialLink={myLink} />
+      </>
+    );
+  }
   return (
     <>
-      <LinkedCalendars linked={linked} />
+      <CalendarConnect state={connect} result={result} />
       <SubscribeToSurfdesk initialLink={myLink} />
+      <details className="card p-4" open={linked.length > 0}>
+        <summary className="cursor-pointer text-sm font-medium text-accent">Outlook or another calendar? Paste its link</summary>
+        <div className="mt-3">
+          <LinkedCalendars linked={linked} />
+        </div>
+      </details>
     </>
   );
 }

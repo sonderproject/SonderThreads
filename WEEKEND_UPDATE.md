@@ -87,3 +87,9 @@ Where the pieces live:
 - **Panel**: Health tab → "AI costs (estimated)": today and this month (requests, failures), average per paid / trial / free user, 10 heaviest accounts, spend by feature. Behind `requireOwner()` like the rest of the page. Pacific time days and months.
 - **Checks**: typecheck, lint, `npm test` (215 pass), production build; DB test `ai-costs` passes on a throwaway Postgres. Screenshot `docs/screenshots/weekend/phase3-desktop.png` (sample numbers).
 - **Not tested live**: a real OpenAI/Anthropic call writing a row in production. After deploy, use the command box once and check the Health tab.
+
+## Extra — calendar connections (Dec 5, 2026, owner asked: "no pasting links, just a button")
+- Settings → Calendar: "Connect Google Calendar" (Google's sign-in screen, then back) and "Connect Apple Calendar" (Apple ID email + app-specific password, with a link to Apple's page). Tick which calendars show; Google also gets a "Surfdesk" calendar with your dated tasks. Paste-a-link is folded away for Outlook and others.
+- Checks: typecheck, lint, `npm test` (222 pass), production build; DB test `calendar-connect` (Google and iCloud stubbed: sealed secrets, events read, tasks pushed/edited/completed/deleted, password only sent to iCloud) passes on a throwaway Postgres. Screenshots `docs/screenshots/weekend/calendar-connect-*.png`.
+- Not tested live: a real Google or iCloud account (needs the owner's Google Cloud setup and Vercel keys). Privacy policy updated, `LEGAL_VERSION` 2026-12-05.2.
+- Skipped: a post-sign-up "connect your calendar" prompt (adds a step for every new account; the buttons sit in Settings and the Calendar page).

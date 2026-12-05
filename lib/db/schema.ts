@@ -963,6 +963,31 @@ exception when undefined_function or invalid_schema_name or undefined_object the
   null;
 end $$;
 
+-- Connected Google / Apple calendars (Dec 5, 2026; lib/calendar-connect.ts): one button instead of
+-- pasting a link. Server-only (RLS on, no policies). secret_enc is the Google refresh token or the
+-- Apple app-specific password, sealed with CALENDAR_TOKEN_KEY (lib/secret-box.ts); never sent to the
+-- browser. calendars: [{id, name, color, selected}]. pushed: {taskId: hash} of tasks written to the
+-- "Surfdesk" calendar in Google, so changes, completions and deletions are mirrored.
+create table if not exists calendar_connections (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references users(id) on delete cascade,
+  provider text not null check (provider in ('google', 'apple')),
+  account_email text,
+  secret_enc text not null,
+  access_token_enc text,
+  access_expires_at timestamptz,
+  calendars jsonb not null default '[]'::jsonb,
+  push_on boolean not null default false,
+  push_calendar_id text,
+  pushed jsonb not null default '{}'::jsonb,
+  push_synced_at timestamptz,
+  last_error text,
+  last_synced_at timestamptz,
+  created_at timestamptz not null default now(),
+  unique (user_id, provider)
+);
+alter table calendar_connections enable row level security;
+
 -- The secret in each person's subscribe-from-Google/Apple link (/api/calendar/feed/<token>).
 alter table user_settings add column if not exists calendar_feed_token text;
 create unique index if not exists user_settings_calendar_feed_token_idx on user_settings (calendar_feed_token);
