@@ -1,11 +1,10 @@
 "use server";
 
-import { importAllowance, TRIAL_IMPORT_MESSAGE } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { requireUserId } from "@/lib/current-user";
-import { assertCanWrite } from "@/lib/billing";
+import { assertCanWrite, assertImportsUnlocked } from "@/lib/billing";
 import { query, transaction } from "@/lib/db/client";
 import { actorQuery, mineOrOrg } from "@/lib/db/scope";
 import { logEvent } from "@/lib/events";
@@ -62,6 +61,7 @@ async function readXlsx(buf: ArrayBuffer): Promise<string[][]> {
 export async function readClientFile(form: FormData): Promise<ActionResult<ImportFile>> {
   return toActionResult(async () => {
     await requireUserId();
+    await assertImportsUnlocked();
     const file = form.get("file");
     if (!(file instanceof File) || file.size === 0) throw new Error("Choose a file first.");
     if (file.size > MAX_BYTES) throw new Error("That file is over 4 MB. Split it into smaller files.");
@@ -105,6 +105,7 @@ export async function importClients(input: unknown): Promise<ActionResult<Import
   return toActionResult(async () => {
     const userId = await requireUserId();
     await assertCanWrite();
+    await assertImportsUnlocked();
     const parsed = commitSchema.safeParse(input);
     if (!parsed.success) throw new Error("The import data wasn't valid. Upload the file again.");
     const { rows, dateOrder } = parsed.data;
@@ -139,9 +140,6 @@ export async function importClients(input: unknown): Promise<ActionResult<Import
       toAdd.push(r.record);
     }
     if (!toAdd.length) return { imported: 0, duplicates, skipped, blanked: 0, batch: null };
-    // Without a card on file (free trial), imports are capped so a trial can't be reset by re-importing.
-    const allowance = await importAllowance(userId);
-    if (allowance !== null && toAdd.length > allowance) throw new Error(TRIAL_IMPORT_MESSAGE);
 
     const batch = randomUUID();
     const col = <K extends keyof ImportRecord>(k: K) => toAdd.map((p) => p[k]);

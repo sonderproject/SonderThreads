@@ -1,6 +1,6 @@
 # Weekend update (Dec 5–6, 2026): trial conversion, cancellation, cost visibility
 
-Status: **Phase 1 (audit) done. Waiting for the owner's go before Phase 2.**
+Status: **Phase 1 (audit) and Phase 2 (imports, read-only, welcome) done and pushed. Waiting for the owner's go before Phase 3.**
 
 ## Phase 1 — How access works today
 
@@ -67,5 +67,15 @@ Where the pieces live:
 - Step 1 (optional, Skip): "What's making you leave Surfdesk?" with the 7 reasons + note. Step 2: existing $5 offer where it already applies. Step 3: confirm with the exact date access ends ("You keep full access until Fri, Jan 3, 2027").
 - Table `cancel_feedback` (account, reason, note, offer shown/accepted, time). Admins only for organizations (already). Events `cancel.started`, `cancel.offer_shown`, `cancel.offer_accepted`, `billing.canceled`, `billing.reactivated` (resume or new subscription after an end). Reasons and counts on the Growth tab.
 
-## Decisions needed before Phase 2
-- **Imports/restore during a trial with a card on file:** keep unlocked (today), or lock until the first payment goes through (what "paid subscription" means)? Locking changes `/terms` and means trial users with a card can't bring in their full list until day 7/14.
+## Decisions
+- Dec 5, 2026: imports and restores lock until the first payment (not "card on file"). Terms updated, `LEGAL_VERSION` 2026-12-05.1.
+
+## Phase 2 — done (Dec 5, 2026)
+- **Server rule**: `importsUnlockedFor()` / `assertImportsUnlocked()` (`lib/billing.ts`, pure rule in `lib/billing-messages.ts`). Unlocked = free for life, or `billing_accounts.paid_at` set and full use (paid or grace). `paid_at` is stamped only in `saveSubscription` when Stripe says `active` (webhook, or the Checkout re-read from Stripe), kept afterwards. Accounts already paying were backfilled as paid and welcomed.
+- **Every import path** checks it: `readClientFile` + `importClients` (CSV/Excel), `importPeopleToList` (People/Lists Import), `addListItemsToPeople` (list → people), `previewBackup` + `restoreBackup` (JSON backup). The old 25-person trial allowance is gone. The org no-card DB caps (25 people, 10 responses) are unchanged.
+- **UI**: Settings → Your data and the Import box show "Unlock data imports and backup restoration with a paid Surfdesk subscription." with See plans (Admins) or "Ask your organization admin" (others), before any file is picked.
+- **Read-only**: the expired banner now says "Turn on your plan" and that everything can still be downloaded. Closed the gaps: command box (+ undo), quick-add AI, Write a note draft/save, person summaries, Start my day (auto-log, move overdue, no-show), team messages (send, edit, delete, new chats), and `/api/transcribe` (501 → device voice). Nothing is ever deleted.
+- **Welcome**: one-time banner for Admins/individuals after the first verified payment ("Import now", "Got it").
+- **Terms**: Individual and Business trial paragraphs say imports and restores open after the first payment; `LEGAL_VERSION` 2026-12-05.1 (everyone re-agrees); lawyer to-do updated.
+- **Checks**: typecheck, lint, `npm test` (212 pass), production build; DB tests `paid-imports` (new), `yearly-billing`, `org-trial`, `restore`, `backup-business` all pass on a throwaway Postgres. Screenshots: `docs/screenshots/weekend/phase2-*.png`.
+- **Not tested end to end**: a real Stripe payment flipping `paid_at` in production (needs a live checkout); the webhook path is the same `saveSubscription` the DB test runs.

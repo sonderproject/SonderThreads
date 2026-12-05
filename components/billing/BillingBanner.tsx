@@ -21,7 +21,9 @@ export function BillingBanner({ access: a }: { access: Access }) {
         ? !a.row?.stripe_subscription_id && a.endsAt === null
           ? `${a.orgName}'s free trial hasn't started yet. Ask your admin to start it in Billing.`
           : `${a.orgName}'s subscription has ended, so Surfdesk is view-only. Ask your admin to renew it.`
-        : "Your free trial has ended, so Surfdesk is view-only. Everything is still here.";
+        : a.row?.paid_at
+          ? "Your plan has ended, so Surfdesk is view-only. Everything is still here, and you can download it any time."
+          : "Your free trial has ended, so Surfdesk is view-only. Everything is still here, and you can download it any time.";
     tone = "flag";
   }
   if (!text) return null;
@@ -30,7 +32,7 @@ export function BillingBanner({ access: a }: { access: Access }) {
       <span>{text}</span>
       {a.canManage && (
         <Link href="/billing" className="font-semibold text-accent hover:underline">
-          {a.state === "grace" ? "Update payment →" : a.state === "trial" && a.scope === "individual" && !a.row?.stripe_subscription_id ? "Add a card →" : "Subscribe →"}
+          {a.state === "grace" ? "Update payment →" : a.state === "readonly" ? "Turn on your plan →" : a.state === "trial" && a.scope === "individual" && !a.row?.stripe_subscription_id ? "Add a card →" : "Subscribe →"}
         </Link>
       )}
     </div>

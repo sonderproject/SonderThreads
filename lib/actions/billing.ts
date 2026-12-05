@@ -15,6 +15,7 @@ import {
   enforceOneTrialPerCard,
   skipTrialCoupon,
   getAccess,
+  importsUnlockedFor,
   priceId,
   saveOfferCoupon,
   saveOfferEligible,
@@ -194,6 +195,21 @@ export async function finishWelcome(): Promise<void> {
     ]);
   }
   redirect("/");
+}
+
+/** For import screens opened from client components: are bulk imports and restores locked for this account? */
+export async function importLockState(): Promise<{ locked: boolean; canManage: boolean }> {
+  const a = await getAccess();
+  return { locked: !importsUnlockedFor(a), canManage: a.canManage };
+}
+
+/** Closes the one-time "you can now import" welcome shown after the first verified payment. */
+export async function closePaidWelcome(): Promise<void> {
+  const a = await getAccess();
+  if (a.row?.paid_at && !a.row.paid_welcomed_at) {
+    await query(`update billing_accounts set paid_welcomed_at = now(), updated_at = now() where id = $1 and paid_welcomed_at is null`, [a.row.id]);
+  }
+  revalidatePath("/", "layout");
 }
 
 export type SeatPreview = {

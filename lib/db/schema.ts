@@ -905,6 +905,12 @@ alter table billing_accounts add column if not exists cancel_at_period_end boole
 alter table billing_accounts add column if not exists save_offer_used_at timestamptz;
 alter table billing_accounts add column if not exists welcomed_subscription_id text;
 alter table billing_accounts add column if not exists billing_interval text check (billing_interval in ('month', 'year'));
+-- Imports and restores need a paid subscription (Dec 5, 2026): paid_at is the first time Stripe reported it active.
+-- Accounts already paying when this shipped count as paid and skip the one-time "you can now import" welcome.
+alter table billing_accounts add column if not exists paid_at timestamptz;
+alter table billing_accounts add column if not exists paid_welcomed_at timestamptz;
+update billing_accounts set paid_at = now(), paid_welcomed_at = now()
+ where paid_at is null and status = 'active' and stripe_subscription_id is not null;
 
 -- One free trial per card: Stripe card fingerprints that already started an individual trial.
 create table if not exists trial_cards (

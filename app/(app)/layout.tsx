@@ -25,6 +25,7 @@ import { unreadMessageCount } from "@/lib/messages";
 import { workspaceTools } from "@/lib/workspace-tools-server";
 import { billingEnabled, getAccess } from "@/lib/billing";
 import { BillingBanner } from "@/components/billing/BillingBanner";
+import { PaidWelcome } from "@/components/billing/PaidWelcome";
 import { pendingAgreements } from "@/lib/actions/legal";
 import { SETUP_PATHS } from "@/lib/setup";
 import { isOwner } from "@/lib/owner";
@@ -183,6 +184,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       {process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !flags.mustAddSignInCode && <NotificationsOffer publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />}
       {passkeysEnabled() && !flags.mustAddSignInCode && <PasskeyOffer />}
       {access && billingEnabled() && <BillingBanner access={access} />}
+      {access?.canManage && access.row?.paid_at && !access.row.paid_welcomed_at && <PaidWelcome />}
       {showOwner && app.maintenanceOn && (
         <p className="flag mb-4 text-sm">Maintenance mode is on: everyone else sees the &ldquo;back soon&rdquo; page. Turn it off in the command center.</p>
       )}

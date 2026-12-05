@@ -1,5 +1,6 @@
 "use server";
 
+import { assertCanWrite, readOnlyReason } from "@/lib/billing";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { after } from "next/server";
@@ -115,6 +116,8 @@ export type SendResult = { ok: true; messages: ChatMessage[] } | { ok: false; er
 export async function sendMessage(conversationId: string, rawBody: string, since: string | null): Promise<SendResult> {
   const ctx = await messageCtx();
   if (!ctx) return { ok: false, error: "You're not in an organization." };
+  const readOnly = await readOnlyReason();
+  if (readOnly) return { ok: false, error: readOnly };
   const c = await readableConversation(ctx, conversationId);
   if (!c) return { ok: false, error: "This chat isn't available." };
   if (!canPost(ctx, c)) return { ok: false, error: c.archived_at ? "This channel is archived." : "Only Admins and Managers can post here." };
@@ -139,6 +142,8 @@ export async function pollMessages(conversationId: string, since: string | null)
 export async function editMessage(messageId: string, rawBody: string): Promise<{ ok: boolean; error?: string }> {
   const ctx = await messageCtx();
   if (!ctx) return { ok: false, error: "You're not in an organization." };
+  const readOnly = await readOnlyReason();
+  if (readOnly) return { ok: false, error: readOnly };
   const m = await queryOne<{ conversation_id: string; author_id: string | null; deleted_at: string | null; share: unknown; person_ids: string[] }>(
     `select conversation_id, author_id, deleted_at, share, person_ids from messages where id = $1 and org_id = $2`,
     [messageId, ctx.orgId],
@@ -164,6 +169,8 @@ export async function editMessage(messageId: string, rawBody: string): Promise<{
 export async function deleteMessage(messageId: string): Promise<{ ok: boolean; error?: string }> {
   const ctx = await messageCtx();
   if (!ctx) return { ok: false, error: "You're not in an organization." };
+  const readOnly = await readOnlyReason();
+  if (readOnly) return { ok: false, error: readOnly };
   const m = await queryOne<{ conversation_id: string; author_id: string | null }>(
     `select conversation_id, author_id from messages where id = $1 and org_id = $2 and deleted_at is null`,
     [messageId, ctx.orgId],
@@ -182,6 +189,7 @@ export async function deleteMessage(messageId: string): Promise<{ ok: boolean; e
 
 /** Opens (or creates) the direct chat with one teammate. */
 export async function startDirect(formData: FormData): Promise<void> {
+  await assertCanWrite();
   const ctx = await ctxOrHome();
   const other = formData.get("user_id")?.toString() ?? "";
   if (other === ctx.userId) redirect("/messages/new?error=self");
@@ -205,6 +213,7 @@ export async function startDirect(formData: FormData): Promise<void> {
 
 /** Any member: a private group chat with chosen teammates. */
 export async function createGroup(formData: FormData): Promise<void> {
+  await assertCanWrite();
   const ctx = await ctxOrHome();
   const name = cleanName(formData.get("name"));
   const picked = [...new Set(formData.getAll("member").map(String))].filter((id) => id !== ctx.userId).slice(0, 50);
@@ -227,6 +236,7 @@ export async function createGroup(formData: FormData): Promise<void> {
 
 /** Admins and Managers: a channel every member can read. */
 export async function createChannel(formData: FormData): Promise<void> {
+  await assertCanWrite();
   const ctx = await ctxOrHome();
   if (!ctx.isManager) redirect("/messages");
   const name = channelSlug(formData.get("name"));
@@ -246,6 +256,7 @@ export async function createChannel(formData: FormData): Promise<void> {
 
 /** Admins and Managers: rename a channel, change who can post, or archive it. Group chats: any member can rename. */
 export async function updateConversation(formData: FormData): Promise<void> {
+  await assertCanWrite();
   const ctx = await ctxOrHome();
   const id = formData.get("id")?.toString() ?? "";
   const c = await readableConversation(ctx, id);

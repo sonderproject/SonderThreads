@@ -1,5 +1,6 @@
 "use server";
 
+import { readOnlyReason } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/current-user";
@@ -34,6 +35,7 @@ export type AutoLogged = {
 export async function autoLogAppointments(): Promise<{ logged: number }> {
   try {
     const userId = await requireUserId();
+    if (await readOnlyReason()) return { logged: 0 }; // view-only: nothing is logged
     const logged = await autoLogFor(userId, async (visit) => {
       // A service that's since been removed from the list: log the visit without it.
       const saved = await createCheckIn(visit).catch(() => createCheckIn({ ...visit, serviceId: null }));
@@ -69,6 +71,8 @@ type Result<T> = { ok: true; data: T } | { ok: false; error: string };
 export async function markAutoLoggedNoShow(input: { source: string; sourceId: string; personId: string }): Promise<Result<{ message: string }>> {
   try {
     const userId = await requireUserId();
+    const readOnly = await readOnlyReason();
+    if (readOnly) return { ok: false, error: readOnly };
     const row = await queryOne<{ check_in_id: string | null; name: string }>(
       `select o.check_in_id, p.display_name as name from appointment_outcomes o join people p on p.id = o.person_id
         where o.source = $1 and o.source_id = $2 and o.person_id = $3 and o.user_id = $4 and o.auto_logged and o.outcome = 'happened'`,
@@ -99,6 +103,8 @@ export async function markAutoLoggedNoShow(input: { source: string; sourceId: st
 export async function moveOverdueTasks(to: "today" | "tomorrow" | "next_week"): Promise<Result<{ moved: number }>> {
   try {
     const userId = await requireUserId();
+    const readOnly = await readOnlyReason();
+    if (readOnly) return { ok: false, error: readOnly };
     const tz = await getTimeZone();
     const target =
       to === "today"

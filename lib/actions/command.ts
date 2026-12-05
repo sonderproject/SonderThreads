@@ -1,5 +1,6 @@
 "use server";
 
+import { readOnlyReason } from "@/lib/billing";
 import { unstable_rethrow } from "next/navigation";
 import { after } from "next/server";
 import { listOutcomes } from "@/lib/outcomes";
@@ -297,6 +298,9 @@ export async function executeCommand(input: string, tzOffset = 0, picks: Record<
   if (!trimmed) {
     return { kind: "error", message: "Type something first." };
   }
+  // View-only accounts (trial or plan ended): nothing is made, and nothing is sent to an AI provider.
+  const readOnly = await readOnlyReason();
+  if (readOnly) return { kind: "error", message: readOnly };
 
   // "Send a calendar invite to sjohnson tomorrow at 9": sent when everyone is clear, asked when not.
   const inviteRequest = parseInviteRequest(trimmed, new Date(), tzOffset);
@@ -695,6 +699,8 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
 export async function undoCommand(items: UndoItem[]): Promise<{ ok: true; undone: number } | { error: string }> {
   if (!Array.isArray(items) || items.length === 0 || items.length > 40) return { error: "Nothing to undo." };
   const userId = await requireUserId();
+  const readOnly = await readOnlyReason();
+  if (readOnly) return { error: readOnly };
   const ordered = [...items].sort((a, b) => Number(a?.type === "person") - Number(b?.type === "person"));
   let undone = 0;
   for (const item of ordered) {

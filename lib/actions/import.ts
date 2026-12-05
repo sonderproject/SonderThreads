@@ -1,6 +1,6 @@
 "use server";
 
-import { assertCanWrite, importAllowance, TRIAL_IMPORT_MESSAGE } from "@/lib/billing";
+import { assertCanWrite, assertImportsUnlocked } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { query, queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
@@ -27,6 +27,7 @@ export async function importPeopleToList(params: {
 }): Promise<ImportResult> {
   const userId = await requireUserId();
   await assertCanWrite();
+  await assertImportsUnlocked();
   params = validate(importPeopleSchema, params);
   const { list } = await findOrCreateListByName(params.listName, params.isGroup);
 
@@ -44,7 +45,6 @@ export async function importPeopleToList(params: {
   let created = 0;
   let linked = 0;
   let alreadyOnList = 0;
-  let allowance = await importAllowance(userId);
 
   for (const row of params.rows) {
     let person = await queryOne<Person>(
@@ -53,7 +53,6 @@ export async function importPeopleToList(params: {
     );
     if (person) linked++;
     else {
-      if (allowance !== null && allowance-- <= 0) throw new Error(TRIAL_IMPORT_MESSAGE);
       person = await createPersonRecord({ fullName: row.name });
       created++;
     }
@@ -119,6 +118,7 @@ export type ListToPeopleResult = {
 export async function addListItemsToPeople(listId: string): Promise<ListToPeopleResult> {
   const userId = await requireUserId();
   await assertCanWrite();
+  await assertImportsUnlocked();
   const list = await queryOne<{ id: string; name: string }>(
     `select id, name from lists where user_id = $1 and id = $2 and deleted_at is null`,
     [userId, listId],
@@ -137,7 +137,6 @@ export async function addListItemsToPeople(listId: string): Promise<ListToPeople
   let linked = 0;
   let skipped = 0;
   const links: Record<string, string> = {};
-  let allowance = await importAllowance(userId);
 
   for (const item of items) {
     const { name, phone, birthday } = parsePersonLine(item.label);
@@ -154,7 +153,6 @@ export async function addListItemsToPeople(listId: string): Promise<ListToPeople
       );
       if (person) linked++;
       else {
-        if (allowance !== null && allowance-- <= 0) throw new Error(TRIAL_IMPORT_MESSAGE);
         person = await createPersonRecord({ fullName: name });
         created++;
       }

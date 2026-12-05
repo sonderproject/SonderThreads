@@ -1,7 +1,9 @@
 import { cache } from "react";
-import { GRACE_DAYS, LEGACY_ORG_TRIAL_DAYS, ORG_CARD_TRIALS_FROM, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS, ORG_TRIAL_PEOPLE_LIMIT } from "@/lib/trial-limits";
+import { GRACE_DAYS, LEGACY_ORG_TRIAL_DAYS, ORG_CARD_TRIALS_FROM, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS } from "@/lib/trial-limits";
 export { GRACE_DAYS, ORG_CARD_TRIALS_FROM, ORG_NO_CARD_FROM, ORG_TRIAL_DAYS } from "@/lib/trial-limits";
 import { isOwnerAccount } from "@/lib/owner";
+import { IMPORT_LOCKED_MESSAGE, importsUnlockedRule } from "@/lib/billing-messages";
+export { IMPORT_LOCKED_MESSAGE, PAID_WELCOME_MESSAGE } from "@/lib/billing-messages";
 import Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
 import { requireUserId } from "@/lib/current-user";
@@ -36,11 +38,9 @@ export { ORG_TRIAL_PEOPLE_LIMIT, ORG_TRIAL_FORM_LIMIT } from "@/lib/trial-limits
 /**
  * Individuals: from this moment the 7-day trial needs no card (it starts at
  * sign-up, or now for anyone who signed up earlier and never added one). Until
- * a card is on file, imports are limited (see importAllowance) so the trial
- * can't be reset by exporting and importing into a new account.
+ * the first payment, imports and restores are locked (see importsUnlockedFor).
  */
 export const INDIVIDUAL_NO_CARD_FROM = new Date("2026-11-12T10:00:00Z");
-export const TRIAL_IMPORT_LIMIT = 25;
 export const PRICES = {
   individual: "threads_individual_monthly",
   // Stripe lookup key from before the rename to Surfdesk: keep it, live subscriptions use this price.
@@ -162,6 +162,10 @@ export type BillingRow = {
   welcomed_subscription_id: string | null;
   /** "year" for yearly plans; "month" or null (older rows) for monthly. */
   billing_interval: BillingInterval | null;
+  /** First time Stripe reported this account's subscription as active (a real payment). Unlocks imports. */
+  paid_at: string | null;
+  /** When the one-time "you can now import" welcome was closed. */
+  paid_welcomed_at: string | null;
 };
 
 export type Access = {
@@ -282,6 +286,17 @@ export async function assertCanWrite(): Promise<void> {
   );
 }
 
+/** The view-only message for this account, or null when it can add and edit (for actions that return results instead of throwing). */
+export async function readOnlyReason(): Promise<string | null> {
+  try {
+    await assertCanWrite();
+    return null;
+  } catch (err) {
+    if (err instanceof ReadOnlyError) return err.message;
+    throw err;
+  }
+}
+
 export async function activeSeats(orgId: string): Promise<number> {
   const r = await queryOne<{ n: number }>(`select count(*)::int as n from memberships where org_id = $1 and active`, [orgId]);
   return Math.max(1, r?.n ?? 1);
@@ -331,8 +346,8 @@ export async function saveSubscription(sub: Stripe.Subscription): Promise<void> 
   const col = kind === "user" ? "user_id" : "org_id";
   const pastDue = status === "past_due" || status === "unpaid";
   await query(
-    `insert into billing_accounts (${col}, plan, status, stripe_customer_id, stripe_subscription_id, seats, current_period_end, past_due_since, cancel_at_period_end, billing_interval)
-     values ($1, $2, $3, $4, $5, $6, $7, case when $8 then now() end, $9, $10)
+    `insert into billing_accounts (${col}, plan, status, stripe_customer_id, stripe_subscription_id, seats, current_period_end, past_due_since, cancel_at_period_end, billing_interval, paid_at)
+     values ($1, $2, $3, $4, $5, $6, $7, case when $8 then now() end, $9, $10, case when $3 = 'active' then now() end)
      on conflict (${col}) do update set
        plan = case when billing_accounts.plan = 'comp' then 'comp' else excluded.plan end,
        status = case when billing_accounts.plan = 'comp' then 'comp' else excluded.status end,
@@ -343,6 +358,7 @@ export async function saveSubscription(sub: Stripe.Subscription): Promise<void> 
        past_due_since = case when $8 then coalesce(billing_accounts.past_due_since, now()) end,
        cancel_at_period_end = excluded.cancel_at_period_end,
        billing_interval = excluded.billing_interval,
+       paid_at = coalesce(billing_accounts.paid_at, excluded.paid_at),
        updated_at = now()`,
     [ownerId, plan, status, customer, sub.id, seats, periodEnd, pastDue, Boolean(sub.cancel_at_period_end), interval],
   );
@@ -495,29 +511,28 @@ export async function assertSeatAvailable(orgId: string, opts: { replacingInvite
   }
 }
 
-/** True while an individual is on the no-card trial (or view-only without ever adding a card): imports are limited. */
-export function noCardYet(a: Access): boolean {
-  return billingEnabled() && a.scope === "individual" && !a.row?.stripe_subscription_id && a.plan !== "comp" && a.status !== "comp";
-}
-
 /**
- * How many more people an import may add, or null for no limit. Without a card
- * on file, imports can bring an account up to TRIAL_IMPORT_LIMIT people in total;
- * typing people in by hand is never limited.
+ * Bulk imports (CSV/Excel/list files, turning a list into people) and backup restores need a PAID subscription
+ * (owner's decision, Dec 5, 2026): a trial never has them, card or not, so a trial can't be reset by
+ * export → new account → import. "Paid" is only what Stripe told us: billing_accounts.paid_at is set by
+ * saveSubscription the first time a subscription is `active` (webhook or a Checkout re-read from Stripe),
+ * never from anything the browser sends. Free-for-life accounts always have them. Typing people in by hand
+ * and attaching files are never limited.
  */
-export async function importAllowance(userId: string): Promise<number | null> {
-  const a = await getAccess();
-  if (a.scope === "org" && a.orgId) {
-    if (!(await orgTrialLimited(a.orgId))) return null;
-    const r = await queryOne<{ n: number }>(`select count(*)::int as n from people where org_id = $1 and deleted_at is null and not is_sample`, [a.orgId]);
-    return Math.max(0, ORG_TRIAL_PEOPLE_LIMIT - (r?.n ?? 0));
-  }
-  if (!noCardYet(a)) return null;
-  const r = await queryOne<{ n: number }>(`select count(*)::int as n from people where user_id = $1 and deleted_at is null and not is_sample`, [userId]);
-  return Math.max(0, TRIAL_IMPORT_LIMIT - (r?.n ?? 0));
+export function importsUnlockedFor(a: Access, billingOn = billingEnabled()): boolean {
+  return importsUnlockedRule(a, billingOn);
 }
 
-export const TRIAL_IMPORT_MESSAGE = `During the free trial you can import up to ${TRIAL_IMPORT_LIMIT} people. Add a card in Settings → Subscription to import your full list. You won't be charged until your trial ends.`;
+export class ImportLockedError extends Error {
+  constructor() {
+    super(IMPORT_LOCKED_MESSAGE);
+  }
+}
+
+/** Every bulk import and backup restore calls this (after assertCanWrite). */
+export async function assertImportsUnlocked(): Promise<void> {
+  if (!importsUnlockedFor(await getAccess())) throw new ImportLockedError();
+}
 
 /** True while a Business organization has no card on file and its trial limits apply (database: org_trial_limited). */
 export async function orgTrialLimited(orgId: string): Promise<boolean> {

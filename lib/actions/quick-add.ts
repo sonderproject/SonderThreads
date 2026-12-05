@@ -2,6 +2,7 @@
 
 import { requireUserId } from "@/lib/current-user";
 import { takeQuota } from "@/lib/usage";
+import { readOnlyReason } from "@/lib/billing";
 import { findPeopleNames } from "@/lib/actions/people";
 import { buildQuickAddPrompt, coerceQuickAdd, needsAi, quickAddRules, type QuickRead } from "@/lib/quick-add";
 
@@ -31,7 +32,7 @@ export async function readQuickAdd(input: {
   let read: QuickRead = rules;
 
   const provider = process.env.AI_PROVIDER;
-  if ((provider === "openai" || provider === "anthropic") && needsAi(text, rules) && (await takeQuota(userId, "ai.command"))) {
+  if ((provider === "openai" || provider === "anthropic") && needsAi(text, rules) && !(await readOnlyReason()) && (await takeQuota(userId, "ai.command"))) {
     try {
       const { system, user } = buildQuickAddPrompt({ text, pickedDay, now, tzOffset: tz });
       const call = provider === "openai"

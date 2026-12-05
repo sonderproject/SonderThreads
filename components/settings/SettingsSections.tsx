@@ -12,6 +12,8 @@ import { DeleteAccountCard } from "@/components/settings/DeleteAccountCard";
 import { ChangePasswordCard } from "@/components/settings/ChangePasswordCard";
 import { ImportBackupCard } from "@/components/settings/ImportBackupCard";
 import { ImportClientsCard } from "@/components/settings/ImportClientsCard";
+import { ImportLocked } from "@/components/billing/ImportLocked";
+import { getAccess, importsUnlockedFor } from "@/lib/billing";
 import { PushToggle } from "@/components/notifications/PushToggle";
 import { TimeZoneInput } from "@/components/notifications/TimeZoneInput";
 import { PendingInvites } from "@/components/org/PendingInvites";
@@ -654,7 +656,9 @@ async function OrganizationSection({ q }: { q: SettingsQuery }) {
 }
 
 async function DataSection({ q }: { q: SettingsQuery }) {
-  const [membership, terms, policy] = await Promise.all([getMembership(), getTerms(), getMemberPolicy()]);
+  const [membership, terms, policy, access] = await Promise.all([getMembership(), getTerms(), getMemberPolicy(), getAccess()]);
+  // Bulk imports and backup restores need a paid subscription (lib/billing.ts); the server refuses them either way.
+  const importsOpen = importsUnlockedFor(access);
   const { error, saved } = q;
   const exports = [
     { table: "people", label: "People" },
@@ -671,7 +675,13 @@ async function DataSection({ q }: { q: SettingsQuery }) {
   const dangerOpen = error === "clear-confirm" || error === "confirm" || error === "delete-login" || error === "last-admin" || saved === "cleared";
   return (
     <>
-      <ImportClientsCard />
+      {importsOpen ? (
+        <ImportClientsCard />
+      ) : (
+        <SettingsCard title="Bring in your contacts" hint="Import a spreadsheet of people (CSV or Excel).">
+          <ImportLocked canManage={access.canManage} />
+        </SettingsCard>
+      )}
       {!policy.canExport ? (
         <SettingsCard title="Download your data" hint={MANAGED_DATA_MESSAGE}>
           <p className="text-sm text-text-muted">
@@ -707,7 +717,13 @@ async function DataSection({ q }: { q: SettingsQuery }) {
           </div>
         </SettingsCard>
       )}
-      <ImportBackupCard />
+      {importsOpen ? (
+        <ImportBackupCard />
+      ) : (
+        <SettingsCard title="Restore a backup" hint="Bring back a Surfdesk backup file.">
+          <ImportLocked canManage={access.canManage} />
+        </SettingsCard>
+      )}
 
       <details open={dangerOpen} className="group space-y-3 rounded-2xl border border-danger/30 p-4">
         <summary className="cursor-pointer list-none text-base font-semibold text-danger">

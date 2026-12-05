@@ -1,16 +1,23 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { Modal } from "@/components/ui/Modal";
 import { Button } from "@/components/ui/Button";
 import { parseCsv, rowsToPeople, type ImportRow } from "@/lib/csv";
 import { importPeopleToListSafe } from "@/lib/actions/import";
+import { importLockState } from "@/lib/actions/billing";
+import { ImportLocked } from "@/components/billing/ImportLocked";
 import { Dictate } from "@/components/voice/Dictate";
 import { PROSE_INPUT } from "@/lib/input-props";
 
 export function ImportPeopleButton() {
   const [open, setOpen] = useState(false);
+  // Imports need a paid subscription (lib/billing.ts); checked when the box opens, and again by the server.
+  const [lock, setLock] = useState<{ locked: boolean; canManage: boolean } | null>(null);
+  useEffect(() => {
+    if (open && !lock) importLockState().then(setLock, () => setLock({ locked: false, canManage: false }));
+  }, [open, lock]);
 
   return (
     <>
@@ -18,7 +25,13 @@ export function ImportPeopleButton() {
         Import
       </Button>
       <Modal open={open} onClose={() => setOpen(false)} title="Import people from a file">
-        <ImportForm onDone={() => setOpen(false)} />
+        {!lock ? (
+          <p className="text-sm text-text-muted">One moment…</p>
+        ) : lock.locked ? (
+          <ImportLocked canManage={lock.canManage} />
+        ) : (
+          <ImportForm onDone={() => setOpen(false)} />
+        )}
       </Modal>
     </>
   );

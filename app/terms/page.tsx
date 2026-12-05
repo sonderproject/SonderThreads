@@ -232,8 +232,9 @@ export default function TermsPage() {
           <li>
             <strong>Individual:</strong> $9 a month after a 7-day free trial. The trial doesn&apos;t need a card; to keep
             using Surfdesk after it, add one. If you add a card during the trial, you&apos;re charged $9 when the trial
-            ends, and every month after that, unless you cancel before the trial ends. Until a card is on file, imports
-            are limited (up to 25 people, and no backup restores). Free trials are limited to one per person and card.
+            ends, and every month after that, unless you cancel before the trial ends. Importing people from a file and
+            restoring a backup open once your first payment goes through; during the trial you can add people one at a
+            time. Free trials are limited to one per person and card.
           </li>
           <li>
             <strong>Teams and organizations:</strong> billed for the number of seats the organization buys (at least 1):
@@ -241,7 +242,8 @@ export default function TermsPage() {
             after a 14-day free trial. The trial doesn&apos;t need a card; to keep using Surfdesk after it, an admin adds
             one. If a card is added during the trial, the organization is charged for its seats when the trial ends unless
             an admin cancels first. Until a card is on file, the organization can have up to 25 people and 10 form
-            responses, and backup restores and the full organization export are off. Free trials are limited to one per
+            responses, and the full organization export is off. Importing people from a file and restoring a backup open
+            once the organization&apos;s first payment goes through. Free trials are limited to one per
             card (organizations created before November 12, 2026 keep the 30-day trial they started with). Adding or removing seats changes the monthly charge, and the difference for the
             current month is prorated. Enterprise pricing is agreed in writing.
           </li>

@@ -1,5 +1,6 @@
 "use server";
 
+import { readOnlyReason } from "@/lib/billing";
 import { unstable_rethrow } from "next/navigation";
 import { requireUserId } from "@/lib/current-user";
 import { query, queryOne } from "@/lib/db/client";
@@ -39,6 +40,8 @@ export async function writeUpDefaults(): Promise<{ format: NoteFormat; aiOn: boo
 export async function draftWriteUp(input: { personId: string; rough: string; format: string; tzOffset: number }): Promise<Result<WriteUpDraft & { usedAi: boolean }>> {
   try {
     const userId = await requireUserId();
+    const readOnly = await readOnlyReason();
+    if (readOnly) return { ok: false, error: readOnly };
     const person = await getPerson(input.personId); // only people this user can see
     if (!person) return { ok: false, error: "Couldn't find that person." };
     const format: NoteFormat = isNoteFormat(input.format) ? input.format : "summary";
@@ -85,6 +88,8 @@ export async function saveWriteUp(input: {
   phrases?: string[];
 }): Promise<Result<{ tasks: number }>> {
   try {
+    const readOnly = await readOnlyReason();
+    if (readOnly) return { ok: false, error: readOnly };
     const person = await getPerson(input.personId);
     if (!person) return { ok: false, error: "Couldn't find that person." };
     const format: NoteFormat = isNoteFormat(input.format) ? input.format : "summary";

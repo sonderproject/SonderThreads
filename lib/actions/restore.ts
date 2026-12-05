@@ -1,6 +1,6 @@
 "use server";
 
-import { assertCanWrite, importAllowance } from "@/lib/billing";
+import { assertCanWrite, assertImportsUnlocked } from "@/lib/billing";
 import { revalidatePath } from "next/cache";
 import { requireUserId } from "@/lib/current-user";
 import { toActionResult, type ActionResult } from "@/lib/validation";
@@ -12,6 +12,7 @@ export type { RestoreCounts } from "@/lib/restore-core";
 export async function previewBackup(raw: unknown): Promise<ActionResult<RestoreCounts>> {
   return toActionResult(async () => {
     await requireUserId();
+    await assertImportsUnlocked();
     return countsOf(parseBackup(raw));
   });
 }
@@ -21,10 +22,8 @@ export async function restoreBackup(raw: unknown): Promise<ActionResult<RestoreC
   return toActionResult(async () => {
     const userId = await requireUserId();
     await assertCanWrite();
-    // A backup restores a whole account, so it needs a card on file (otherwise it would reset a free trial).
-    if ((await importAllowance(userId)) !== null) {
-      throw new Error("Restoring a backup needs a card on file. Add one in Settings → Subscription; you won't be charged until your free trial ends.");
-    }
+    // A backup restores a whole account, so it needs a paid subscription (otherwise it would reset a free trial).
+    await assertImportsUnlocked();
     const added = await restoreInto(userId, parseBackup(raw));
     revalidatePath("/", "layout");
     return added;
