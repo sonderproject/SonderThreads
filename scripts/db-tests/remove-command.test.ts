@@ -1,0 +1,49 @@
+/**
+ * Run against an empty disposable Postgres database:
+ *   POSTGRES_URL=postgresql://postgres@localhost:54329/st npx tsx --tsconfig tsconfig.json scripts/db-tests/remove-command.test.ts
+ * Spoken deletes (Dec 6, 2026): "erase Adam" finds only the user's own Adam, "scratch that" the newest thing
+ * from the last 15 minutes, and nothing of another account is ever found.
+ */
+import assert from "node:assert/strict";
+import { query } from "@/lib/db/client";
+import { findRemovable, lastRemovable } from "@/lib/remove-core";
+import { parseRemoveRequest } from "@/lib/ai/remove-request";
+
+async function main() {
+  await query("select 1");
+  const [me, other] = (await query<{ id: string }>(`insert into users (email, name) values ('rm1@example.com','Me'),('rm2@example.com','Other') returning id`)).map((u) => u.id);
+  await query(
+    `insert into people (user_id, display_name, first_name, last_name, created_at) values
+       ($1, 'Andrew', 'Andrew', null, now() - interval '1 minute'),
+       ($1, 'Adam', 'Adam', null, now() - interval '1 minute'),
+       ($1, 'Adam Smith', 'Adam', 'Smith', now() - interval '90 days'),
+       ($1, 'Adamson Lee', 'Adamson', 'Lee', now() - interval '9 days'),
+       ($2, 'Adam', 'Adam', null, now())`,
+    [me, other],
+  );
+  await query(`insert into tasks (user_id, title, created_at) values ($1, 'Call the landlord', now() - interval '2 days'), ($2, 'Call the landlord', now())`, [me, other]);
+  await query(`insert into lists (user_id, name, created_at) values ($1, 'VIP', now() - interval '3 days')`, [me]);
+
+  const adam = await findRemovable(me, parseRemoveRequest("No, erase Adam. Thank you.")!);
+  assert.deepEqual(adam.map((a) => a.label).sort(), ["Adam", "Adam Smith"], "exact name or first name; never Adamson; never another account's Adam");
+  assert.equal(adam.filter((a) => Date.now() - Date.parse(a.created_at) < 3_600_000).length, 1, "the one just added is the one being corrected");
+
+  const task = await findRemovable(me, parseRemoveRequest("delete the task call the landlord")!);
+  assert.equal(task.length, 1);
+  const loose = await findRemovable(me, parseRemoveRequest("delete the task landlord")!);
+  assert.equal(loose.length, 1, "a task named loosely when 'task' is said");
+  assert.equal((await findRemovable(me, parseRemoveRequest("erase landlord")!)).length, 0, "no kind said: no loose task match");
+  assert.equal((await findRemovable(me, parseRemoveRequest("get rid of the VIP list")!))[0]?.what, "list");
+  assert.equal((await findRemovable(me, { what: "any", name: "50%_off" })).length, 0, "wildcards are literal");
+
+  assert.equal((await lastRemovable(me))?.label, "Adam", "scratch that: newest in 15 minutes");
+  await query(`update people set created_at = now() - interval '1 hour' where user_id = $1`, [me]);
+  assert.equal(await lastRemovable(me), null, "nothing recent: nothing taken");
+
+  console.log("remove-command: all checks passed");
+  process.exit(0);
+}
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

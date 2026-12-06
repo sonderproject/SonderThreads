@@ -115,3 +115,26 @@ test("the prompt carries the user's people, lists, services and local time", () 
   assert.match(system, /Monday 2026-11-30T10:00/);
   assert.equal(user, "hi");
 });
+
+test("a new contact keeps who they are, and a delete request never creates anything (Dec 6, 2026)", () => {
+  const plan = coercePlan(
+    {
+      actions: [
+        { type: "add_person", name: "Andrew", about: "Potential business partner, owns Bayside Print Shop in Chula Vista" },
+        { type: "remove", what: "person", name: "Adam" },
+        { type: "remove", what: "spaceship", name: "VIP" },
+        { type: "remove", name: "" },
+      ],
+    },
+    ctx,
+  );
+  assert.deepEqual(plan, [
+    { type: "add_person", name: "Andrew", email: null, phone: null, about: "Potential business partner, owns Bayside Print Shop in Chula Vista" },
+    { type: "remove", what: "person", name: "Adam" },
+    { type: "remove", what: "any", name: "VIP" },
+  ]);
+  const { system } = buildPlanPrompt("add Andrew as a potential business partner", ctx);
+  assert.match(system, /"about"/);
+  assert.match(system, /One person per name/);
+  assert.match(system, /"type":"remove"/);
+});

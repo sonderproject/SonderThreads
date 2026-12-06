@@ -11,10 +11,10 @@ import { requireUserId } from "@/lib/current-user";
 import { parseCommand, type ParserContext } from "@/lib/ai/command-parser";
 import { fallbackProvider } from "@/lib/ai/providers/fallback";
 import { splitCommands } from "@/lib/ai/split";
-import { deletePersonRecord, findPersonByName, findOrCreatePersonByName, updatePerson } from "./people";
-import { createNote, deleteNote } from "./notes";
-import { createTask, deleteTask } from "./tasks";
-import { createList, deleteList, findOrCreateListByName, addNamesToList } from "./lists";
+import { deletePersonRecord, findPersonByName, findOrCreatePersonByName, restorePersonRecord, updatePerson } from "./people";
+import { createNote, deleteNote, restoreNote } from "./notes";
+import { createTask, deleteTask, restoreTask } from "./tasks";
+import { createList, deleteList, restoreList, findOrCreateListByName, addNamesToList } from "./lists";
 import { searchAll, type SearchResults } from "./search";
 import { createCheckIn, deleteCheckIn } from "./check-ins";
 import { listPeople } from "./people";
@@ -22,6 +22,9 @@ import { listServices, type Service } from "@/lib/services";
 import { matchServiceCommand, type ServiceMatch } from "@/lib/service-command";
 import { calendarInviteCandidates, cancelCalendarInvite, inviteeDirectory, saveCalendarInvite } from "@/lib/calendar-invites";
 import { isUuid } from "@/lib/ids";
+import { mineOrOrg } from "@/lib/db/scope";
+import { parseRemoveRequest, type RemoveRequest } from "@/lib/ai/remove-request";
+import { KIND_WORD, findRemovable, lastRemovable, type Removable, type RemovableKind } from "@/lib/remove-core";
 import { deliverCalendarInvite } from "@/lib/calendar-invite-email";
 import { matchName, parseInviteRequest, type InviteRequest } from "@/lib/ai/invite-request";
 import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
@@ -54,7 +57,11 @@ async function serviceCommand(
 }
 
 /** Something a command made, so one tap on the voice screen can take it back (undoCommand). */
-export type UndoItem = { type: "note" | "task" | "visit" | "person" | "list"; id: string } | { type: "event"; id: string; sequence: number };
+export type UndoItem =
+  | { type: "note" | "task" | "visit" | "person" | "list"; id: string }
+  | { type: "event"; id: string; sequence: number }
+  /** Undo of a spoken delete ("erase Adam"): brings the item back from the trash. */
+  | { type: "restore"; what: RemovableKind; id: string };
 
 export type CommandResult =
   | {
@@ -301,6 +308,12 @@ export async function executeCommand(input: string, tzOffset = 0, picks: Record<
   // View-only accounts (trial or plan ended): nothing is made, and nothing is sent to an AI provider.
   const readOnly = await readOnlyReason();
   if (readOnly) return { kind: "error", message: readOnly };
+
+  // "Erase Adam", "No, delete Adam. Thank you.", "scratch that": deleted at once (one tap brings it back).
+  // A button from an earlier "which one?" carries the exact item in picks.remove.
+  if (picks.remove) return removeOne(picks.remove);
+  const removeRequest = parseRemoveRequest(trimmed);
+  if (removeRequest) return runRemove(removeRequest);
 
   // "Send a calendar invite to sjohnson tomorrow at 9": sent when everyone is clear, asked when not.
   const inviteRequest = parseInviteRequest(trimmed, new Date(), tzOffset);
@@ -648,9 +661,15 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
           const { person, created } = await findOrCreatePersonByName(a.name);
           const patch = { ...(a.email && !person.email ? { email: a.email } : {}), ...(a.phone && !person.phone ? { phone: a.phone } : {}) };
           if (Object.keys(patch).length) await updatePerson(person.id, patch);
+          // Who they are ("potential business partner, owns a shop in Chula Vista") goes on their profile.
+          const about = a.about ? await createNote({ content: a.about, personId: person.id, tzOffset, smart: false }) : null;
           results.push({
-            kind: "confirmation", message: created ? `✓ Added ${person.display_name}` : `${person.display_name} is already in People`, href: `/people/${person.id}`,
-            ...(created ? { undo: [{ type: "person" as const, id: person.id }] } : {}),
+            kind: "confirmation",
+            message: `${created ? `✓ Added ${person.display_name}` : `${person.display_name} is already in People`}${about ? ` · ${a.about}` : ""}`,
+            href: `/people/${person.id}`,
+            ...(created || about
+              ? { undo: [...(about ? [{ type: "note" as const, id: about.id }] : []), ...(created ? [{ type: "person" as const, id: person.id }] : [])] }
+              : {}),
           });
           break;
         }
@@ -673,6 +692,10 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
           } catch {
             results.push({ kind: "confirmation", message: `"${a.list}" already exists` });
           }
+          break;
+        }
+        case "remove": {
+          results.push(await runRemove({ what: a.what, name: a.name }));
           break;
         }
         case "search": {
@@ -701,7 +724,9 @@ export async function undoCommand(items: UndoItem[]): Promise<{ ok: true; undone
   const userId = await requireUserId();
   const readOnly = await readOnlyReason();
   if (readOnly) return { error: readOnly };
-  const ordered = [...items].sort((a, b) => Number(a?.type === "person") - Number(b?.type === "person"));
+  // People last when deleting (after their records); first when restoring (before anything of theirs).
+  const rank = (i: UndoItem) => (i?.type === "person" ? 1 : i?.type === "restore" && i.what === "person" ? -1 : 0);
+  const ordered = [...items].sort((a, b) => rank(a) - rank(b));
   let undone = 0;
   for (const item of ordered) {
     if (!item || !isUuid(item.id)) continue;
@@ -712,6 +737,14 @@ export async function undoCommand(items: UndoItem[]): Promise<{ ok: true; undone
         case "visit": await deleteCheckIn(item.id); break;
         case "list": await deleteList(item.id); break;
         case "person": await deletePersonRecord(item.id); break;
+        case "restore": {
+          if (item.what === "person") await restorePersonRecord(item.id);
+          else if (item.what === "task") await restoreTask(item.id);
+          else if (item.what === "note") await restoreNote(item.id);
+          else if (item.what === "list") await restoreList(item.id);
+          else continue;
+          break;
+        }
         case "event": {
           if (!Number.isSafeInteger(item.sequence)) continue;
           const delivery = await cancelCalendarInvite(userId, item.id, item.sequence);
@@ -727,4 +760,69 @@ export async function undoCommand(items: UndoItem[]): Promise<{ ok: true; undone
     }
   }
   return undone ? { ok: true, undone } : { error: "Couldn't undo that. It may already be changed or deleted." };
+}
+
+// ── Spoken deletes (Dec 6, 2026) ────────────────────────────────────────
+
+async function deleteRemovable(r: Removable): Promise<boolean> {
+  if (r.what === "person") await deletePersonRecord(r.id);
+  else if (r.what === "task") await deleteTask(r.id);
+  else if (r.what === "note") await deleteNote(r.id);
+  else await deleteList(r.id);
+  const table = { person: "people", task: "tasks", note: "notes", list: "lists" }[r.what];
+  const row = await query<{ gone: boolean }>(`select deleted_at is not null as gone from ${table} where id = $1`, [r.id]);
+  return Boolean(row[0]?.gone);
+}
+
+async function removeAndReport(r: Removable): Promise<CommandResult> {
+  if (!(await deleteRemovable(r))) {
+    return { kind: "error", message: r.what === "person" ? `Couldn't delete ${r.label}. Only an organization Admin can delete a shared client.` : `Couldn't delete that ${KIND_WORD[r.what]}.` };
+  }
+  const label = r.what === "note" ? "the note" : r.what === "person" ? r.label : `${KIND_WORD[r.what]} "${r.label}"`;
+  return { kind: "confirmation", message: `✓ Deleted ${label}`, undo: [{ type: "restore", what: r.what, id: r.id }] };
+}
+
+async function runRemove(req: RemoveRequest): Promise<CommandResult> {
+  const userId = await requireUserId();
+  try {
+    if (req.what === "last") {
+      const last = await lastRemovable(userId);
+      if (!last) return { kind: "error", message: "Nothing new in the last 15 minutes to take back. Say what to delete, like: delete Adam." };
+      return removeAndReport(last);
+    }
+    const found = await findRemovable(userId, req);
+    if (!found.length) return { kind: "error", message: `I couldn't find "${req.name}" to delete. Nothing was changed.` };
+    if (found.length === 1) return removeAndReport(found[0]);
+    // Several fit. One made in the last hour is the one being corrected ("Adam" the app just added by mistake).
+    const recent = found.filter((f) => Date.now() - Date.parse(f.created_at) < 3_600_000);
+    if (recent.length === 1) return removeAndReport(recent[0]);
+    return {
+      kind: "choose",
+      message: `Which one should I delete? Nothing is deleted until you pick.`,
+      input: `delete ${req.name}`,
+      options: found.slice(0, 6).map((f) => ({
+        label: `${f.what === "person" ? "" : `${KIND_WORD[f.what][0].toUpperCase()}${KIND_WORD[f.what].slice(1)}: `}${f.label}${f.what === "person" ? ` (added ${new Date(f.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : ""}`,
+        picks: { remove: `${f.what}:${f.id}` },
+      })),
+    };
+  } catch (err) {
+    unstable_rethrow(err);
+    return { kind: "error", message: err instanceof Error ? err.message : "Couldn't delete that." };
+  }
+}
+
+/** A "which one?" button: deletes exactly that item, after checking it's still this user's. */
+async function removeOne(pick: string): Promise<CommandResult> {
+  const [what, id] = pick.split(":");
+  if (!["person", "task", "note", "list"].includes(what) || !isUuid(id)) return { kind: "error", message: "Couldn't tell what to delete." };
+  const userId = await requireUserId();
+  const table = { person: "people", task: "tasks", note: "notes", list: "lists" }[what as RemovableKind];
+  const label = { person: "display_name", task: "title", note: "left(content, 60)", list: "name" }[what as RemovableKind];
+  const scope = what === "person" ? mineOrOrg("$1") : "user_id = $1";
+  const [row] = await query<Removable>(
+    `select '${what}' as what, id, ${label} as label, created_at from ${table} where id = $2 and deleted_at is null and ${scope}`,
+    [userId, id],
+  );
+  if (!row) return { kind: "error", message: "That's already gone." };
+  return removeAndReport(row);
 }

@@ -6,6 +6,8 @@ import { logEvent } from "@/lib/events";
 import { reportProviderFailure } from "@/lib/ai/credit-alert";
 import { logAiRequest } from "@/lib/ai/usage-log";
 import { usageFrom } from "@/lib/ai/costs";
+import { query } from "@/lib/db/client";
+import { mineOrOrg } from "@/lib/db/scope";
 
 export const runtime = "nodejs";
 
@@ -53,6 +55,19 @@ export async function POST(request: Request) {
   upstream.append("file", audio, `voice.${ext}`);
   const model = process.env.OPENAI_TRANSCRIBE_MODEL || "gpt-4o-mini-transcribe";
   upstream.append("model", model);
+  // Spelling hints (Dec 6, 2026): the user's recent contacts' names, so "Andrew" isn't heard as "Adam".
+  // Names already go to the same provider with every command; whisper-1 also accepts a prompt.
+  const names = await query<{ display_name: string }>(
+    `select display_name from people where ${mineOrOrg("$1")} and deleted_at is null and exited_on is null
+     order by last_activity_at desc nulls last limit 40`,
+    [user.id],
+  ).catch(() => []);
+  upstream.append(
+    "prompt",
+    `Voice note or command for a personal organizer, like "Add Andrew as a potential business partner" or "Remind me to call Maria tomorrow at 9."${
+      names.length ? ` Names: ${names.map((n) => n.display_name).join(", ").slice(0, 800)}.` : ""
+    }`,
+  );
 
   const started = Date.now();
   const res = await fetch("https://api.openai.com/v1/audio/transcriptions", {

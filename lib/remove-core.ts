@@ -1,0 +1,71 @@
+import { query } from "@/lib/db/client";
+import { mineOrOrg } from "@/lib/db/scope";
+import type { RemoveRequest } from "@/lib/ai/remove-request";
+
+/**
+ * Finding what a spoken delete means ("erase Adam", "scratch that"; Dec 6, 2026). Reads only; the
+ * delete itself goes through the normal delete actions (lib/actions/command.ts). Only the user's own
+ * things, or their organization's shared clients. DB test: scripts/db-tests/remove-command.test.ts.
+ */
+
+export type RemovableKind = "person" | "task" | "note" | "list";
+export type Removable = { what: RemovableKind; id: string; label: string; created_at: string };
+export const KIND_WORD: Record<RemovableKind, string> = { person: "contact", task: "task", note: "note", list: "list" };
+
+/** The user's own things that fit what was said. People: exact name or unique first name, never a loose guess. */
+export async function findRemovable(userId: string, req: RemoveRequest): Promise<Removable[]> {
+  const name = req.name.trim().toLowerCase();
+  const like = `%${name.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+  const listName = name.replace(/\s+(list|group)$/i, "");
+  const want = (w: RemovableKind) => req.what === "any" || req.what === w;
+  const [people, tasks, notes, lists] = await Promise.all([
+    want("person")
+      ? query<Removable>(
+          `select 'person' as what, id, display_name as label, created_at from people
+           where ${mineOrOrg("$1")} and deleted_at is null and (lower(display_name) = $2 or lower(first_name) = $2)
+           order by created_at desc limit 10`,
+          [userId, name],
+        )
+      : [],
+    want("task")
+      ? query<Removable>(
+          `select 'task' as what, id, title as label, created_at from tasks
+           where user_id = $1 and deleted_at is null and not completed and (lower(title) = $2 or ($3::boolean and lower(title) like $4))
+           order by (lower(title) = $2) desc, created_at desc limit 10`,
+          [userId, name, req.what === "task", like],
+        )
+      : [],
+    want("note")
+      ? query<Removable>(
+          `select 'note' as what, n.id, left(n.content, 60) as label, n.created_at from notes n left join people p on p.id = n.person_id
+           where n.user_id = $1 and n.deleted_at is null and n.created_at > now() - interval '30 days'
+             and (lower(p.display_name) = $2 or lower(p.first_name) = $2 or lower(n.content) like $3)
+           order by n.created_at desc limit 10`,
+          [userId, name, like],
+        )
+      : [],
+    want("list")
+      ? query<Removable>(
+          `select 'list' as what, id, name as label, created_at from lists where user_id = $1 and deleted_at is null and lower(name) in ($2, $3) limit 5`,
+          [userId, name, listName],
+        )
+      : [],
+  ]);
+  // "Erase Adam" with no kind said: a person or list by that name wins over notes that mention it.
+  if (req.what === "any" && (people.length || lists.length || tasks.length)) return [...people, ...lists, ...tasks];
+  return [...people, ...tasks, ...notes, ...lists];
+}
+
+/** The newest thing this user made in the last 15 minutes ("scratch that"), or null. */
+export async function lastRemovable(userId: string): Promise<Removable | null> {
+  const [last] = await query<Removable>(
+    `select * from (
+       select 'person' as what, id, display_name as label, created_at from people where user_id = $1 and deleted_at is null
+       union all select 'task', id, title, created_at from tasks where user_id = $1 and deleted_at is null
+       union all select 'note', id, left(content, 60), created_at from notes where user_id = $1 and deleted_at is null
+       union all select 'list', id, name, created_at from lists where user_id = $1 and deleted_at is null
+     ) x where created_at > now() - interval '15 minutes' order by created_at desc limit 1`,
+    [userId],
+  );
+  return last ?? null;
+}

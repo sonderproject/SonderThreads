@@ -17,7 +17,8 @@ export type PlanAction =
   | { type: "task"; title: string; person: PersonRef | null; due: string | null; repeat: "daily" | "weekly" | "monthly" | null }
   | { type: "event"; title: string; start: string; end: string; person: PersonRef | null }
   | { type: "visit"; person: PersonRef; when: string | null; service: string | null; amountCents: number | null }
-  | { type: "add_person"; name: string; email: string | null; phone: string | null }
+  | { type: "add_person"; name: string; email: string | null; phone: string | null; about: string | null }
+  | { type: "remove"; what: "person" | "task" | "note" | "list" | "any"; name: string }
   | { type: "status"; person: PersonRef; field: "current_status" | "next_action"; text: string }
   | { type: "list_add"; list: string; items: string[] }
   | { type: "list_create"; list: string; isGroup: boolean }
@@ -37,7 +38,8 @@ const ACTION_DOC = `Action types (use only these):
 - {"type":"task","title":string,"person":string|null,"due":"YYYY-MM-DDTHH:mm"|null,"repeat":"daily"|"weekly"|"monthly"|null}  A to-do or reminder. Short imperative title ("Send Ana the contract").
 - {"type":"event","title":string,"start":"YYYY-MM-DDTHH:mm","end":"YYYY-MM-DDTHH:mm"|null,"person":string|null}  Something at a set time on the calendar: meeting, call, appointment, lunch, class. Only when a day/time is said. Title like "Meeting with Thomas Reed".
 - {"type":"visit","person":string,"when":"YYYY-MM-DDTHH:mm"|null,"service":string|null,"amount":number|null}  A meeting, visit, session or service that already HAPPENED or is happening now with a person (met with, saw, talked to, had a call with, did a haircut for; also "check in Maria", "check Maria in", "log a visit/check-in with Maria", "Maria is here / came in / just arrived" = a visit now, when null; never a note or calendar event for these). "service" only if it matches a known service. amount in dollars.
-- {"type":"add_person","name":string,"email":string|null,"phone":string|null}  A new contact the user wants added.
+- {"type":"add_person","name":string,"email":string|null,"phone":string|null,"about":string|null}  A new contact the user wants added. "about" = who they are, in the user's words: role or relationship (potential business partner, new client, supplier), their business or company name, where you met, anything else said about them. Never drop these details.
+- {"type":"remove","what":"person"|"task"|"note"|"list"|"any","name":string}  The user wants something deleted ("erase/delete/remove/get rid of Adam"). Never create anything for a delete request.
 - {"type":"status","person":string,"field":"current_status"|"next_action","text":string}  The person's current situation changed ("Ana started her new job") or their next step was named.
 - {"type":"list_add","list":string,"items":[string]}  Add people or items to a list or group.
 - {"type":"list_create","list":string,"isGroup":boolean}  A new list (isGroup true for a group of people).
@@ -49,6 +51,9 @@ const RULES = `Rules:
 - Scheduling something in the future at a time → "event" (not a task). A reminder or to-do → "task".
 - Use a person's full name exactly as in Known people when it clearly refers to them (first name is enough if only one person has it). A person not in the list: use the name as said.
 - Times are the user's local wall-clock time. "tonight" = 19:00, "morning" = 09:00, "afternoon" = 14:00, "evening" = 18:00, "noon" = 12:00. A bare hour 1–7 with no am/pm means pm.
+- One person per name the user said. "Add", "at", "with" are never part of a name. If a voice transcript seems to repeat one name in two spellings ("Adam… Andrew"), it is ONE person: use the clearer, fuller name once.
+- Only make a list when the user asks for one ("Known people" and "Known lists" below are context, never list names).
+- Put details about a new contact in "about" (and a business name stays there, never as a separate person).
 - Never invent people, dates or amounts that weren't said. If the input is just a thought, return one "note".`;
 
 function localNow(ctx: PlanContext): string {
@@ -150,6 +155,7 @@ export function coercePlan(raw: unknown, ctx: PlanContext): PlanAction[] {
           name,
           email: email && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) ? email : null,
           phone: phone && /\d{3}/.test(phone) ? phone : null,
+          about: str(a.about, 500),
         });
         break;
       }
@@ -168,6 +174,12 @@ export function coercePlan(raw: unknown, ctx: PlanContext): PlanAction[] {
       case "list_create": {
         const listName = str(a.list, 120);
         if (listName) out.push({ type: "list_create", list: listName, isGroup: Boolean(a.isGroup) });
+        break;
+      }
+      case "remove": {
+        const name = str(a.name, 120);
+        const what = ["person", "task", "note", "list"].includes(String(a.what)) ? (a.what as "person" | "task" | "note" | "list") : "any";
+        if (name) out.push({ type: "remove", what, name });
         break;
       }
       case "search": {
