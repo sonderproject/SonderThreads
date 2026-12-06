@@ -9,7 +9,7 @@ import type { RemoveRequest } from "@/lib/ai/remove-request";
  */
 
 export type RemovableKind = "person" | "task" | "note" | "list";
-export type Removable = { what: RemovableKind; id: string; label: string; created_at: string };
+export type Removable = { what: RemovableKind; id: string; label: string; created_at: string; detail?: string | null };
 export const KIND_WORD: Record<RemovableKind, string> = { person: "contact", task: "task", note: "note", list: "list" };
 
 /** The user's own things that fit what was said. People: exact name or unique first name, never a loose guess. */
@@ -21,7 +21,7 @@ export async function findRemovable(userId: string, req: RemoveRequest): Promise
   const [people, tasks, notes, lists] = await Promise.all([
     want("person")
       ? query<Removable>(
-          `select 'person' as what, id, display_name as label, created_at from people
+          `select 'person' as what, id, display_name as label, created_at, coalesce(email, phone) as detail from people
            where ${mineOrOrg("$1")} and deleted_at is null and (lower(display_name) = $2 or lower(first_name) = $2)
            order by created_at desc limit 10`,
           [userId, name],
@@ -68,4 +68,27 @@ export async function lastRemovable(userId: string): Promise<Removable | null> {
     [userId],
   );
   return last ?? null;
+}
+
+export type NamedPerson = { id: string; display_name: string; email: string | null; phone: string | null; created_at: string };
+
+/**
+ * Everyone the user can see whose full name or first name is exactly what was said (Dec 6, 2026).
+ * Used so "add Andrew" or "note on Andrew" never quietly picks one of two Andrews.
+ */
+export async function peopleNamed(userId: string, name: string): Promise<NamedPerson[]> {
+  const n = name.trim().toLowerCase();
+  if (!n) return [];
+  return query<NamedPerson>(
+    `select id, display_name, email, phone, created_at from people
+     where ${mineOrOrg("$1")} and deleted_at is null and (lower(display_name) = $2 or lower(first_name) = $2)
+     order by last_activity_at desc nulls last limit 6`,
+    [userId, n],
+  );
+}
+
+/** "Andrew Smith · andrew@x.com" or "Andrew · added Dec 6": enough to tell two Andrews apart on a button. */
+export function personChoiceLabel(p: Pick<NamedPerson, "display_name" | "email" | "phone" | "created_at">): string {
+  const added = new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return `${p.display_name} · ${p.email || p.phone || `added ${added}`}`;
 }

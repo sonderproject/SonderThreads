@@ -11,7 +11,7 @@ import { requireUserId } from "@/lib/current-user";
 import { parseCommand, type ParserContext } from "@/lib/ai/command-parser";
 import { fallbackProvider } from "@/lib/ai/providers/fallback";
 import { splitCommands } from "@/lib/ai/split";
-import { deletePersonRecord, findPersonByName, findOrCreatePersonByName, restorePersonRecord, updatePerson } from "./people";
+import { createPersonRecord, deletePersonRecord, getPerson, findPersonByName, findOrCreatePersonByName, restorePersonRecord, updatePerson } from "./people";
 import { createNote, deleteNote, restoreNote } from "./notes";
 import { createTask, deleteTask, restoreTask } from "./tasks";
 import { createList, deleteList, restoreList, findOrCreateListByName, addNamesToList } from "./lists";
@@ -24,7 +24,7 @@ import { calendarInviteCandidates, cancelCalendarInvite, inviteeDirectory, saveC
 import { isUuid } from "@/lib/ids";
 import { mineOrOrg } from "@/lib/db/scope";
 import { parseRemoveRequest, type RemoveRequest } from "@/lib/ai/remove-request";
-import { KIND_WORD, findRemovable, lastRemovable, type Removable, type RemovableKind } from "@/lib/remove-core";
+import { KIND_WORD, findRemovable, lastRemovable, peopleNamed, personChoiceLabel, type Removable, type RemovableKind } from "@/lib/remove-core";
 import { deliverCalendarInvite } from "@/lib/calendar-invite-email";
 import { matchName, parseInviteRequest, type InviteRequest } from "@/lib/ai/invite-request";
 import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
@@ -331,7 +331,7 @@ export async function executeCommand(input: string, tzOffset = 0, picks: Record<
     if (await takeQuota(await requireUserId(), "ai.command")) {
       const [context, services] = await Promise.all([loadParserContext(tzOffset), listServices().catch(() => [])]);
       const plan = await planWithAi(trimmed, { ...context, services: services.map((s) => s.name) });
-      if (plan) return runPlan(plan, tzOffset, services);
+      if (plan) return runPlan(plan, tzOffset, services, trimmed, picks);
     }
   }
 
@@ -582,9 +582,47 @@ async function runMeetingIntent(input: string, context: ParserContext, tzOffset:
 }
 
 /** Runs the checked actions from the AI planner, one by one; each reports what it did. */
-async function runPlan(actions: PlanAction[], tzOffset: number, services: Service[]): Promise<CommandResult> {
+/** Key for a "which Andrew?" answer in picks: an existing person's id, or "new". */
+const whoKey = (name: string) => `who:${name.trim().toLowerCase()}`;
+
+async function runPlan(actions: PlanAction[], tzOffset: number, services: Service[], input = "", picks: Record<string, string> = {}): Promise<CommandResult> {
   const timezone = await getTimeZone();
   const userId = await requireUserId();
+
+  // Two people with the same name (Dec 6, 2026): before anything is saved, every name the plan uses
+  // that fits more than one person, or a new contact whose name is already taken, is asked about once,
+  // with a button per person. Nothing is saved until the answer; the answer comes back in picks.
+  const chosen = new Map<string, string>(); // lowercased name → person id or "new"
+  for (const a of actions) {
+    const name = a.type === "add_person" ? a.name : "person" in a && a.person && !a.person.id ? a.person.name : null;
+    if (!name || chosen.has(name.toLowerCase())) continue;
+    const pick = picks[whoKey(name)];
+    const matches = await peopleNamed(userId, name);
+    if (pick && (pick === "new" || matches.some((m) => m.id === pick))) {
+      chosen.set(name.toLowerCase(), pick);
+      continue;
+    }
+    const adding = a.type === "add_person";
+    if (matches.length === 0) continue;
+    if (!adding && matches.length === 1) {
+      chosen.set(name.toLowerCase(), matches[0].id);
+      continue;
+    }
+    const options = matches.map((m) => ({ label: adding ? `Same person: ${personChoiceLabel(m)}` : personChoiceLabel(m), picks: { ...picks, [whoKey(name)]: m.id } }));
+    if (adding) options.push({ label: `A new person named ${name}`, picks: { ...picks, [whoKey(name)]: "new" } });
+    return {
+      kind: "choose",
+      message: adding
+        ? `You already have ${matches.length === 1 ? `someone named ${name}` : `${matches.length} people named ${name}`}. Is this one of them, or someone new? Nothing is saved until you pick.`
+        : `Which ${name} did you mean? Nothing is saved until you pick.`,
+      input,
+      options,
+    };
+  }
+  const chosenId = (name: string): string | null => {
+    const c = chosen.get(name.toLowerCase());
+    return c && c !== "new" ? c : null;
+  };
   const when = (iso: string) =>
     new Date(iso).toLocaleString("en-US", { timeZone: timezone, weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   // Only the user's own People: an id from the plan came from their list; a name is looked up or added.
@@ -593,6 +631,8 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
   const personId = async (ref: PersonRef | null, create: boolean): Promise<string | null> => {
     if (!ref) return null;
     if (ref.id) return ref.id;
+    const picked = chosenId(ref.name);
+    if (picked) return picked;
     if (create) {
       const { person, created } = await findOrCreatePersonByName(ref.name);
       if (created) madePeople.push({ type: "person", id: person.id });
@@ -658,7 +698,10 @@ async function runPlan(actions: PlanAction[], tzOffset: number, services: Servic
           break;
         }
         case "add_person": {
-          const { person, created } = await findOrCreatePersonByName(a.name);
+          // Never merged into a different person by a loose name match: an existing one only when picked.
+          const picked = chosenId(a.name);
+          const same = picked ? await getPerson(picked) : null;
+          const { person, created } = same ? { person: same, created: false } : { person: await createPersonRecord({ fullName: a.name }), created: true };
           const patch = { ...(a.email && !person.email ? { email: a.email } : {}), ...(a.phone && !person.phone ? { phone: a.phone } : {}) };
           if (Object.keys(patch).length) await updatePerson(person.id, patch);
           // Who they are ("potential business partner, owns a shop in Chula Vista") goes on their profile.
@@ -801,7 +844,7 @@ async function runRemove(req: RemoveRequest): Promise<CommandResult> {
       message: `Which one should I delete? Nothing is deleted until you pick.`,
       input: `delete ${req.name}`,
       options: found.slice(0, 6).map((f) => ({
-        label: `${f.what === "person" ? "" : `${KIND_WORD[f.what][0].toUpperCase()}${KIND_WORD[f.what].slice(1)}: `}${f.label}${f.what === "person" ? ` (added ${new Date(f.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })})` : ""}`,
+        label: `${f.what === "person" ? "" : `${KIND_WORD[f.what][0].toUpperCase()}${KIND_WORD[f.what].slice(1)}: `}${f.label}${f.what === "person" ? ` · ${f.detail || `added ${new Date(f.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`}` : ""}`,
         picks: { remove: `${f.what}:${f.id}` },
       })),
     };

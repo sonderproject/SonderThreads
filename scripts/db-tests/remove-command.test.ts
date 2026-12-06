@@ -6,7 +6,7 @@
  */
 import assert from "node:assert/strict";
 import { query } from "@/lib/db/client";
-import { findRemovable, lastRemovable } from "@/lib/remove-core";
+import { findRemovable, lastRemovable, peopleNamed, personChoiceLabel } from "@/lib/remove-core";
 import { parseRemoveRequest } from "@/lib/ai/remove-request";
 
 async function main() {
@@ -35,6 +35,15 @@ async function main() {
   assert.equal((await findRemovable(me, parseRemoveRequest("erase landlord")!)).length, 0, "no kind said: no loose task match");
   assert.equal((await findRemovable(me, parseRemoveRequest("get rid of the VIP list")!))[0]?.what, "list");
   assert.equal((await findRemovable(me, { what: "any", name: "50%_off" })).length, 0, "wildcards are literal");
+
+  // Two Andrews: both found (never one picked quietly), each with something to tell them apart.
+  await query(`update people set email = 'andrew@bayside.example' where user_id = $1 and display_name = 'Andrew'`, [me]);
+  await query(`insert into people (user_id, display_name, first_name, last_name, created_at) values ($1, 'Andrew Park', 'Andrew', 'Park', '2026-11-03T12:00:00Z')`, [me]);
+  const andrews = await peopleNamed(me, "andrew");
+  assert.deepEqual(andrews.map((a) => a.display_name).sort(), ["Andrew", "Andrew Park"]);
+  assert.deepEqual(andrews.map(personChoiceLabel).sort(), ["Andrew Park · added Nov 3, 2026", "Andrew · andrew@bayside.example"]);
+  assert.equal((await peopleNamed(other, "andrew")).length, 0, "never another account's people");
+  assert.equal((await peopleNamed(me, "andrew park")).length, 1, "a full name narrows it to one");
 
   assert.equal((await lastRemovable(me))?.label, "Adam", "scratch that: newest in 15 minutes");
   await query(`update people set created_at = now() - interval '1 hour' where user_id = $1`, [me]);
