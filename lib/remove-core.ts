@@ -92,3 +92,42 @@ export function personChoiceLabel(p: Pick<NamedPerson, "display_name" | "email" 
   const added = new Date(p.created_at).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
   return `${p.display_name} · ${p.email || p.phone || `added ${added}`}`;
 }
+
+/** Older than this, a spoken delete asks first (Dec 7, 2026). */
+export const FRESH_MS = 60 * 60 * 1000;
+
+/**
+ * Whether a spoken delete may go ahead without a tap: only a clear, low-stakes match. Something just
+ * made (last hour, usually a mistake being corrected), or an open task named exactly. Older people,
+ * notes and lists always ask (and a note matched by its text unless "note" was said), so "delete Maria" never quietly removes a client with history.
+ */
+export function deletesWithoutAsking(
+  r: Pick<Removable, "what" | "label" | "created_at">,
+  req: Pick<RemoveRequest, "what" | "name">,
+  now = Date.now(),
+): boolean {
+  const said = req.name;
+  // A note found only because its text mentions the word ("delete milk") always asks, unless "note" was said.
+  if (r.what === "note" && req.what !== "note") return false;
+  if (now - Date.parse(r.created_at) < FRESH_MS) return true;
+  return r.what === "task" && r.label.trim().toLowerCase() === said.trim().toLowerCase();
+}
+
+/** What else goes with it, for the "are you sure" line: "14 visits and 6 notes", "12 items", or "". */
+export async function removalStakes(r: Pick<Removable, "what" | "id">): Promise<string> {
+  const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+  if (r.what === "person") {
+    const [c] = await query<{ visits: number; notes: number }>(
+      `select (select count(*) from check_ins where person_id = $1)::int as visits,
+              (select count(*) from notes where person_id = $1 and deleted_at is null)::int as notes`,
+      [r.id],
+    );
+    const parts = [c.visits ? plural(c.visits, "visit") : "", c.notes ? plural(c.notes, "note") : ""].filter(Boolean);
+    return parts.join(" and ");
+  }
+  if (r.what === "list") {
+    const [c] = await query<{ n: number }>(`select count(*)::int as n from list_items where list_id = $1`, [r.id]);
+    return c.n ? plural(c.n, "item") : "";
+  }
+  return "";
+}

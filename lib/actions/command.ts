@@ -24,7 +24,7 @@ import { calendarInviteCandidates, cancelCalendarInvite, inviteeDirectory, saveC
 import { isUuid } from "@/lib/ids";
 import { mineOrOrg } from "@/lib/db/scope";
 import { parseRemoveRequest, type RemoveRequest } from "@/lib/ai/remove-request";
-import { KIND_WORD, findRemovable, lastRemovable, peopleNamed, personChoiceLabel, type Removable, type RemovableKind } from "@/lib/remove-core";
+import { KIND_WORD, findRemovable, lastRemovable, deletesWithoutAsking, removalStakes, peopleNamed, personChoiceLabel, type Removable, type RemovableKind } from "@/lib/remove-core";
 import { deliverCalendarInvite } from "@/lib/calendar-invite-email";
 import { matchName, parseInviteRequest, type InviteRequest } from "@/lib/ai/invite-request";
 import { detectCheckIn, detectEvent, detectRecap } from "@/lib/ai/meeting-intents";
@@ -835,10 +835,20 @@ async function runRemove(req: RemoveRequest): Promise<CommandResult> {
     }
     const found = await findRemovable(userId, req);
     if (!found.length) return { kind: "error", message: `I couldn't find "${req.name}" to delete. Nothing was changed.` };
-    if (found.length === 1) return removeAndReport(found[0]);
-    // Several fit. One made in the last hour is the one being corrected ("Adam" the app just added by mistake).
-    const recent = found.filter((f) => Date.now() - Date.parse(f.created_at) < 3_600_000);
-    if (recent.length === 1) return removeAndReport(recent[0]);
+    if (found.length === 1) {
+      const only = found[0];
+      if (deletesWithoutAsking(only, req)) return removeAndReport(only);
+      // Older or bigger things ask first: one tap to confirm, ignoring it deletes nothing.
+      const stakes = await removalStakes(only);
+      const what = only.what === "person" ? only.label : `the ${KIND_WORD[only.what]} "${only.label}"`;
+      return {
+        kind: "choose",
+        message: `Delete ${what}?${stakes ? ` That includes ${stakes}.` : ""} Nothing is deleted until you tap. You can undo it after.`,
+        input: `delete ${req.name}`,
+        options: [{ label: `Delete ${what}`, picks: { remove: `${only.what}:${only.id}` } }],
+      };
+    }
+    // Several fit: never guess, always ask.
     return {
       kind: "choose",
       message: `Which one should I delete? Nothing is deleted until you pick.`,
