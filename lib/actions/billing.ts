@@ -25,9 +25,10 @@ import {
   seatUsage,
   subscriptionInterval,
   stripe,
+  type Access,
   type PaidPlan,
 } from "@/lib/billing";
-import { conversionOfferRule, neverSubscribed } from "@/lib/billing-messages";
+import { cleanCancelFeedback, conversionOfferRule, neverSubscribed } from "@/lib/billing-messages";
 
 /** Seats asked for, checked on the server: whole number, at least 1 and at least what's in use, at most the self-serve limit. */
 function validSeats(raw: FormDataEntryValue | null | undefined, inUse: number): number | null {
@@ -93,6 +94,8 @@ export async function startCheckout(formData: FormData): Promise<void> {
     ...((firstTrial && !trialEnd && !skip) || (kind === "org" && trialEnd && !skip) ? { card_trial: "1" } : {}),
     ...(skip ? { skipped_trial: "1" } : {}),
     ...(offer ? { conversion_offer: offer } : {}),
+    // Coming back after a subscription ended (owner's Growth tab: billing.reactivated).
+    ...(access.row?.stripe_subscription_id && access.status === "canceled" ? { reactivated: "1" } : {}),
   };
   if (offer) await logEvent("offer.checkout", `Started checkout with 30% off (${offer})`, { meta: { owner: ownerId, offer } });
 
@@ -153,24 +156,48 @@ async function manageable() {
   return { s: s!, access, subId: subId! };
 }
 
+/** The cancel flow's optional reason and note, kept for the owner (Phase 5). Never blocks canceling. */
+async function keepCancelFeedback(access: Access, formData: FormData | undefined, offerAccepted: boolean): Promise<void> {
+  const { reason, note } = cleanCancelFeedback(formData?.get("reason"), formData?.get("note"));
+  const offerShown = formData?.get("offer_shown") === "1";
+  await query(
+    `insert into cancel_feedback (user_id, org_id, reason, note, offer_shown, offer_accepted) values ($1, $2, $3, $4, $5, $6)`,
+    [await requireUserId(), access.scope === "org" ? access.orgId : null, reason, note, offerShown, offerAccepted],
+  ).catch((err) => console.error("[billing] cancel feedback", err));
+}
+
+/** Cancel flow steps for the owner's Growth tab: the window opened, or the $5 offer was shown. */
+export async function noteCancelStep(step: "started" | "offer_shown"): Promise<void> {
+  const access = await getAccess();
+  if (!access.canManage || !access.row?.stripe_subscription_id) return;
+  const owner = access.scope === "org" && access.orgId ? access.orgId : await requireUserId();
+  await logEvent(step === "started" ? "cancel.started" : "cancel.offer_shown", step === "started" ? "Opened cancel" : "Saw the $5 offer", {
+    meta: { owner },
+  });
+}
+
 /** Settings → Subscription → Cancel: renewal turns off; access lasts until the paid period ends. */
-export async function cancelSubscription(): Promise<void> {
-  const { s, subId } = await manageable();
+export async function cancelSubscription(formData?: FormData): Promise<void> {
+  const { s, access, subId } = await manageable();
   await saveSubscription(await s.subscriptions.update(subId, { cancel_at_period_end: true }));
+  await keepCancelFeedback(access, formData, false);
   revalidatePath("/", "layout");
   redirect("/settings?billing=canceled#billing");
 }
 
 /** Undo a cancel before the period ends. */
 export async function resumeSubscription(): Promise<void> {
-  const { s, subId } = await manageable();
+  const { s, access, subId } = await manageable();
   await saveSubscription(await s.subscriptions.update(subId, { cancel_at_period_end: false }));
+  await logEvent("billing.reactivated", "Turned renewal back on after canceling", {
+    meta: { owner: access.scope === "org" && access.orgId ? access.orgId : await requireUserId(), how: "resume" },
+  });
   revalidatePath("/", "layout");
   redirect("/settings?billing=resumed#billing");
 }
 
 /** The cancel-flow offer: $5/month for 2 months instead of canceling. Once per account. */
-export async function acceptSaveOffer(): Promise<void> {
+export async function acceptSaveOffer(formData?: FormData): Promise<void> {
   const { s, access, subId } = await manageable();
   if (!saveOfferEligible(access)) redirect("/settings#billing");
   // Claim the offer first so a double-click can't apply it twice.
@@ -184,6 +211,8 @@ export async function acceptSaveOffer(): Promise<void> {
     const coupon = await saveOfferCoupon();
     const sub = await s.subscriptions.update(subId, { discounts: [{ coupon }], cancel_at_period_end: false });
     await saveSubscription(sub);
+    await keepCancelFeedback(access, formData, true);
+    await logEvent("cancel.offer_accepted", "Kept Surfdesk with the $5 offer", { meta: { owner: access.row!.user_id ?? access.row!.org_id } });
   } catch (err) {
     console.error("[billing] save offer failed", err);
     await query(`update billing_accounts set save_offer_used_at = null where id = $1`, [access.row!.id]);

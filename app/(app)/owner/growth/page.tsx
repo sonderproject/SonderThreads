@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { requireOwner } from "@/lib/owner";
 import { queryOne } from "@/lib/db/client";
 import { OwnerNav, Tile, money, pct, when } from "@/components/owner/OwnerNav";
-import { conversionOfferFunnel, customerHealth, marketingList, referralGrowth, revenueByMonth, stripeNumbers, trialConversion } from "@/lib/owner-stats";
+import { cancelInsights, conversionOfferFunnel, customerHealth, marketingList, referralGrowth, revenueByMonth, stripeNumbers, trialConversion } from "@/lib/owner-stats";
+
+import { CANCEL_REASONS } from "@/lib/billing-messages";
 
 export const metadata: Metadata = { title: "Growth · Command center", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -12,7 +14,7 @@ const QUIET_DAYS = 7;
 /** Money, conversion, churn, at-risk customers, referral links and the marketing list. */
 export default async function OwnerGrowthPage() {
   await requireOwner();
-  const [live, months, conv, churn, health, refs, mkt, offer] = await Promise.all([
+  const [live, months, conv, churn, health, refs, mkt, offer, leaving] = await Promise.all([
     stripeNumbers(),
     revenueByMonth(),
     trialConversion(),
@@ -25,6 +27,7 @@ export default async function OwnerGrowthPage() {
     referralGrowth(),
     marketingList(),
     conversionOfferFunnel(),
+    cancelInsights(),
   ]);
   const paying = churn?.paying ?? 0;
   const ended = churn?.ended30 ?? 0;
@@ -58,6 +61,38 @@ export default async function OwnerGrowthPage() {
             {offer.reused} {offer.reused === 1 ? "card" : "cards"} got the first-month discount again on another account.
           </p>
         )}
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="section-label">Why people cancel</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Tile label="Opened cancel" value={String(leaving.started)} note="Last 30 days" />
+          <Tile label="Canceled" value={String(leaving.canceled)} note="Last 30 days" />
+          <Tile label="Took $5 offer" value={String(leaving.offerAccepted)} note={`of ${leaving.offerShown} who saw it`} />
+          <Tile label="Came back" value={String(leaving.reactivated)} note="Resumed or resubscribed" />
+        </div>
+        <div className="card space-y-2 p-4 text-sm">
+          {leaving.reasons.length === 0 && <p className="text-text-muted">No cancellations in the last 90 days.</p>}
+          {leaving.reasons.map((r) => (
+            <div key={r.reason ?? "skipped"} className="flex items-center justify-between gap-3">
+              <span className="text-text">{CANCEL_REASONS.find((c) => c.key === r.reason)?.label ?? "Skipped"}</span>
+              <span className="tabular-nums text-text-muted">{r.n}</span>
+            </div>
+          ))}
+          {leaving.notes.length > 0 && (
+            <ul className="space-y-1.5 border-t border-border-subtle pt-2">
+              {leaving.notes.map((n, i) => (
+                <li key={i} className="text-text-muted">
+                  &ldquo;{n.note}&rdquo;{" "}
+                  <span className="text-xs text-text-faint">
+                    {CANCEL_REASONS.find((c) => c.key === n.reason)?.label ?? "No reason"} · {when(n.created_at)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-text-faint">Reasons from the last 90 days; the reason step is optional.</p>
+        </div>
       </section>
 
       <section className="space-y-3">

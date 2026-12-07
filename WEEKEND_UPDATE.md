@@ -1,6 +1,6 @@
 # Weekend update (Dec 5–6, 2026): trial conversion, cancellation, cost visibility
 
-Status: **Phases 1–4 done and pushed (Phase 4 on Dec 7, 2026). Phase 5 waits for the owner's go.** Dec 7: Business trials have no people/form caps and Export everything is open (owner's decision).
+Status: **All five phases done and pushed (Phases 4 and 5 on Dec 7, 2026).** Dec 7: Business trials have no people/form caps and Export everything is open (owner's decision).
 
 ## Phase 1 — How access works today
 

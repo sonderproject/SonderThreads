@@ -50,3 +50,27 @@ export function conversionOfferRule(a: OfferAccessLike, billingOn: boolean, now 
   if (a.state === "trial" && a.endsAt && a.endsAt.getTime() > now && a.endsAt.getTime() - now <= CONVERSION_OFFER_WINDOW_MS) return "ending";
   return null;
 }
+
+/** Phase 5 cancel flow (Dec 7, 2026): the optional "What's making you leave Surfdesk?" reasons. */
+export const CANCEL_REASONS = [
+  { key: "too_expensive", label: "Too expensive" },
+  { key: "not_using", label: "Not using it enough" },
+  { key: "missing_feature", label: "Missing a feature" },
+  { key: "technical", label: "Technical issues" },
+  { key: "switching", label: "Switching to another platform" },
+  { key: "no_longer_needed", label: "No longer need it" },
+  { key: "other", label: "Other" },
+] as const;
+export type CancelReason = (typeof CANCEL_REASONS)[number]["key"];
+
+/** A reason and note from the form, checked: unknown reasons become null (skipped), notes trimmed to 500 characters. */
+export function cleanCancelFeedback(reason: unknown, note: unknown): { reason: CancelReason | null; note: string | null } {
+  const r = CANCEL_REASONS.find((c) => c.key === reason)?.key ?? null;
+  const n = typeof note === "string" ? note.replace(/\s+/g, " ").trim().slice(0, 500) : "";
+  return { reason: r, note: n || null };
+}
+
+/** "Fri, Jan 3, 2027" for the cancel confirmation. */
+export function accessEndDay(unix: number | null | undefined): string {
+  return unix ? new Date(unix * 1000).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric", timeZone: "UTC" }) : "";
+}

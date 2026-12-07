@@ -3,6 +3,7 @@ import type Stripe from "stripe";
 import { billingEnabled, getAccess, saveOfferEligible, stripe } from "@/lib/billing";
 import { openBillingPortal, resumeSubscription } from "@/lib/actions/billing";
 import { CancelSubscriptionButton } from "@/components/billing/CancelSubscriptionButton";
+import { accessEndDay } from "@/lib/billing-messages";
 
 const PLAN_NAMES: Record<string, string> = {
   individual: "Individual",
@@ -138,7 +139,7 @@ export async function ManageSubscriptionCard({ message }: { message?: string }) 
               </button>
             </form>
           ) : (
-            <CancelSubscriptionButton offer={saveOfferEligible(a)} accessUntil={fmt(endUnix)} trialing={trialing} />
+            <CancelSubscriptionButton offer={saveOfferEligible(a)} accessUntil={accessEndDay(endUnix)} trialing={trialing} />
           )}
         </div>
       </div>

@@ -83,6 +83,9 @@ async function notifySubscription(s: Stripe, event: Stripe.Event) {
     await logEvent("billing.subscribed", `${trial ? "Started a free trial" : "Subscribed"} (${plan})`, { email, meta: { subscription: sub.id } });
     await alertOwner(trial ? "New free trial" : "New paying customer", [`${who} ${trial ? "started a free trial" : "subscribed"} on the ${plan} plan.`], { key: `sub:${sub.id}` });
     await sendSubscriptionStartedEmail(sub).catch((err) => console.error("[stripe webhook] subscription email", err));
+    if (sub.metadata?.reactivated === "1") {
+      await logEvent("billing.reactivated", `Came back after their plan ended (${plan})`, { email, meta: { owner: sub.metadata.owner_id, how: "new", subscription: sub.id } });
+    }
   } else if (event.type === "customer.subscription.updated" && prev.status === "trialing" && sub.status === "active") {
     await logEvent("billing.converted", `Trial turned into a paid subscription (${plan})`, { email, meta: { subscription: sub.id } });
     await alertOwner("A trial just converted", [`${who}'s free trial ended and their first payment went through.`], { key: `paid:${sub.id}` });

@@ -309,3 +309,41 @@ export async function conversionOfferFunnel(): Promise<{ shown: number; clicked:
   );
   return r ?? { shown: 0, clicked: 0, checkout: 0, converted: 0, reused: 0 };
 }
+
+/** Why people cancel (Phase 5, Dec 7, 2026): reasons for 90 days, the $5 offer and comebacks for 30 days, latest notes. */
+export async function cancelInsights(): Promise<{
+  reasons: { reason: string | null; n: number }[];
+  notes: { reason: string | null; note: string; created_at: string }[];
+  started: number;
+  offerShown: number;
+  offerAccepted: number;
+  canceled: number;
+  reactivated: number;
+}> {
+  const [reasons, notes, counts] = await Promise.all([
+    query<{ reason: string | null; n: number }>(
+      `select reason, count(*)::int as n from cancel_feedback where created_at > now() - interval '90 days' group by reason order by n desc`,
+    ),
+    query<{ reason: string | null; note: string; created_at: string }>(
+      `select reason, note, created_at from cancel_feedback where note is not null order by created_at desc limit 8`,
+    ),
+    queryOne<{ started: number; offer_shown: number; offer_accepted: number; canceled: number; reactivated: number }>(
+      `select count(distinct meta->>'owner') filter (where kind = 'cancel.started')::int as started,
+              count(distinct meta->>'owner') filter (where kind = 'cancel.offer_shown')::int as offer_shown,
+              count(*) filter (where kind = 'cancel.offer_accepted')::int as offer_accepted,
+              count(*) filter (where kind = 'billing.canceled')::int as canceled,
+              count(*) filter (where kind = 'billing.reactivated')::int as reactivated
+         from app_events where kind in ('cancel.started', 'cancel.offer_shown', 'cancel.offer_accepted', 'billing.canceled', 'billing.reactivated')
+          and created_at > now() - interval '30 days'`,
+    ),
+  ]);
+  return {
+    reasons,
+    notes,
+    started: counts?.started ?? 0,
+    offerShown: counts?.offer_shown ?? 0,
+    offerAccepted: counts?.offer_accepted ?? 0,
+    canceled: counts?.canceled ?? 0,
+    reactivated: counts?.reactivated ?? 0,
+  };
+}
