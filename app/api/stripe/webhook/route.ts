@@ -2,7 +2,7 @@ import { heartbeat } from "@/lib/heartbeat";
 import { NextResponse } from "next/server";
 import { sendPaymentFailedEmail, sendSubscriptionStartedEmail } from "@/lib/lifecycle";
 import type Stripe from "stripe";
-import { enforceOneTrialPerCard, saveSubscription, stripe } from "@/lib/billing";
+import { enforceOneTrialPerCard, recordOfferCard, saveSubscription, stripe } from "@/lib/billing";
 import { alertOwner, logEvent } from "@/lib/events";
 
 export const runtime = "nodejs";
@@ -28,11 +28,13 @@ export async function POST(request: Request) {
       case "customer.subscription.created":
         await saveSubscription(event.data.object as Stripe.Subscription);
         await enforceOneTrialPerCard(event.data.object as Stripe.Subscription);
+        await recordOfferCard(event.data.object as Stripe.Subscription);
         await notifySubscription(s, event);
         break;
       case "customer.subscription.updated":
       case "customer.subscription.deleted":
         await saveSubscription(event.data.object as Stripe.Subscription);
+        if (event.type === "customer.subscription.updated") await recordOfferCard(event.data.object as Stripe.Subscription);
         await notifySubscription(s, event);
         break;
       case "invoice.payment_failed": {

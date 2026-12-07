@@ -1,6 +1,5 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import { query, queryOne } from "@/lib/db/client";
-import { ORG_TRIAL_FORM_LIMIT, isTrialLimitError } from "@/lib/trial-limits";
 import { actorQueryOne } from "@/lib/db/scope";
 import { getAppSettings, inMaintenance } from "@/lib/app-settings";
 import { cleanFieldValue, type FieldKind } from "@/lib/custom-fields-shared";
@@ -76,14 +75,6 @@ async function closedReason(f: FormRow, settings: FormSettings): Promise<PublicF
     if ((n?.n ?? 0) >= settings.maxSubmissions) return "full";
   }
   if (inMaintenance(await getAppSettings())) return "maintenance";
-  // No-card Business trial: 10 responses until a card is on file (also enforced by the database).
-  if (f.org_id) {
-    const t = await queryOne<{ limited: boolean; n: number }>(
-      `select org_trial_limited($1) as limited, (select count(*)::int from form_submissions where org_id = $1) as n`,
-      [f.org_id],
-    );
-    if (t?.limited && t.n >= ORG_TRIAL_FORM_LIMIT) return "full";
-  }
   return null;
 }
 
@@ -347,11 +338,7 @@ export async function acceptSubmission(opts: {
   if (status === "approved" && draft.firstName) {
     const ownerId = await profileOwner(f, settings.assignTo);
     if (ownerId) {
-      // A full free trial (25 people) can't add the profile: the response waits for review instead.
-      personId = await createProfile({ ownerId, orgId: f.org_id, formName: f.name, submittedAt: sub.created_at, draft, actorId: null }).catch((err) => {
-        if (isTrialLimitError(err)) return null;
-        throw err;
-      });
+      personId = await createProfile({ ownerId, orgId: f.org_id, formName: f.name, submittedAt: sub.created_at, draft, actorId: null });
       if (personId) await query(`update form_submissions set person_id = $1, reviewed_at = now() where id = $2`, [personId, sub.id]);
       else await query(`update form_submissions set status = 'needs_review' where id = $1`, [sub.id]);
     } else {

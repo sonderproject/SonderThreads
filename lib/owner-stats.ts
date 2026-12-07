@@ -296,3 +296,16 @@ export async function healthChecks() {
             pg_database_size(current_database())::text as db_bytes`,
   );
 }
+
+/** The conversion offer funnel (30% off the first month, Dec 7, 2026), last 30 days: distinct accounts per step. */
+export async function conversionOfferFunnel(): Promise<{ shown: number; clicked: number; checkout: number; converted: number; reused: number }> {
+  const r = await queryOne<{ shown: number; clicked: number; checkout: number; converted: number; reused: number }>(
+    `select count(distinct meta->>'owner') filter (where kind = 'offer.shown')::int as shown,
+            count(distinct meta->>'owner') filter (where kind = 'offer.clicked')::int as clicked,
+            count(distinct meta->>'owner') filter (where kind = 'offer.checkout')::int as checkout,
+            count(distinct meta->>'owner') filter (where kind = 'offer.converted')::int as converted,
+            count(*) filter (where kind = 'offer.card_reused')::int as reused
+       from app_events where kind like 'offer.%' and created_at > now() - interval '30 days'`,
+  );
+  return r ?? { shown: 0, clicked: 0, checkout: 0, converted: 0, reused: 0 };
+}

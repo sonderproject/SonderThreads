@@ -6,6 +6,7 @@ import { IMPORT_LOCKED_MESSAGE, importsUnlockedRule } from "@/lib/billing-messag
 export { IMPORT_LOCKED_MESSAGE, PAID_WELCOME_MESSAGE } from "@/lib/billing-messages";
 import Stripe from "stripe";
 import { query, queryOne } from "@/lib/db/client";
+import { alertOwner, logEvent } from "@/lib/events";
 import { requireUserId } from "@/lib/current-user";
 import { INDIVIDUAL_CENTS, MIN_ORG_SEATS, YEARLY_MONTHS_PAID, orgPriceTiersMatch, seatsAfterAdding, yearlyTiers, type BillingInterval, type Tier } from "@/lib/pricing";
 
@@ -30,11 +31,10 @@ export const INDIVIDUAL_TRIAL_DAYS = 7;
 /**
  * Business without a card (owner's decision, Nov 30, 2026): organizations from ORG_CARD_TRIALS_FROM
  * that never added a card get a 14-day trial without one, from creation (or from this moment for
- * ones that were waiting at the card step). Until a card is on file they're limited (database
- * function org_trial_limited): ORG_TRIAL_PEOPLE_LIMIT people, ORG_TRIAL_FORM_LIMIT form responses,
- * no backup restore and no Admin "Export everything". Adding a card keeps the days left.
+ * ones that were waiting at the card step). No limits during the trial (owner's decision, Dec 7, 2026):
+ * any number of people and form responses, and "Export everything" stays open; only imports and backup
+ * restores wait for the first payment (importsUnlockedFor). Adding a card keeps the days left.
  */
-export { ORG_TRIAL_PEOPLE_LIMIT, ORG_TRIAL_FORM_LIMIT } from "@/lib/trial-limits";
 /**
  * Individuals: from this moment the 7-day trial needs no card (it starts at
  * sign-up, or now for anyone who signed up earlier and never added one). Until
@@ -410,6 +410,47 @@ export async function enforceOneTrialPerCard(sub: Stripe.Subscription): Promise<
 }
 
 /**
+ * 30% off the first month (skip the trial, or the conversion offer) is meant once per card. Stripe Checkout
+ * charges before we can see the card, so this records each discounted first payment's card afterwards and
+ * tells the owner if a card comes back on another account (nothing is charged or changed automatically).
+ * Also logs offer.converted for the conversion offer. Runs from the webhook and after Checkout; once per
+ * subscription (offer_cards primary key).
+ */
+export async function recordOfferCard(sub: Stripe.Subscription): Promise<void> {
+  const s = stripe();
+  if (!s || sub.metadata?.skipped_trial !== "1" || sub.status !== "active") return;
+  const pmId = typeof sub.default_payment_method === "string" ? sub.default_payment_method : sub.default_payment_method?.id;
+  const fingerprint = pmId ? (await s.paymentMethods.retrieve(pmId)).card?.fingerprint ?? null : null;
+  const owner = sub.metadata.owner_id;
+  const inserted = await query(
+    `insert into offer_cards (subscription_id, fingerprint, owner_id, offer) values ($1, $2, $3, $4)
+     on conflict (subscription_id) do nothing returning subscription_id`,
+    [sub.id, fingerprint, owner, sub.metadata.conversion_offer ?? "skip"],
+  );
+  if (!inserted.length) return;
+  if (sub.metadata.conversion_offer) {
+    await logEvent("offer.converted", `Paid with 30% off the first month (${sub.metadata.conversion_offer})`, {
+      meta: { owner, offer: sub.metadata.conversion_offer, subscription: sub.id },
+    });
+  }
+  if (!fingerprint) return;
+  const earlier = await queryOne<{ owner_id: string }>(
+    `select owner_id from offer_cards where fingerprint = $1 and owner_id <> $2 and subscription_id <> $3 limit 1`,
+    [fingerprint, owner, sub.id],
+  );
+  if (earlier) {
+    await logEvent("offer.card_reused", "30% first-month offer used again with the same card on another account", {
+      level: "warn",
+      meta: { owner, earlier: earlier.owner_id, subscription: sub.id },
+    });
+    await alertOwner("First-month offer used twice on one card", [
+      "A card that already got 30% off a first month just got it again on another account.",
+      `Subscription ${sub.id}. Nothing was changed; check it in Stripe if it keeps happening.`,
+    ]);
+  }
+}
+
+/**
  * The cancel-flow offer: Individual drops from $9 to $5 a month for 2 months,
  * then goes back to $9. Offered once per account, ever. The coupon lives in
  * Stripe and is created the first time anyone accepts it.
@@ -534,10 +575,3 @@ export async function assertImportsUnlocked(): Promise<void> {
   if (!importsUnlockedFor(await getAccess())) throw new ImportLockedError();
 }
 
-/** True while a Business organization has no card on file and its trial limits apply (database: org_trial_limited). */
-export async function orgTrialLimited(orgId: string): Promise<boolean> {
-  const r = await queryOne<{ limited: boolean }>(`select org_trial_limited($1) as limited`, [orgId]);
-  return Boolean(r?.limited);
-}
-
-export const ORG_TRIAL_EXPORT_MESSAGE = "Exporting everything needs a card on file. Add one in Settings → Subscription; you won't be charged until your free trial ends.";

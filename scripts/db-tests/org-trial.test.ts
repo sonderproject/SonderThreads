@@ -1,12 +1,13 @@
 /**
- * Database test for the no-card Business trial limits (lib/billing.ts, org_trial_limited in lib/db/schema.ts).
+ * Database test for no-card Business trials (lib/billing.ts, org_trial_limited in lib/db/schema.ts).
+ * Since Dec 7, 2026 (owner's decision) there are no caps during a trial: any number of people and form
+ * responses. org_trial_limited only marks "no card yet" for the trial emails.
  * Runs against a THROWAWAY local Postgres only, never production:
  *   1. Start Postgres, create an empty database, run scripts/db-tests/supabase-stub.sql in it.
  *   2. POSTGRES_URL=postgresql://postgres@localhost:54329/st npx tsx --tsconfig tsconfig.json scripts/db-tests/org-trial.test.ts
  */
 import { query, queryOne } from "@/lib/db/client";
 import { publicForm } from "@/lib/forms-intake";
-import { ORG_TRIAL_FORM_LIMIT, ORG_TRIAL_PEOPLE_LIMIT, isTrialLimitError } from "@/lib/trial-limits";
 
 let failures = 0;
 const check = (name: string, ok: boolean, detail?: unknown) => {
@@ -17,9 +18,8 @@ const u = (n: number) => `00000000-0000-0000-0000-0000000004${String(n).padStart
 const [ADMIN, MEMBER, OLD_ADMIN, COMP_ADMIN] = [1, 2, 3, 4].map(u);
 
 const fails = (p: Promise<unknown>) => p.then(() => null, (e) => e);
-const limited = async (org: string) => (await queryOne<{ l: boolean }>(`select org_trial_limited($1) as l`, [org]))!.l;
-const addPerson = (owner: string, name: string, extra = "") =>
-  query(`insert into people (user_id, first_name, display_name${extra ? ", is_sample" : ""}) values ($1, $2, $2${extra ? ", true" : ""})`, [owner, name]);
+const noCard = async (org: string) => (await queryOne<{ l: boolean }>(`select org_trial_limited($1) as l`, [org]))!.l;
+const addPerson = (owner: string, name: string) => query(`insert into people (user_id, first_name, display_name) values ($1, $2, $2)`, [owner, name]);
 
 async function main() {
   await query(`select 1`); // builds the schema
@@ -32,42 +32,29 @@ async function main() {
   ]);
   await query(`insert into billing_accounts (org_id, plan, status) values ($1, 'comp', 'comp')`, [comp.id]);
 
-  check("a new organization without a card is limited", await limited(org.id));
-  check("an organization from before card-first trials is not limited", !(await limited(old.id)));
-  check("a free-for-life organization is not limited", !(await limited(comp.id)));
+  check("a new organization without a card is marked no-card (trial emails)", await noCard(org.id));
+  check("an organization from before card-first trials is not", !(await noCard(old.id)));
+  check("a free-for-life organization is not", !(await noCard(comp.id)));
 
-  // People: 25 across the whole organization, whoever adds them.
-  for (let i = 0; i < ORG_TRIAL_PEOPLE_LIMIT; i++) await addPerson(i % 2 ? MEMBER : ADMIN, `Client ${i}`);
-  const over = await fails(addPerson(MEMBER, "Client 26"));
-  check(`person ${ORG_TRIAL_PEOPLE_LIMIT + 1} is refused with a clear message`, isTrialLimitError(over) && (over as { code?: string }).code === "P0001", String(over));
-  check("sample people don't count and are still allowed", (await fails(addPerson(ADMIN, "Sample Sam", "sample"))) === null);
+  // No cap on people during the trial.
+  for (let i = 0; i < 40; i++) await addPerson(i % 2 ? MEMBER : ADMIN, `Client ${i}`);
+  const n = (await queryOne<{ n: number }>(`select count(*)::int as n from people where org_id = $1`, [org.id]))!.n;
+  check("40 people fit in a no-card trial", n === 40, n);
   const [privateOne] = await query<{ id: string }>(`insert into people (user_id, first_name, display_name, personal, org_id) values ($1, 'Mom', 'Mom', true, null) returning id`, [ADMIN]);
-  const moved = await fails(query(`update people set org_id = $1, personal = false where id = $2`, [org.id, privateOne.id]));
-  check("moving a private contact into a full trial organization is refused", isTrialLimitError(moved), String(moved));
-  check("other organizations aren't limited by it", (await fails(addPerson(OLD_ADMIN, "Old client"))) === null);
+  check("moving a contact into the organization works", (await fails(query(`update people set org_id = $1, personal = false where id = $2`, [org.id, privateOne.id]))) === null);
 
-  // Form responses: 10 per organization.
+  // No cap on form responses.
   const [form] = await query<{ id: string; code: string }>(
     `insert into forms (user_id, org_id, name, code, status) values ($1, $2, 'Intake', 'trialcode01', 'published') returning id, code`,
     [ADMIN, org.id],
   );
-  const submitRaw = () =>
-    query(`insert into form_submissions (form_id, user_id, org_id, answers, fields, status) values ($1, $2, $3, '{}', '[]', 'new')`, [form.id, ADMIN, org.id]);
-  for (let i = 0; i < ORG_TRIAL_FORM_LIMIT; i++) await submitRaw();
-  check(`response ${ORG_TRIAL_FORM_LIMIT + 1} is refused by the database`, isTrialLimitError(await fails(submitRaw())));
-  check("the public form shows as full", (await publicForm(form.code))?.closed === "full", await publicForm(form.code));
+  for (let i = 0; i < 15; i++) await query(`insert into form_submissions (form_id, user_id, org_id, answers, fields, status) values ($1, $2, $3, '{}', '[]', 'new')`, [form.id, ADMIN, org.id]);
+  check("15 form responses are accepted", true);
+  check("the public form stays open", (await publicForm(form.code))?.closed === null, await publicForm(form.code));
 
-  // A card on file (Stripe saved a subscription) lifts everything at once.
+  // A card on file clears the no-card mark.
   await query(`insert into billing_accounts (org_id, plan, status, stripe_customer_id, stripe_subscription_id) values ($1, 'org', 'trialing', 'cus_t', 'sub_t')`, [org.id]);
-  check("with a subscription the organization is no longer limited", !(await limited(org.id)));
-  check("adding people works again right away", (await fails(addPerson(MEMBER, "Client 26"))) === null);
-  check("moving the private contact in works now", (await fails(query(`update people set org_id = $1, personal = false where id = $2`, [org.id, privateOne.id]))) === null);
-  check("form responses are accepted again", (await fails(submitRaw())) === null);
-  check("the public form reopens", (await publicForm(form.code))?.closed === null, await publicForm(form.code));
-
-  // A canceled subscription still counts as having had a card: no limits (billing access decides view-only instead).
-  await query(`update billing_accounts set status = 'canceled' where org_id = $1`, [org.id]);
-  check("a canceled subscription doesn't bring the trial limits back", !(await limited(org.id)));
+  check("with a subscription the organization is no longer no-card", !(await noCard(org.id)));
 
   console.log(failures ? `\n${failures} FAILED` : "\nALL PASS");
   process.exit(failures ? 1 : 0);

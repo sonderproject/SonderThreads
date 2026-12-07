@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { requireOwner } from "@/lib/owner";
 import { queryOne } from "@/lib/db/client";
 import { OwnerNav, Tile, money, pct, when } from "@/components/owner/OwnerNav";
-import { customerHealth, marketingList, referralGrowth, revenueByMonth, stripeNumbers, trialConversion } from "@/lib/owner-stats";
+import { conversionOfferFunnel, customerHealth, marketingList, referralGrowth, revenueByMonth, stripeNumbers, trialConversion } from "@/lib/owner-stats";
 
 export const metadata: Metadata = { title: "Growth · Command center", robots: { index: false, follow: false } };
 export const dynamic = "force-dynamic";
@@ -12,7 +12,7 @@ const QUIET_DAYS = 7;
 /** Money, conversion, churn, at-risk customers, referral links and the marketing list. */
 export default async function OwnerGrowthPage() {
   await requireOwner();
-  const [live, months, conv, churn, health, refs, mkt] = await Promise.all([
+  const [live, months, conv, churn, health, refs, mkt, offer] = await Promise.all([
     stripeNumbers(),
     revenueByMonth(),
     trialConversion(),
@@ -24,6 +24,7 @@ export default async function OwnerGrowthPage() {
     customerHealth(),
     referralGrowth(),
     marketingList(),
+    conversionOfferFunnel(),
   ]);
   const paying = churn?.paying ?? 0;
   const ended = churn?.ended30 ?? 0;
@@ -42,6 +43,21 @@ export default async function OwnerGrowthPage() {
         <Tile label="ARPA" value={live && live.subscriptions ? money(Math.round(live.mrr / live.subscriptions)) : "—"} note="Average revenue per paying account" />
         <Tile label="Trial → paid" value={pct(conv.converted, conv.trials)} note={`${conv.converted} of ${conv.trials} finished card trials`} />
         <Tile label="Churn (30 days)" value={pct(ended, paying + ended)} note={`${ended} ended`} urgent={ended > 0 && ended / Math.max(1, paying + ended) > 0.1} />
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="section-label">30% off the first month (last 30 days)</h2>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Tile label="Saw it" value={String(offer.shown)} note="Last 48 hours of a trial, or expired" />
+          <Tile label="Opened it" value={String(offer.clicked)} note={pct(offer.clicked, offer.shown)} />
+          <Tile label="Went to pay" value={String(offer.checkout)} note={pct(offer.checkout, offer.shown)} />
+          <Tile label="Paid" value={String(offer.converted)} note={pct(offer.converted, offer.shown)} />
+        </div>
+        {offer.reused > 0 && (
+          <p className="flag text-sm">
+            {offer.reused} {offer.reused === 1 ? "card" : "cards"} got the first-month discount again on another account.
+          </p>
+        )}
       </section>
 
       <section className="space-y-3">

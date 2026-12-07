@@ -925,6 +925,18 @@ create table if not exists trial_cards (
 );
 alter table trial_cards enable row level security;
 
+-- 30% off the first month (skip the trial / conversion offer): which card paid each discounted first month,
+-- so the owner hears when one card gets it again on another account (recordOfferCard in lib/billing.ts).
+create table if not exists offer_cards (
+  subscription_id text primary key,
+  fingerprint text,
+  owner_id uuid not null,
+  offer text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists offer_cards_fingerprint_idx on offer_cards (fingerprint);
+alter table offer_cards enable row level security;
+
 -- Owner command center (/owner): sign-up problems, app errors and billing
 -- events, kept here because Vercel's own logs last an hour on Hobby.
 -- Server-only (RLS on, no policies).
@@ -1803,8 +1815,8 @@ alter table report_deliveries enable row level security;
 
 -- No-card Business trial (owner's decision, Nov 30, 2026; lib/billing.ts orgTrialLimits).
 -- Organizations created since card-first trials began (ORG_CARD_TRIALS_FROM) that have never had a
--- Stripe subscription (no card on file) and aren't free-for-life are limited: 25 people and 10 form
--- responses. Read live from billing_accounts, so the limits lift the moment a subscription is saved.
+-- Stripe subscription (no card on file) and aren't free-for-life. Since Dec 7, 2026 nothing is limited by it;
+-- it only picks who gets the no-card trial emails (lib/lifecycle.ts).
 create or replace function org_trial_limited(org uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((
@@ -1816,32 +1828,12 @@ language sql stable security definer set search_path = public as $$
 $$;
 revoke all on function org_trial_limited(uuid) from public;
 
-create or replace function people_trial_cap() returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if new.org_id is null or new.is_sample or new.deleted_at is not null then return new; end if;
-  if tg_op = 'UPDATE' and old.org_id is not distinct from new.org_id then return new; end if;
-  if org_trial_limited(new.org_id) and (
-    select count(*) from people where org_id = new.org_id and deleted_at is null and not is_sample and id <> new.id
-  ) >= 25 then
-    raise exception 'During the free trial an organization can have up to 25 people. Add a card in Settings → Subscription to add more. You won''t be charged until your trial ends.'
-      using errcode = 'P0001', hint = 'trial_limit';
-  end if;
-  return new;
-end $$;
+-- Dec 7, 2026 (owner's decision): no caps during a trial; the more a team puts in, the more it's theirs.
+-- The 25-people and 10-response limits are gone; org_trial_limited above only marks "no card yet" (trial emails).
 drop trigger if exists people_trial_cap on people;
-create trigger people_trial_cap before insert or update of org_id on people for each row execute function people_trial_cap();
-
-create or replace function form_submissions_trial_cap() returns trigger language plpgsql security definer set search_path = public as $$
-begin
-  if new.org_id is not null and org_trial_limited(new.org_id)
-     and (select count(*) from form_submissions where org_id = new.org_id) >= 10 then
-    raise exception 'During the free trial an organization can collect up to 10 form responses. Add a card in Settings → Subscription to collect more.'
-      using errcode = 'P0001', hint = 'trial_limit';
-  end if;
-  return new;
-end $$;
 drop trigger if exists form_submissions_trial_cap on form_submissions;
-create trigger form_submissions_trial_cap before insert on form_submissions for each row execute function form_submissions_trial_cap();
+drop function if exists people_trial_cap();
+drop function if exists form_submissions_trial_cap();
 
 -- Programs & grants (Nov 30, 2026; lib/programs.ts). An organization's programs, grants or service
 -- lines ("Programs / Grants" for nonprofits, "Programs / Service lines" for businesses; lib/terms.ts).

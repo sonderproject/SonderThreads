@@ -12,7 +12,9 @@ import {
   INDIVIDUAL_TRIAL_DAYS,
   ORG_TRIAL_DAYS,
   customerFor,
+  billingEnabled,
   enforceOneTrialPerCard,
+  recordOfferCard,
   skipTrialCoupon,
   getAccess,
   importsUnlockedFor,
@@ -25,6 +27,7 @@ import {
   stripe,
   type PaidPlan,
 } from "@/lib/billing";
+import { conversionOfferRule, neverSubscribed } from "@/lib/billing-messages";
 
 /** Seats asked for, checked on the server: whole number, at least 1 and at least what's in use, at most the self-serve limit. */
 function validSeats(raw: FormDataEntryValue | null | undefined, inUse: number): number | null {
@@ -71,8 +74,11 @@ export async function startCheckout(formData: FormData): Promise<void> {
   // Card-first trials (new organizations) start here: 14 days.
   const firstTrial = !access.row?.stripe_subscription_id && access.state === "setup";
   // "Skip the trial": a first subscription can start paying today with 30% off the first month instead.
+  // Also open to a trial that ended without ever subscribing (the conversion offer, Dec 7, 2026).
   const skip =
-    formData.get("skip") === "1" && !access.row?.stripe_subscription_id && (access.state === "setup" || access.state === "trial");
+    formData.get("skip") === "1" && neverSubscribed(access) && (access.state === "setup" || access.state === "trial" || access.state === "readonly");
+  // Which offer screen it came from, for the owner's Growth numbers ("ending" or "expired"); checked, never trusted.
+  const offer = skip && interval === "month" ? conversionOfferRule(access, billingEnabled()) : null;
   // The skip offer is 30% off the first month; yearly already has 2 months free, so yearly skips start today at the yearly price.
   const coupon = skip && interval === "month" ? await skipTrialCoupon() : null;
   // card_trial marks a fresh card-first trial, which the one-trial-per-card check applies to.
@@ -86,7 +92,9 @@ export async function startCheckout(formData: FormData): Promise<void> {
     // Org trials that add a card mid-trial count too: one free trial per card, ever.
     ...((firstTrial && !trialEnd && !skip) || (kind === "org" && trialEnd && !skip) ? { card_trial: "1" } : {}),
     ...(skip ? { skipped_trial: "1" } : {}),
+    ...(offer ? { conversion_offer: offer } : {}),
   };
+  if (offer) await logEvent("offer.checkout", `Started checkout with 30% off (${offer})`, { meta: { owner: ownerId, offer } });
 
   const session = await s.checkout.sessions.create({
     mode: "subscription",
@@ -118,6 +126,7 @@ export async function confirmCheckout(sessionId: string): Promise<void> {
   if (session.subscription && typeof session.subscription !== "string") {
     await saveSubscription(session.subscription);
     await enforceOneTrialPerCard(session.subscription);
+    await recordOfferCard(session.subscription);
   }
 }
 

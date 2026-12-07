@@ -1,7 +1,7 @@
 import { RenewalConsent } from "@/components/billing/RenewalConsent";
 import { IntervalToggle } from "@/components/billing/IntervalToggle";
 import Link from "next/link";
-import { LEGACY_ORG_PLANS, ORG_TRIAL_FORM_LIMIT, ORG_TRIAL_PEOPLE_LIMIT, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
+import { LEGACY_ORG_PLANS, billingEnabled, getAccess, getFreshAccess, seatUsage } from "@/lib/billing";
 import { MIN_ORG_SEATS, formatCents, orgTier, priceCents } from "@/lib/pricing";
 import { SeatCalculator } from "@/components/billing/SeatCalculator";
 import { SeatManager } from "@/components/billing/SeatManager";
@@ -9,6 +9,8 @@ import { SUPPORT_EMAIL } from "@/lib/settings-options";
 import { requireUserId } from "@/lib/current-user";
 import { queryOne } from "@/lib/db/client";
 import { SubscribedWelcome } from "@/components/billing/SubscribedWelcome";
+import { logEvent } from "@/lib/events";
+import { conversionOfferRule, neverSubscribed } from "@/lib/billing-messages";
 import {
   confirmCheckout,
   openBillingPortal,
@@ -61,13 +63,22 @@ export default async function BillingPage({
 }) {
   const { error, checkout, offer, billing } = await searchParams;
   // Came from "Get started now: 30% off" on the landing page: lead with that button.
-  const leadWithOffer = offer === "skip";
+  // From the trial-ending/expired banner (conversion offer, Dec 7, 2026): lead with 30% off too.
+  const fromOffer = offer === "ending" || offer === "expired";
+  const leadWithOffer = offer === "skip" || fromOffer;
   if (checkout)
     await confirmCheckout(checkout).catch((err) =>
       console.error("[billing] confirm failed", err),
     );
   // After Checkout, re-read: the cached access predates the subscription saved just above.
   const a = checkout ? await getFreshAccess() : await getAccess();
+  // An expired trial that never subscribed can still take 30% off the first month.
+  const canSkip = neverSubscribed(a) && (a.state === "setup" || a.state === "trial" || a.state === "readonly");
+  if (fromOffer && !checkout && conversionOfferRule(a, billingEnabled())) {
+    await logEvent("offer.clicked", `Opened 30% off the first month (${offer})`, {
+      meta: { owner: a.scope === "org" && a.orgId ? a.orgId : await requireUserId(), offer },
+    });
+  }
   const subscribed =
     Boolean(a.row?.stripe_subscription_id) && a.status !== "canceled";
   const isComp = a.plan === "comp";
@@ -251,17 +262,17 @@ export default async function BillingPage({
                       : "Everything for one person. Cancel any time."}
                 </p>
                 <RenewalConsent />
-                {a.state === "trial" && leadWithOffer && (
+                {canSkip && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
-                    <span className="if-month">Get started now: 30% off your first month</span><span className="if-year">Get started now</span>
+                    <span className="if-month">{fromOffer ? "Continue with 30% off your first month" : "Get started now: 30% off your first month"}</span><span className="if-year">Get started now</span>
                   </button>
                 )}
                 <button
                   type="submit"
-                  className={a.state === "trial" && leadWithOffer ? secondary : primary}
+                  className={canSkip && leadWithOffer ? secondary : primary}
                   disabled={!billingEnabled()}
                 >
-                  {a.state === "trial" ? (leadWithOffer ? "Keep my free trial" : "Add a card") : "Subscribe"}
+                  {a.state === "trial" ? (leadWithOffer ? (fromOffer ? "Add a card at the full price" : "Keep my free trial") : "Add a card") : canSkip && leadWithOffer ? "Subscribe at the full price" : "Subscribe"}
                 </button>
                 {a.state === "trial" && !leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={secondary} disabled={!billingEnabled()}>
@@ -271,7 +282,9 @@ export default async function BillingPage({
                 <p className="if-month text-xs text-text-muted">
                   {a.state === "trial"
                     ? "Your plan renews automatically: after your free trial you're charged $9 every month until you cancel. If you skip the trial, you're charged $6.30 today for your first month, then $9 every month."
-                    : "Your plan renews automatically: you're charged $9 every month until you cancel."}{" "}
+                    : canSkip && leadWithOffer
+                      ? "Your plan renews automatically and is billed monthly. With the offer you're charged $6.30 today for your first month, then $9 every month until you cancel."
+                      : "Your plan renews automatically: you're charged $9 every month until you cancel."}{" "}
                   Cancel any time in Settings → Subscription; you keep access until the end of the month you paid for.
                 </p>
                 <p className="if-year text-xs text-text-muted">
@@ -316,9 +329,8 @@ export default async function BillingPage({
                   )}
                   {a.state === "trial" && !a.row?.stripe_subscription_id && a.endsAt && (
                     <p className="mt-1 text-sm text-text">
-                      Your free trial runs until {fmt(a.endsAt)}, no card needed. Until a card is on file, your organization can have up to{" "}
-                      {ORG_TRIAL_PEOPLE_LIMIT} people and {ORG_TRIAL_FORM_LIMIT} form responses, and backup restore and &quot;Export everything&quot; are
-                      off. Adding a card lifts these limits right away; you won&apos;t be charged before your trial ends.
+                      Your free trial runs until {fmt(a.endsAt)}, no card needed, with no limits on people or form responses.
+                      Add a card any time; you won&apos;t be charged before your trial ends.
                     </p>
                   )}
                   <p className="mt-1 text-sm text-text-muted">
@@ -335,12 +347,12 @@ export default async function BillingPage({
                   {a.state === "trial" && a.endsAt ? ` Your free trial continues until ${fmt(a.endsAt)}; you won't be charged before then.` : ""}
                 </p>
                 <RenewalConsent />
-                {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && leadWithOffer && (
+                {canSkip && leadWithOffer && (
                   <button type="submit" name="skip" value="1" className={primary} disabled={!billingEnabled()}>
-                    <span className="if-month">Get started now: 30% off your first month</span><span className="if-year">Get started now</span>
+                    <span className="if-month">{fromOffer ? "Continue with 30% off your first month" : "Get started now: 30% off your first month"}</span><span className="if-year">Get started now</span>
                   </button>
                 )}
-                <button type="submit" className={leadWithOffer && (a.state === "setup" || a.state === "trial") ? secondary : primary} disabled={!billingEnabled()}>
+                <button type="submit" className={canSkip && leadWithOffer ? secondary : primary} disabled={!billingEnabled()}>
                   {a.state === "setup" ? "Start the free trial" : a.state === "trial" && !a.row?.stripe_subscription_id ? "Add a card" : "Continue to payment"}
                 </button>
                 {(a.state === "setup" || a.state === "trial") && !a.row?.stripe_subscription_id && !leadWithOffer && (
@@ -353,7 +365,9 @@ export default async function BillingPage({
                   add or remove seats) until you cancel.
                   {a.state === "trial" || a.state === "setup"
                     ? " Nothing is charged before your free trial ends. If you skip the trial, you're charged today, with 30% off your first month."
-                    : ""} Cancel any time in Settings →
+                    : canSkip && leadWithOffer
+                      ? " With the offer you're charged today for your seats with 30% off your first month (70% of the price shown), then the full price every month."
+                      : ""} Cancel any time in Settings →
                   Subscription; you keep access until the end of the month you paid for.
                 </p>
                 <p className="if-year text-xs text-text-muted">

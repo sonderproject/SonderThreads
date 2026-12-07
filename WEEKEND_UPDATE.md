@@ -1,6 +1,6 @@
 # Weekend update (Dec 5–6, 2026): trial conversion, cancellation, cost visibility
 
-Status: **Phases 1–3 done and pushed. Waiting for the owner's go before Phase 4.**
+Status: **Phases 1–4 done and pushed (Phase 4 on Dec 7, 2026). Phase 5 waits for the owner's go.** Dec 7: Business trials have no people/form caps and Export everything is open (owner's decision).
 
 ## Phase 1 — How access works today
 
@@ -14,7 +14,7 @@ Nothing is enforced while `STRIPE_SECRET_KEY` is unset (`readonly`/`setup` becom
 | Comp / friends & family | `billing_accounts.plan/status = 'comp'` | Everything |
 | Individual trial, no card | 7 days from sign-up (`INDIVIDUAL_TRIAL_DAYS`, + owner's `trial_extra_days`) | Full use; imports capped at 25 people, restore locked (`importAllowance`, `noCardYet`) |
 | Individual trial, card added | Stripe `trialing` + subscription id → `ok` | **Full use, imports and restore unlocked** (card on file, not yet paid) |
-| Business trial, no card | 14 days from org creation (`ORG_TRIAL_DAYS`); legacy orgs 30 days | Full use; DB caps 25 people / 10 form responses, no restore, no Admin "Export everything" (`org_trial_limited()` + triggers) |
+| Business trial, no card | 14 days from org creation (`ORG_TRIAL_DAYS`); legacy orgs 30 days | Full use, no caps (Dec 7, 2026); imports and restore wait for the first payment. Was: DB caps 25 people / 10 form responses, no Admin "Export everything" (`org_trial_limited()` + triggers) |
 | Business trial, card added | Stripe `trialing` → `ok`; `org_trial_limited()` false | Everything unlocked |
 | Paid | Stripe `active` → `ok` | Everything |
 | Cancel scheduled | Still `active`, `cancel_at_period_end = true` | Full until period end (Stripe ends it; webhook `customer.subscription.deleted`) |
