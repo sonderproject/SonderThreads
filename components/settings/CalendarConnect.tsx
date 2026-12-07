@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { CalendarDays, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
+import { AppleLogo, GoogleLogo } from "@/components/settings/BrandLogos";
 import { Button } from "@/components/ui/Button";
 import { Dot } from "@/components/calendar/CalendarItems";
 import {
@@ -34,8 +35,8 @@ function ago(at: string | null): string {
   return mins < 2 ? "just now" : mins < 60 ? `${mins} min ago` : mins < 1440 ? `${Math.round(mins / 60)} hr ago` : `${Math.round(mins / 1440)} days ago`;
 }
 
-const bigButton =
-  "inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-border bg-bg px-4 text-sm font-semibold text-text hover:bg-bg-hover";
+export const bigButton =
+  "inline-flex min-h-12 w-full items-center justify-center gap-2.5 rounded-full border border-border bg-bg px-5 text-sm font-semibold text-text hover:bg-bg-hover sm:w-auto";
 
 /** Settings → Calendar: one button each for Google and Apple (Dec 5, 2026). */
 export function CalendarConnect({ state, result }: { state: CalendarConnectState; result: string | null }) {
@@ -46,21 +47,25 @@ export function CalendarConnect({ state, result }: { state: CalendarConnectState
     <section className="card space-y-4 p-4" id="connect">
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold text-text">Connect your calendars</h2>
-        <p className="text-sm text-text-muted">See your Google or Apple events next to your tasks. One tap to connect.</p>
+        <p className="text-sm text-text-muted">
+          See your {state.google && state.apple ? "Google or Apple" : state.google ? "Google" : "Apple"} events next to your tasks.
+        </p>
       </div>
       {notice && <p className={`text-sm ${notice.ok ? "text-accent" : "text-danger"}`}>{notice.text}</p>}
 
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       {state.google &&
         (google ? (
           <Connected conn={google} label="Google Calendar" />
         ) : (
           <a href="/api/calendar/google/start" className={bigButton}>
-            <CalendarDays aria-hidden className="h-4 w-4" />
+            <GoogleLogo />
             Connect Google Calendar
           </a>
         ))}
 
       {state.apple && (apple ? <Connected conn={apple} label="Apple Calendar" /> : <AppleConnect />)}
+      </div>
 
       <details className="text-sm">
         <summary className="cursor-pointer font-medium text-accent">More details</summary>
@@ -89,8 +94,8 @@ function AppleConnect() {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className={`${bigButton} w-full sm:w-auto`}>
-        <CalendarDays aria-hidden className="h-4 w-4" />
+      <button type="button" onClick={() => setOpen(true)} className={bigButton}>
+        <AppleLogo />
         Connect Apple Calendar
       </button>
     );
@@ -109,7 +114,10 @@ function AppleConnect() {
 
   return (
     <form onSubmit={connect} className="space-y-3 rounded-xl border border-border p-3">
-      <p className="text-sm font-semibold text-text">Connect Apple Calendar</p>
+      <p className="flex items-center gap-2 text-sm font-semibold text-text">
+        <AppleLogo className="h-4 w-4" />
+        Connect Apple Calendar
+      </p>
       <div className="space-y-1">
         <p className="text-sm text-text">1. Get a password for Surfdesk from Apple</p>
         <p className="text-xs text-text-muted">Open Apple&apos;s page, choose App-Specific Passwords, name it &ldquo;Surfdesk&rdquo; and copy it.</p>
@@ -174,7 +182,10 @@ function Connected({ conn, label }: { conn: CalendarConnectionView; label: strin
     <div className="space-y-3 rounded-xl border border-border p-3">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-sm font-semibold text-text">{label}</p>
+          <p className="flex items-center gap-2 text-sm font-semibold text-text">
+            {conn.provider === "google" ? <GoogleLogo className="h-4 w-4" /> : <AppleLogo className="h-4 w-4" />}
+            {label}
+          </p>
           <p className={`text-xs ${conn.lastError ? "text-urgent" : "text-text-muted"}`}>
             {conn.lastError ?? `Connected${conn.email ? ` as ${conn.email}` : ""}${conn.lastSyncedAt ? ` · updated ${ago(conn.lastSyncedAt)}` : ""}`}
           </p>

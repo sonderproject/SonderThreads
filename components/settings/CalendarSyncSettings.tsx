@@ -12,7 +12,8 @@ import {
   type LinkedCalendar,
 } from "@/lib/actions/calendar";
 import type { CalendarConnectState } from "@/lib/actions/calendar-connect";
-import { CalendarConnect } from "@/components/settings/CalendarConnect";
+import { CalendarConnect, bigButton } from "@/components/settings/CalendarConnect";
+import { AppleLogo, GoogleLogo } from "@/components/settings/BrandLogos";
 
 const COLORS = [1, 2, 3, 4] as const;
 const COLOR_NAMES = ["Teal", "Brown", "Green", "Slate"];
@@ -59,18 +60,10 @@ export function CalendarSyncSettings({
   connect: CalendarConnectState;
   result: string | null;
 }) {
-  // With the one-tap buttons available, pasting a link is the fallback (Outlook, Calendly), folded away unless already used.
-  if (!connect.google && !connect.apple) {
-    return (
-      <>
-        <LinkedCalendars linked={linked} />
-        <SubscribeToSurfdesk initialLink={myLink} />
-      </>
-    );
-  }
+  // One-tap buttons first; pasting a link (Outlook, Calendly) is always folded away unless already used (owner's decision, Dec 7, 2026).
   return (
     <>
-      <CalendarConnect state={connect} result={result} />
+      {(connect.google || connect.apple) && <CalendarConnect state={connect} result={result} />}
       <SubscribeToSurfdesk initialLink={myLink} />
       <details className="card p-4" open={linked.length > 0}>
         <summary className="cursor-pointer text-sm font-medium text-accent">Outlook or another calendar? Paste its link</summary>
@@ -107,13 +100,10 @@ function LinkedCalendars({ linked }: { linked: LinkedCalendar[] }) {
   }
 
   return (
-    <div className="card space-y-4 p-4">
-      <div>
-        <h3 className="text-base font-semibold text-text">Show your other calendars here</h3>
-        <p className="text-sm text-text-muted">
-          See your Google, Apple or Outlook events (or Calendly bookings) on your Surfdesk calendar. Paste the calendar&apos;s link below.
-        </p>
-      </div>
+    <div className="space-y-4">
+      <p className="text-sm text-text-muted">
+        See your Outlook events (or Calendly bookings) on your Surfdesk calendar. Paste the calendar&apos;s link below.
+      </p>
 
       {linked.length > 0 && (
         <ul className="divide-y divide-border-subtle rounded-xl border border-border">
@@ -282,34 +272,39 @@ function SubscribeToSurfdesk({ initialLink }: { initialLink: string }) {
   return (
     <div className="card space-y-4 p-4">
       <div>
-        <h3 className="text-base font-semibold text-text">Show Surfdesk in your other calendar</h3>
-        <p className="text-sm text-text-muted">
-          Your Surfdesk tasks appear in Google, Apple or Outlook. Only task names and times are shared, never notes. Google can take a few
-          hours to update.
-        </p>
+        <h3 className="text-base font-semibold text-text">Put your tasks in your calendar</h3>
+        <p className="text-sm text-text-muted">One tap and your Surfdesk tasks show up in Google or Apple Calendar, and stay updated.</p>
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
       {notice && <p className="text-xs text-accent">{notice}</p>}
-      <div className="flex gap-2">
-        <input value={link} readOnly onFocus={(e) => e.currentTarget.select()} className="input font-mono !text-xs" aria-label="Your private calendar link" />
-        <Button type="button" variant="ghost" onClick={copy} className="shrink-0">
-          {copied ? "Copied" : "Copy"}
-        </Button>
-      </div>
-      <div className="flex flex-wrap gap-2">
-        <a href={google} target="_blank" rel="noopener noreferrer" className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg-hover">
+      <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
+        <a href={google} target="_blank" rel="noopener noreferrer" className={bigButton}>
+          <GoogleLogo />
           Add to Google Calendar
         </a>
-        <a href={webcal} className="rounded-full border border-border px-3 py-1.5 text-sm font-medium text-text hover:bg-bg-hover">
+        <a href={webcal} className={bigButton}>
+          <AppleLogo />
           Add to Apple Calendar
         </a>
       </div>
-      <p className="text-xs text-text-muted">
-        Using Outlook? Choose Add calendar, then Subscribe from web, and paste the link. Keep this link private.{" "}
-        <button type="button" onClick={reset} disabled={pending} className="font-medium text-accent hover:underline">
-          {pending ? "Getting a new link..." : "Get a new link"}
-        </button>
-      </p>
+      <details className="text-sm">
+        <summary className="cursor-pointer font-medium text-accent">Outlook or another app? Copy your link</summary>
+        <div className="mt-2 space-y-2">
+          <div className="flex gap-2">
+            <input value={link} readOnly onFocus={(e) => e.currentTarget.select()} className="input font-mono !text-xs" aria-label="Your private calendar link" />
+            <Button type="button" variant="ghost" onClick={copy} className="shrink-0">
+              {copied ? "Copied" : "Copy"}
+            </Button>
+          </div>
+          <p className="text-xs text-text-muted">
+            In Outlook choose Add calendar, then Subscribe from web, and paste the link. Only task names and times are shared, never notes.
+            Keep this link private.{" "}
+            <button type="button" onClick={reset} disabled={pending} className="font-medium text-accent hover:underline">
+              {pending ? "Getting a new link..." : "Get a new link"}
+            </button>
+          </p>
+        </div>
+      </details>
     </div>
   );
 }
