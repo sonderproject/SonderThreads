@@ -25,7 +25,7 @@ export const dynamic = "force-dynamic";
  * from the rows it acts on rather than requireUserId().
  *
  * Timed tasks are reminded the user's chosen number of minutes before
- * (Settings → Notifications, default 10); all-day tasks (midnight in the
+ * (Settings → Notifications, default 10; 0 = off, nothing sent); all-day tasks (midnight in the
  * user's time zone) at 8am. Each task is reminded once (reminded_at), and
  * anything more than a day overdue is skipped so a first run doesn't flood
  * anyone. During a user's quiet hours nothing is sent; their reminders wait
@@ -47,6 +47,7 @@ export async function GET(request: NextRequest) {
             left join user_settings us2 on us2.user_id = u2.id
            where t2.completed = false and t2.deleted_at is null and t2.reminded_at is null
              and t2.due_at is not null and t2.due_at > now() - interval '1 day'
+             and coalesce(us2.reminder_lead_minutes, 10) <> 0
              and not ${inQuietHoursSql("u2", "us2")}
              and case
                    when (t2.due_at at time zone coalesce(u2.timezone, 'UTC'))::time = '00:00'

@@ -374,6 +374,10 @@ alter table user_settings add column if not exists stay_signed_in boolean not nu
 alter table user_settings drop constraint if exists user_settings_idle_timeout_minutes_check;
 alter table user_settings add constraint user_settings_idle_timeout_minutes_check
   check (idle_timeout_minutes in (5, 15, 30, 60, 120, 240, 480));
+-- 0 = no task reminders (push/text); the morning summary is separate.
+alter table user_settings drop constraint if exists user_settings_reminder_lead_minutes_check;
+alter table user_settings add constraint user_settings_reminder_lead_minutes_check
+  check (reminder_lead_minutes in (0, 5, 10, 30, 60));
 
 -- Front-desk kiosk: the PIN that unlocks it (scrypt hash) and the reason buttons clients see.
 alter table user_settings add column if not exists kiosk_pin_hash text;

@@ -3,7 +3,8 @@
  * server actions that validate saves; the database CHECKs in
  * lib/db/schema.ts (user_settings) enforce the same lists.
  */
-export const REMINDER_LEAD_OPTIONS = [5, 10, 30, 60] as const;
+/** Minutes before a timed task is due; 0 = don't send task reminders. */
+export const REMINDER_LEAD_OPTIONS = [5, 10, 30, 60, 0] as const;
 /** Auto-lock choices in minutes (5 min to 8 hours). Keep in sync with the CHECK in lib/db/schema.ts. */
 export const IDLE_TIMEOUT_OPTIONS = [5, 15, 30, 60, 120, 240, 480] as const;
 

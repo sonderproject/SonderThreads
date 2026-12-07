@@ -330,11 +330,11 @@ async function NotificationsSection({ q }: { q: SettingsQuery }) {
           <select name="reminder_lead_minutes" defaultValue={prefs.reminderLeadMinutes} className="input">
             {REMINDER_LEAD_OPTIONS.map((m) => (
               <option key={m} value={m}>
-                {m === 60 ? "1 hour" : `${m} minutes`} before a task is due
+                {m === 0 ? "Don't remind me about tasks" : `${m === 60 ? "1 hour" : `${m} minutes`} before a task is due`}
               </option>
             ))}
           </select>
-          <span className="block text-xs text-text-faint">Tasks without a time are reminded at 8 AM.</span>
+          <span className="block text-xs text-text-faint">Tasks without a time are reminded at 8 AM. The morning summary is set below.</span>
         </label>
 
         <div className="space-y-3 border-t border-border-subtle pt-3">

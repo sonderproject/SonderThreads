@@ -159,6 +159,7 @@ Individuals see "Meetings" and "Insights".
 
 ### Reminders and notifications
 - In-app notifications, email, and (once switched on) phone push alerts and text reminders.
+- Task reminders go out 5, 10 (default) or 30 minutes, or 1 hour, before a timed task is due, and at 8 AM for tasks without a time; Settings → Notifications can also turn task reminders off ("Don't remind me about tasks") without turning off phone alerts or the morning summary.
 - **Morning summary** (Dec 2, 2026): every morning at 8 AM (your choice of hour), a phone notification with the day at a glance: "3 appointments, 2 tasks due. First at 9:30 AM. Top task: Call the landlord." Done and Tomorrow buttons handle the top task without opening the app (Android and computers; on iPhone, tapping opens Home). On by default once phone notifications are on; sent every day, even quiet ones ("Nothing due today. Next up: Send the proposal on Monday.", Dec 5, 2026); respects quiet hours; one switch in Settings → Notifications. After signing in, a small card offers to turn phone notifications on (on iPhone it first explains Add to Home Screen, which Apple requires).
 - **Quiet hours** in your own time zone (e.g. 9 PM–7 AM): nothing pings you then.
 - Phone alerts never include message text or client details.
