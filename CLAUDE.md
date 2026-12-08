@@ -19,6 +19,7 @@
 
 ## Dashboard steps for the owner
 - When the owner has to do something in a dashboard, give a direct link to the exact page (deep link), not menu paths to click through.
+- Give the whole job at once, in order, before the owner starts: anything that must be turned on first (e.g. enabling an API) is step 1, every step has its exact link, and anything to type or paste is in a code block (owner's complaint, Dec 8, 2026: links came piecemeal and out of order). Always use the shortest path a page offers (a "Manually add"/paste box, a search filter) instead of having the owner browse or tick through a long list. Before sending, walk through each step as the owner would and fix anything that would send them back to ask.
 
 ## Skills
 - `.claude/skills/find-skills` (from vercel-labs/skills) finds skills on skills.sh. Before installing any skill it finds, read its files and tell the owner what it does; never install unreviewed (`-y`) or globally (`-g`, lost when a cloud session ends). Install reviewed skills into `.claude/skills/<name>/` in this repo and commit them, so every session has them.
