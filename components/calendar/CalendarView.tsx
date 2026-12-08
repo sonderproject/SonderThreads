@@ -13,6 +13,7 @@ import { InviteDetails } from "@/components/calendar/InviteDetails";
 import type { InviteCandidate } from "@/lib/calendar-invite-types";
 import type { calendarInviteDetail } from "@/lib/calendar-invites";
 import { Modal } from "@/components/ui/Modal";
+import { AppleLogo, GoogleLogo } from "@/components/settings/BrandLogos";
 import { setTaskCompleted } from "@/lib/actions/tasks";
 import {
   CALENDAR_VIEWS,
@@ -257,9 +258,20 @@ function Legend({ feeds }: { feeds: CalendarFeedStatus[] }) {
           {label}
         </span>
       ))}
-      <Link href="/settings/calendar" className="text-accent hover:underline">
-        {feeds.length ? "Your calendars" : "Connect Google or Apple Calendar"}
-      </Link>
+      {feeds.length ? (
+        <Link href="/settings/calendar" className="text-accent hover:underline">
+          Your calendars
+        </Link>
+      ) : (
+        <Link
+          href="/settings/calendar"
+          className="inline-flex items-center gap-2 rounded-full border border-border bg-bg px-3 py-1.5 font-semibold text-text shadow-sm hover:bg-bg-hover"
+        >
+          <GoogleLogo className="h-4 w-4" />
+          <AppleLogo className="h-4 w-4" />
+          Connect Google or Apple Calendar
+        </Link>
+      )}
     </div>
   );
 }
