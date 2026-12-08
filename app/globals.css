@@ -917,3 +917,32 @@ button[data-loading]::after {
   -webkit-backdrop-filter: saturate(180%) blur(18px);
   backdrop-filter: saturate(180%) blur(18px);
 }
+.note-prose .note-mention {
+  padding: 0 0.3em;
+  border-radius: 0.4em;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 550;
+}
+.note-prose .note-task-hint {
+  margin-left: 0.5em;
+  padding: 0.05em 0.6em;
+  border: 1px dashed var(--accent);
+  border-radius: 9999px;
+  color: var(--accent);
+  background: transparent;
+  font-size: 0.72em;
+  font-weight: 600;
+  vertical-align: 0.15em;
+  cursor: pointer;
+  user-select: none;
+  opacity: 0.85;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+}
+.note-prose .note-task-hint:hover {
+  opacity: 1;
+  background: var(--accent-soft);
+}
+.note-prose:not(.ProseMirror-focused) .note-task-hint {
+  display: none;
+}

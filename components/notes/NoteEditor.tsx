@@ -9,6 +9,7 @@ import { SearchPicker, type PickerOption } from "@/components/ui/SearchPicker";
 import { useUndo } from "@/components/ui/UndoToast";
 import { NoteText } from "@/components/notes/NoteText";
 import { PinIcon } from "@/components/notes/PinIcon";
+import { Avatar } from "@/components/ui/Avatar";
 import { ShareToTeam } from "@/components/messages/ShareToTeam";
 import { createNoteSafe, deleteNote, finishNote, restoreNote, setNotePerson, setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
 import { createTaskSafe, deleteTask } from "@/lib/actions/tasks";
@@ -17,7 +18,9 @@ import { TASK_TAG, hasTaskTag, joinTitle, splitTitle, taskTextFromLine } from "@
 import { Bold, Check, ChevronLeft, Heading2, Italic, List, ListChecks, ListOrdered, ListTodo, Mic, Trash2, X } from "lucide-react";
 import { NoteLookMenu, useNoteLook } from "./note-look";
 import { NOTE_DRAFT_KEY } from "./open-note";
-import { removeTaskTag, setNoteText, useNoteEditor } from "./rich-editor";
+import { removeTaskTag, setNoteText, useNoteEditor, type MentionMenu } from "./rich-editor";
+import { ListDragHandle } from "./ListDragHandle";
+import { suggestPerson } from "@/lib/note-smart";
 import { autoGrow } from "@/lib/auto-grow";
 import type { Note } from "@/lib/types";
 
@@ -138,6 +141,7 @@ export function NoteEditor({
 
   // The writing area: formatted as you type (components/notes/rich-editor.ts), stored as plain text.
   const [typing, setTyping] = useState(false);
+  const [mention, setMention] = useState<MentionMenu>(null);
   const editor = useNoteEditor({
     initialText: initial.body,
     autoFocus: !note,
@@ -148,7 +152,17 @@ export function NoteEditor({
       void save();
     },
     onSaveNow: () => void save(),
+    people,
+    onMentionMenu: setMention,
+    onMention: (p) => {
+      if (!latest.current.personId) void changePerson(p.id);
+    },
+    onTaskHint: () => void makeTask(),
   });
+  // "About Dana Lopez? Link": the note names someone in People and isn't linked to anyone yet.
+  const [skipSuggest, setSkipSuggest] = useState<string | null>(null);
+  const suggested = personId ? null : (suggestPerson(title, people) ?? suggestPerson(content, people));
+  const offer = suggested && suggested.id !== skipSuggest ? suggested : null;
   const active = useEditorState({
     editor,
     selector: ({ editor: e }) =>
@@ -456,6 +470,27 @@ export function NoteEditor({
               </button>
             )
           )}
+          {offer && !pickPerson && (
+            <span className="inline-flex items-center gap-0.5 rounded-full border border-border bg-accent-soft py-0.5 pl-3 pr-0.5 text-xs text-text-muted">
+              About <span className="ml-1 font-medium text-text">{offer.label}</span>?
+              <button
+                type="button"
+                onClick={() => void changePerson(offer.id)}
+                className="ml-1 rounded-full bg-accent px-2.5 py-1 font-semibold text-bg hover:bg-accent-strong"
+              >
+                Link
+              </button>
+              <button
+                type="button"
+                onClick={() => setSkipSuggest(offer.id)}
+                aria-label="Not about them"
+                title="Not about them"
+                className="flex h-6 w-6 items-center justify-center rounded-full text-text-faint hover:bg-bg-hover hover:text-text"
+              >
+                <X className="h-3 w-3" aria-hidden />
+              </button>
+            </span>
+          )}
         </div>
 
         {/* Like iPhone Notes: the date, small and centred, above the writing. */}
@@ -500,8 +535,36 @@ export function NoteEditor({
           {tools}
         </div>
 
+        {mention && (
+          <div
+            role="listbox"
+            aria-label="People"
+            className="fixed z-50 w-60 overflow-hidden rounded-2xl border border-border bg-bg-raised p-1 font-sans text-sm shadow-lg"
+            style={{
+              left: Math.max(8, Math.min((mention.rect?.left ?? 16) - 8, (typeof window === "undefined" ? 400 : window.innerWidth) - 248)),
+              top: (mention.rect?.bottom ?? 120) + 6,
+            }}
+          >
+            {mention.items.map((p, i) => (
+              <button
+                key={p.id}
+                type="button"
+                role="option"
+                aria-selected={i === mention.index}
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => mention.pick(p)}
+                className={`flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left ${i === mention.index ? "bg-accent-soft text-accent" : "text-text hover:bg-bg-hover"}`}
+              >
+                <Avatar name={p.label} id={p.id} size="xs" />
+                <span className="truncate">{p.label}</span>
+              </button>
+            ))}
+          </div>
+        )}
         {editor ? (
-          <EditorContent editor={editor} />
+          <ListDragHandle editor={editor}>
+            <EditorContent editor={editor} />
+          </ListDragHandle>
         ) : (
           // Shown for the moment before the editor starts, so the note appears at once.
           <div className="note-prose">
