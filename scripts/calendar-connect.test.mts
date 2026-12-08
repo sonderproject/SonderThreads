@@ -116,3 +116,9 @@ test("tasks to Google: only changes are sent, and done/deleted tasks are taken o
   const moved = { ...a, due_at: "2026-12-09T17:00:00Z" };
   assert.deepEqual(pushPlan([moved], pushed), { upsert: [moved], remove: [b.id] }, "moved task rewritten, finished task removed");
 });
+
+test("Google asks only for its own task calendar until event reading is switched on", async () => {
+  const { googleScopes, GOOGLE_PUSH_SCOPE, GOOGLE_READ_SCOPE } = await import("../lib/calendar-connect-core.ts");
+  assert.deepEqual(googleScopes(false), [GOOGLE_PUSH_SCOPE]);
+  assert.deepEqual(googleScopes(true), [GOOGLE_READ_SCOPE, GOOGLE_PUSH_SCOPE]);
+});

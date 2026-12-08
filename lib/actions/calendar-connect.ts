@@ -12,6 +12,7 @@ import {
   connectionsFor,
   discoverApple,
   googleCalendarConfigured,
+  googleReadsEvents,
   refreshGoogleCalendars,
   removeGoogleTaskCalendar,
   revokeGoogle,
@@ -29,7 +30,7 @@ export type CalendarConnectionView = {
   lastSyncedAt: string | null;
 };
 
-export type CalendarConnectState = { google: boolean; apple: boolean; connections: CalendarConnectionView[] };
+export type CalendarConnectState = { google: boolean; googleReads?: boolean; apple: boolean; connections: CalendarConnectionView[] };
 
 function view(c: ConnectionRow): CalendarConnectionView {
   return { provider: c.provider, email: c.account_email, calendars: c.calendars, pushOn: c.push_on, lastError: c.last_error, lastSyncedAt: c.last_synced_at };
@@ -41,7 +42,7 @@ export async function calendarConnectState(): Promise<CalendarConnectState> {
   const google = googleCalendarConfigured();
   const apple = appleCalendarConfigured();
   const connections = google || apple ? (await connectionsFor(userId)).map(view) : [];
-  return { google, apple, connections };
+  return { google, googleReads: google && googleReadsEvents(), apple, connections };
 }
 
 async function mine(userId: string, provider: Provider): Promise<ConnectionRow> {

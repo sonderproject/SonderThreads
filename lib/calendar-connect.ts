@@ -4,7 +4,9 @@ import { parseIcs, type IcsOccurrence } from "@/lib/ical";
 import { open, seal, secretBoxReady } from "@/lib/secret-box";
 import {
   APPLE_CALDAV_ROOT,
-  GOOGLE_SCOPES,
+  GOOGLE_PUSH_SCOPE,
+  GOOGLE_READ_SCOPE,
+  googleScopes,
   PUSH_CALENDAR_NAME,
   appleCalendarChoices,
   calendarDataIn,
@@ -40,6 +42,10 @@ export class CalendarConnectError extends Error {}
 
 export function googleCalendarConfigured(): boolean {
   return Boolean(process.env.GOOGLE_CALENDAR_CLIENT_ID && process.env.GOOGLE_CALENDAR_CLIENT_SECRET && secretBoxReady());
+}
+/** On once Google has approved calendar.readonly (owner sets GOOGLE_CALENDAR_READ=on); until then Google connect only adds tasks. */
+export function googleReadsEvents(): boolean {
+  return process.env.GOOGLE_CALENDAR_READ?.trim().toLowerCase() === "on";
 }
 export function appleCalendarConfigured(): boolean {
   return secretBoxReady();
@@ -81,7 +87,7 @@ export function googleAuthUrl(state: string): string {
     client_id: process.env.GOOGLE_CALENDAR_CLIENT_ID ?? "",
     redirect_uri: googleRedirectUri(),
     response_type: "code",
-    scope: GOOGLE_SCOPES.join(" "),
+    scope: googleScopes(googleReadsEvents()).join(" "),
     access_type: "offline",
     prompt: "consent",
     include_granted_scopes: "true",
@@ -121,15 +127,16 @@ export async function finishGoogleConnect(userId: string, code: string): Promise
   const t = await googleToken({ code, grant_type: "authorization_code", redirect_uri: googleRedirectUri() });
   if (!t.access_token) throw new CalendarConnectError("Google didn't connect. Please try again.");
   const granted = (t.scope ?? "").split(" ");
-  if (!granted.includes(GOOGLE_SCOPES[0])) throw new CalendarConnectError("missing-access");
+  const reads = googleReadsEvents() && granted.includes(GOOGLE_READ_SCOPE);
+  if (!granted.includes(GOOGLE_PUSH_SCOPE) || (googleReadsEvents() && !reads)) throw new CalendarConnectError("missing-access");
   const existing = await queryOne<ConnectionRow>(`select * from calendar_connections where user_id = $1 and provider = 'google'`, [userId]);
   const refresh = t.refresh_token ?? open(existing?.secret_enc);
   if (!refresh) throw new CalendarConnectError("Google didn't connect. Please try again.");
-  const list = await googleApi<CalendarList>(t.access_token, "/users/me/calendarList?maxResults=100");
-  const items = list.data?.items ?? [];
+  const list = reads ? await googleApi<CalendarList>(t.access_token, "/users/me/calendarList?maxResults=100") : null;
+  const items = list?.data?.items ?? [];
   const primary = items.find((c) => c.primary)?.id ?? null;
-  const calendars = mergeChoices(googleCalendarChoices(items, existing?.push_calendar_id ?? null), existing?.calendars ?? []);
-  const canPush = granted.includes(GOOGLE_SCOPES[1]);
+  const calendars = reads ? mergeChoices(googleCalendarChoices(items, existing?.push_calendar_id ?? null), existing?.calendars ?? []) : [];
+  const canPush = true;
   await query(
     `insert into calendar_connections (user_id, provider, account_email, secret_enc, access_token_enc, access_expires_at, calendars, push_on, last_synced_at)
      values ($1, 'google', $2, $3, $4, now() + make_interval(secs => $5), $6::jsonb, $7, now())

@@ -14,10 +14,16 @@ export type ConnectedCalendar = { id: string; name: string; color: number; selec
 
 /** At most this many calendars per connection are shown, so a page view stays quick. */
 export const MAX_SELECTED = 10;
-export const GOOGLE_SCOPES = [
-  "https://www.googleapis.com/auth/calendar.readonly",
-  "https://www.googleapis.com/auth/calendar.app.created",
-];
+export const GOOGLE_READ_SCOPE = "https://www.googleapis.com/auth/calendar.readonly";
+export const GOOGLE_PUSH_SCOPE = "https://www.googleapis.com/auth/calendar.app.created";
+/**
+ * Reading events needs calendar.readonly, which Google shows an "unverified
+ * app" warning for until it approves us. Until then (GOOGLE_CALENDAR_READ
+ * unset) we only ask for our own task calendar, which has no warning.
+ */
+export function googleScopes(readEvents: boolean): string[] {
+  return readEvents ? [GOOGLE_READ_SCOPE, GOOGLE_PUSH_SCOPE] : [GOOGLE_PUSH_SCOPE];
+}
 export const PUSH_CALENDAR_NAME = "Surfdesk";
 
 export function paletteSlot(i: number): number {

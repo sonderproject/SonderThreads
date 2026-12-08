@@ -42,21 +42,31 @@ export const bigButton =
 export function CalendarConnect({ state, result }: { state: CalendarConnectState; result: string | null }) {
   const google = state.connections.find((c) => c.provider === "google");
   const apple = state.connections.find((c) => c.provider === "apple");
-  const notice = result ? RESULTS[result] : undefined;
+  const reads = Boolean(state.googleReads);
+  const notice =
+    result === "google" && !reads
+      ? { ok: true, text: "Google Calendar is connected. Your Surfdesk tasks will show on a \u201cSurfdesk\u201d calendar there within a few minutes." }
+      : result
+        ? RESULTS[result]
+        : undefined;
+  const intro =
+    state.google && !reads
+      ? state.apple
+        ? "Put your tasks in Google Calendar, or see your Apple events next to your tasks."
+        : "Put your tasks in Google Calendar. One tap to connect."
+      : `See your ${state.google && state.apple ? "Google or Apple" : state.google ? "Google" : "Apple"} events next to your tasks.`;
   return (
     <section className="card space-y-4 p-4" id="connect">
       <div className="space-y-0.5">
         <h2 className="text-base font-semibold text-text">Connect your calendars</h2>
-        <p className="text-sm text-text-muted">
-          See your {state.google && state.apple ? "Google or Apple" : state.google ? "Google" : "Apple"} events next to your tasks.
-        </p>
+        <p className="text-sm text-text-muted">{intro}</p>
       </div>
       {notice && <p className={`text-sm ${notice.ok ? "text-accent" : "text-danger"}`}>{notice.text}</p>}
 
       <div className="flex flex-col gap-2 sm:flex-row sm:flex-wrap">
       {state.google &&
         (google ? (
-          <Connected conn={google} label="Google Calendar" />
+          <Connected conn={google} label="Google Calendar" reads={reads} />
         ) : (
           <a href="/api/calendar/google/start" className={bigButton}>
             <GoogleLogo />
@@ -159,7 +169,7 @@ function AppleConnect() {
   );
 }
 
-function Connected({ conn, label }: { conn: CalendarConnectionView; label: string }) {
+function Connected({ conn, label, reads = true }: { conn: CalendarConnectionView; label: string; reads?: boolean }) {
   const router = useRouter();
   const [error, setError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
@@ -191,7 +201,7 @@ function Connected({ conn, label }: { conn: CalendarConnectionView; label: strin
           </p>
         </div>
         <div className="flex gap-1">
-          {conn.provider === "google" && (
+          {conn.provider === "google" && reads && (
             <button type="button" onClick={() => run(() => refreshConnectedCalendars("google"))} disabled={pending} className="rounded-full px-2.5 py-1 text-xs font-medium text-accent hover:bg-bg-hover">
               Refresh list
             </button>
@@ -202,7 +212,8 @@ function Connected({ conn, label }: { conn: CalendarConnectionView; label: strin
         </div>
       </div>
       {error && <p className="text-xs text-danger">{error}</p>}
-      <fieldset className="space-y-1.5">
+      {conn.calendars.length > 0 && (
+        <fieldset className="space-y-1.5">
         <legend className="mb-1 text-xs text-text-muted">Show on my Surfdesk calendar</legend>
         {conn.calendars.map((c) => (
           <label key={c.id} className="flex items-center gap-2 text-sm text-text">
@@ -216,7 +227,8 @@ function Connected({ conn, label }: { conn: CalendarConnectionView; label: strin
             <span className="truncate">{c.name}</span>
           </label>
         ))}
-      </fieldset>
+        </fieldset>
+      )}
       {conn.provider === "google" && (
         <label className="flex items-start gap-2 text-sm text-text">
           <input type="checkbox" className="mt-1" checked={conn.pushOn} disabled={pending} onChange={(e) => run(() => setGoogleTaskSync(e.target.checked))} />
