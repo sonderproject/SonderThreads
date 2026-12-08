@@ -752,3 +752,168 @@ button[data-loading]::after {
 .interval-scope:not(:has(input[name="interval"])) .if-year { display: none; }
 .interval-opt:has(input:checked) { background: var(--accent); color: var(--bg); font-weight: 600; }
 .interval-opt:has(input:focus-visible) { box-shadow: 0 0 0 2px var(--accent); }
+
+/* Notes: the writing area, formatted as you type (components/notes/rich-editor.ts, Dec 8, 2026). */
+.note-prose {
+  min-height: 50vh;
+  padding: 0.25rem 0 3rem;
+  line-height: 1.6;
+  color: var(--fg);
+  outline: none;
+  caret-color: var(--accent);
+  word-break: break-word;
+  -webkit-font-smoothing: antialiased;
+}
+.note-prose > * + *,
+.note-prose li > * + * {
+  margin-top: 0.15em;
+}
+.note-prose p {
+  margin: 0;
+}
+.note-prose h1,
+.note-prose h2,
+.note-prose h3 {
+  margin: 0.9em 0 0.2em;
+  line-height: 1.25;
+  letter-spacing: -0.012em;
+}
+.note-prose > :first-child {
+  margin-top: 0;
+}
+.note-prose h1 {
+  font-size: 1.5em;
+  font-weight: 700;
+}
+.note-prose h2 {
+  font-size: 1.25em;
+  font-weight: 650;
+}
+.note-prose h3 {
+  font-size: 1.08em;
+  font-weight: 650;
+}
+.note-prose strong {
+  font-weight: 650;
+}
+.note-prose a {
+  color: var(--accent);
+  text-decoration: underline;
+  text-decoration-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.note-prose ul:not([data-type="taskList"]),
+.note-prose ol {
+  padding-left: 1.35em;
+  margin: 0.2em 0;
+}
+.note-prose ul:not([data-type="taskList"]) {
+  list-style: disc;
+}
+.note-prose ul:not([data-type="taskList"]) ul:not([data-type="taskList"]) {
+  list-style: circle;
+}
+.note-prose ol {
+  list-style: decimal;
+}
+.note-prose li::marker {
+  color: var(--accent);
+}
+.note-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+  margin: 0.2em 0;
+}
+.note-prose ul[data-type="taskList"] ul[data-type="taskList"] {
+  padding-left: 1.6em;
+}
+.note-prose ul[data-type="taskList"] > li {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.6em;
+}
+.note-prose ul[data-type="taskList"] > li > label {
+  flex: none;
+  display: flex;
+  align-items: center;
+  height: 1.6em;
+  cursor: pointer;
+  user-select: none;
+}
+.note-prose ul[data-type="taskList"] > li > div {
+  flex: 1;
+  min-width: 0;
+  transition: color 0.2s ease;
+}
+/* Round tick boxes like iPhone Notes: an empty ring, filled with a tick when done. */
+.note-prose ul[data-type="taskList"] > li input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  margin: 0;
+  width: 1.15em;
+  height: 1.15em;
+  border-radius: 9999px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  display: grid;
+  place-content: center;
+  transition: background-color 0.18s ease, border-color 0.18s ease, transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.note-prose ul[data-type="taskList"] > li input[type="checkbox"]:hover {
+  border-color: var(--accent);
+}
+.note-prose ul[data-type="taskList"] > li input[type="checkbox"]::after {
+  content: "";
+  width: 0.55em;
+  height: 0.55em;
+  background: var(--surface);
+  clip-path: polygon(14% 52%, 0 66%, 40% 100%, 100% 24%, 86% 10%, 40% 72%);
+  transform: scale(0);
+  transition: transform 0.18s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+.note-prose ul[data-type="taskList"] > li input[type="checkbox"]:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.06);
+}
+.note-prose ul[data-type="taskList"] > li input[type="checkbox"]:checked::after {
+  transform: scale(1);
+}
+.note-prose li[data-checked="true"] > div {
+  color: var(--color-text-faint);
+  text-decoration: line-through;
+  text-decoration-color: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+.note-prose .note-task-tag {
+  display: inline-block;
+  margin-left: 0.15em;
+  padding: 0 0.5em;
+  border-radius: 9999px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-size: 0.75em;
+  font-weight: 600;
+  line-height: 1.6;
+  vertical-align: 0.12em;
+  text-decoration: none;
+}
+.note-prose p.is-editor-empty:first-child::before {
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  color: var(--color-text-faint);
+  opacity: 0.8;
+  pointer-events: none;
+}
+.note-prose ::selection {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+.note-toolbar {
+  background: var(--glass);
+  border-color: var(--glass-line);
+  box-shadow: var(--shadow-card);
+  -webkit-backdrop-filter: saturate(180%) blur(18px);
+  backdrop-filter: saturate(180%) blur(18px);
+}

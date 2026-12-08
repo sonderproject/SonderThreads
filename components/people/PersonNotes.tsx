@@ -10,7 +10,7 @@ import { createNoteSafe } from "@/lib/actions/notes";
 import type { Note } from "@/lib/types";
 import { PROSE_INPUT } from "@/lib/input-props";
 import { autoGrow } from "@/lib/auto-grow";
-import { openFullScreenNote } from "@/components/notes/NoteEditor";
+import { openFullScreenNote } from "@/components/notes/open-note";
 import { WriteUp } from "@/components/people/WriteUp";
 
 export function PersonNotes({

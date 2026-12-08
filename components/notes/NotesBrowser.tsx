@@ -15,7 +15,7 @@ import { PROSE_INPUT, SEARCH_INPUT } from "@/lib/input-props";
 import { fuzzyFilter } from "@/lib/fuzzy";
 import { SearchPicker } from "@/components/ui/SearchPicker";
 import { autoGrow } from "@/lib/auto-grow";
-import { openFullScreenNote } from "@/components/notes/NoteEditor";
+import { openFullScreenNote } from "@/components/notes/open-note";
 
 type Filter = "all" | "person" | "standalone" | `cat:${string}`;
 

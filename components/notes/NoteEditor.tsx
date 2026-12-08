@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Dictate } from "@/components/voice/Dictate";
+import { EditorContent, useEditorState } from "@tiptap/react";
+import { useVoiceInput } from "@/components/voice/useVoiceInput";
 import { SearchPicker, type PickerOption } from "@/components/ui/SearchPicker";
 import { useUndo } from "@/components/ui/UndoToast";
 import { NoteText } from "@/components/notes/NoteText";
@@ -12,51 +13,17 @@ import { ShareToTeam } from "@/components/messages/ShareToTeam";
 import { createNoteSafe, deleteNote, finishNote, restoreNote, setNotePerson, setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
 import { createTaskSafe, deleteTask } from "@/lib/actions/tasks";
 import { extractDate, extractRecurrence } from "@/lib/ai/date";
-import { CHECK_LINE, hasTaskTag, joinTitle, lineAt, splitTitle, tagTaskLine, taskTextFromLine, toggleCheckLine } from "@/lib/note-format";
-import { Check, ChevronLeft, ListChecks, ListTodo, Trash2 } from "lucide-react";
+import { TASK_TAG, hasTaskTag, joinTitle, splitTitle, taskTextFromLine } from "@/lib/note-format";
+import { Bold, Check, ChevronLeft, Heading2, Italic, List, ListChecks, ListOrdered, ListTodo, Mic, Trash2, X } from "lucide-react";
 import { NoteLookMenu, useNoteLook } from "./note-look";
-import { PROSE_INPUT } from "@/lib/input-props";
+import { NOTE_DRAFT_KEY } from "./open-note";
+import { removeTaskTag, setNoteText, useNoteEditor } from "./rich-editor";
 import { autoGrow } from "@/lib/auto-grow";
 import type { Note } from "@/lib/types";
 
 const SAVE_DELAY_MS = 800;
-/** sessionStorage key for text carried from a quick-note box to /notes/new. */
-export const NOTE_DRAFT_KEY = "st_note_draft";
 type SaveState = "idle" | "unsaved" | "saving" | "saved" | "error";
-
-/** Wraps the selection in a marker (**bold**, _italic_), or removes it if it's already wrapped. */
-function wrapSelection(el: HTMLTextAreaElement, marker: string): { value: string; start: number; end: number } {
-  const { value, selectionStart: s, selectionEnd: e } = el;
-  const sel = value.slice(s, e);
-  const before = value.slice(s - marker.length, s);
-  const after = value.slice(e, e + marker.length);
-  if (before === marker && after === marker) {
-    return { value: value.slice(0, s - marker.length) + sel + value.slice(e + marker.length), start: s - marker.length, end: e - marker.length };
-  }
-  const text = sel || "text";
-  return { value: value.slice(0, s) + marker + text + marker + value.slice(e), start: s + marker.length, end: s + marker.length + text.length };
-}
-
-/** Toggles a line prefix ("# ", "- ", "1. ") on every line in the selection. */
-function togglePrefix(el: HTMLTextAreaElement, kind: "heading" | "bullet" | "numbered" | "check"): { value: string; start: number; end: number } {
-  const { value, selectionStart: s, selectionEnd: e } = el;
-  const lineStart = value.lastIndexOf("\n", s - 1) + 1;
-  const lineEndIdx = value.indexOf("\n", e);
-  const lineEnd = lineEndIdx === -1 ? value.length : lineEndIdx;
-  const lines = value.slice(lineStart, lineEnd).split("\n");
-  const pattern =
-    kind === "check" ? CHECK_LINE : kind === "heading" ? /^#{1,3}\s+/ : kind === "bullet" ? /^\s*[-*•]\s+(?!\[[ xX]\]\s)/ : /^\s*\d+[.)]\s+/;
-  const allHave = lines.every((l) => pattern.test(l));
-  const next = lines
-    .map((l, i) => {
-      const bare = l.replace(/^\s*[-*]\s+\[[ xX]\]\s+|^#{1,3}\s+|^\s*[-*•]\s+|^\s*\d+[.)]\s+/, "");
-      if (allHave) return bare;
-      return (kind === "heading" ? "## " : kind === "bullet" ? "- " : kind === "check" ? "- [ ] " : `${i + 1}. `) + bare;
-    })
-    .join("\n");
-  const out = value.slice(0, lineStart) + next + value.slice(lineEnd);
-  return { value: out, start: lineStart, end: lineStart + next.length };
-}
+type Format = "bold" | "italic" | "heading" | "bullet" | "numbered" | "check";
 
 /**
  * A note on its own page (redesigned Dec 3, 2026): a title line, a big writing area that saves by itself
@@ -77,7 +44,6 @@ export function NoteEditor({
 }) {
   const router = useRouter();
   const undo = useUndo();
-  const textRef = useRef<HTMLTextAreaElement>(null);
   const initial = splitTitle(note?.content ?? "");
   const [title, setTitle] = useState(initial.title);
   const [body, setBody] = useState(initial.body);
@@ -91,8 +57,6 @@ export function NoteEditor({
   const [pinned, setPinned] = useState(Boolean(note?.pinned_at));
   const [state, setState] = useState<SaveState>("idle");
   const [error, setError] = useState<string | null>(null);
-  // Like iPhone Notes, a saved note opens formatted (ticks, bold, headings); a tap on the text starts editing.
-  const [preview, setPreview] = useState(() => !!note?.content.trim());
   const [pickPerson, setPickPerson] = useState(false);
 
   // Refs so the save queue and the leave-page flush always see the latest values.
@@ -172,103 +136,97 @@ export function NoteEditor({
     };
   }, [save]);
 
+  // The writing area: formatted as you type (components/notes/rich-editor.ts), stored as plain text.
+  const [typing, setTyping] = useState(false);
+  const editor = useNoteEditor({
+    initialText: initial.body,
+    autoFocus: !note,
+    onChange: change,
+    onFocus: () => setTyping(true),
+    onBlur: () => {
+      setTyping(false);
+      void save();
+    },
+    onSaveNow: () => void save(),
+  });
+  const active = useEditorState({
+    editor,
+    selector: ({ editor: e }) =>
+      e
+        ? {
+            bold: e.isActive("bold"),
+            italic: e.isActive("italic"),
+            heading: e.isActive("heading"),
+            bullet: e.isActive("bulletList"),
+            numbered: e.isActive("orderedList"),
+            check: e.isActive("taskList"),
+          }
+        : null,
+  });
+
   // "Open full screen" from a quick-note box carries what was already typed.
   useEffect(() => {
-    if (note) return;
+    if (note || !editor) return;
     try {
       const draft = sessionStorage.getItem(NOTE_DRAFT_KEY);
       sessionStorage.removeItem(NOTE_DRAFT_KEY);
-      if (draft) change(draft);
+      if (draft) {
+        setNoteText(editor, draft);
+        change(draft);
+        editor.commands.focus("end");
+      }
     } catch {}
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [editor]);
 
-  useLayoutEffect(() => {
-    if (!preview) autoGrow(textRef.current, Infinity);
-  }, [body, preview]);
-
-  // Cursor position to restore right after a formatting change renders (before the next keystroke).
-  const pendingSelection = useRef<{ start: number; end: number } | null>(null);
-  useLayoutEffect(() => {
-    const sel = pendingSelection.current;
-    const el = textRef.current;
-    if (!sel || !el) return;
-    pendingSelection.current = null;
-    el.focus();
-    el.setSelectionRange(sel.start, sel.end);
-  });
-
-  function apply(edit: { value: string; start: number; end: number }) {
-    pendingSelection.current = { start: edit.start, end: edit.end };
-    change(edit.value);
+  function format(kind: Format) {
+    if (!editor) return;
+    const c = editor.chain().focus();
+    if (kind === "bold") c.toggleBold();
+    else if (kind === "italic") c.toggleItalic();
+    else if (kind === "heading") c.toggleHeading({ level: 2 });
+    else if (kind === "bullet") c.toggleBulletList();
+    else if (kind === "numbered") c.toggleOrderedList();
+    else c.toggleTaskList();
+    c.run();
   }
 
-  function format(kind: "bold" | "italic" | "heading" | "bullet" | "numbered" | "check") {
-    const el = textRef.current;
-    if (!el) return;
-    if (preview) setPreview(false);
-    apply(kind === "bold" ? wrapSelection(el, "**") : kind === "italic" ? wrapSelection(el, "_") : togglePrefix(el, kind));
+  // Dictation goes in where the cursor is, and is rewritten in place as the words firm up.
+  const spoken = useRef<{ from: number; len: number } | null>(null);
+  function putSpoken(text: string) {
+    const at = spoken.current;
+    if (!editor || !at || !text) return;
+    const before = editor.state.doc.textBetween(Math.max(0, at.from - 1), at.from);
+    const words = (before && !/\s/.test(before) ? " " : "") + text;
+    const to = Math.min(at.from + at.len, editor.state.doc.content.size);
+    editor.view.dispatch(editor.state.tr.insertText(words, at.from, to));
+    at.len = words.length;
   }
-
-  // Enter in a list continues it; Enter on an empty list item ends the list.
-  function onKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
-    const el = e.currentTarget;
-    const mod = e.metaKey || e.ctrlKey;
-    if (mod && e.key.toLowerCase() === "b") return e.preventDefault(), format("bold");
-    if (mod && e.key.toLowerCase() === "i") return e.preventDefault(), format("italic");
-    if (mod && e.key === "Enter") return e.preventDefault(), void save();
-    if (e.key !== "Enter" || e.shiftKey || el.selectionStart !== el.selectionEnd) return;
-    const { value, selectionStart: pos } = el;
-    const lineStart = value.lastIndexOf("\n", pos - 1) + 1;
-    const line = value.slice(lineStart, pos);
-    const check = line.match(/^(\s*)[-*]\s+\[[ xX]\]\s+/);
-    if (check) {
-      e.preventDefault();
-      if (line.trim() === check[0].trim()) return apply({ value: value.slice(0, lineStart) + value.slice(pos), start: lineStart, end: lineStart });
-      const next = `${check[1]}- [ ] `;
-      const at = pos + 1 + next.length;
-      return apply({ value: `${value.slice(0, pos)}\n${next}${value.slice(pos)}`, start: at, end: at });
-    }
-    const bullet = line.match(/^(\s*[-*•]\s+)/);
-    const num = line.match(/^(\s*)(\d+)([.)]\s+)/);
-    const prefix = bullet ? bullet[1] : num ? `${num[1]}${Number(num[2]) + 1}${num[3]}` : null;
-    if (!prefix) return;
-    e.preventDefault();
-    const own = bullet ? bullet[1] : num![0];
-    if (line.trim() === own.trim()) {
-      apply({ value: value.slice(0, lineStart) + value.slice(pos), start: lineStart, end: lineStart });
-    } else {
-      const at = pos + 1 + prefix.length;
-      apply({ value: `${value.slice(0, pos)}\n${prefix}${value.slice(pos)}`, start: at, end: at });
-    }
-  }
-
-  /** Typing "[ ] " (or "[] ") at the start of a line makes it a checklist item. */
-  function typed(next: string, cursor: number) {
-    const fixed = next.replace(/^(\s*)\[ ?\] /gm, "$1- [ ] ");
-    if (fixed !== next) pendingSelection.current = { start: cursor + fixed.length - next.length, end: cursor + fixed.length - next.length };
-    change(fixed);
-  }
-
-  /** Preview: tick a checklist box (line number within the body). */
-  function toggleLine(line: number) {
-    change(toggleCheckLine(bodyRef.current, line));
+  const voice = useVoiceInput({ onPartial: putSpoken, onFinal: putSpoken, onError: setError });
+  const listening = voice.state === "listening";
+  function dictate() {
+    if (!editor) return;
+    setError(null);
+    if (listening) return voice.stop();
+    editor.commands.focus();
+    spoken.current = { from: editor.state.selection.to, len: 0 };
+    voice.start();
   }
 
   // "Make task": the line the cursor is on (or the selected text) becomes a task, dated if it says when.
   const [taskBusy, setTaskBusy] = useState(false);
   async function makeTask() {
-    const el = textRef.current;
-    if (preview || !el) return setError("Tap a line in the note first, then Make task.");
-    const text = bodyRef.current;
-    const { selectionStart: s, selectionEnd: e } = el;
-    const line = lineAt(text, s);
-    const raw = s !== e ? text.slice(s, e) : line.text;
-    if (s === e && hasTaskTag(line.text)) return setError("That line is already a task.");
-    const words = taskTextFromLine(raw);
-    if (!words) return setError("Put the cursor on a line with words, then Make task.");
+    if (!editor) return;
+    const { from, to, empty, $to } = editor.state.selection;
+    const line = $to.parent.isTextblock ? $to.parent.textContent : "";
+    if (empty && hasTaskTag(line)) return setError("That line is already a task.");
+    const words = taskTextFromLine(empty ? line : editor.state.doc.textBetween(from, to, " "));
+    if (!words) return setError("Tap a line with words on it, then Make task.");
     setError(null);
     setTaskBusy(true);
+    // Tag the line at once (it shows as a small pill), and take the tag off again if the task isn't made.
+    const tagged = line.trimEnd();
+    editor.view.dispatch(editor.state.tr.insertText(TASK_TAG, $to.end()));
     try {
       if (!latest.current.noteId) await save();
       const tz = new Date().getTimezoneOffset();
@@ -282,13 +240,14 @@ export function NoteEditor({
         recurrence: rec.recurrence,
         sourceNoteId: latest.current.noteId,
       });
-      if (!r.ok) return setError(r.error);
-      const lineStart = s !== e ? lineAt(text, e).start : line.start;
-      change(tagTaskLine(bodyRef.current, lineStart));
+      if (!r.ok) {
+        removeTaskTag(editor, tagged);
+        return setError(r.error);
+      }
       const due = when.date ? ` for ${new Date(when.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" })}` : "";
       undo.show(`Task added${due}`, async () => {
         await deleteTask(r.data.id);
-        change(tagTaskLine(bodyRef.current, lineStart, true));
+        removeTaskTag(editor, tagged);
       });
     } finally {
       setTaskBusy(false);
@@ -296,7 +255,6 @@ export function NoteEditor({
   }
 
   // Phones: while typing, the formatting bar sits just above the on-screen keyboard (thumb reach).
-  const [typing, setTyping] = useState(false);
   const [keyboard, setKeyboard] = useState(0);
   useEffect(() => {
     const vv = window.visualViewport;
@@ -357,39 +315,47 @@ export function NoteEditor({
   const created = note ? new Date(note.created_at) : null;
   const status = state === "saving" || state === "unsaved" ? "Saving…" : state === "saved" ? "Saved" : state === "error" ? "Not saved" : "";
 
+  const btn = (on: boolean | undefined) =>
+    `flex h-9 min-w-9 shrink-0 items-center max-sm:min-w-8 max-sm:px-1.5 justify-center rounded-full px-2 transition-colors ${
+      on ? "bg-accent-soft text-accent" : "text-text-muted hover:bg-bg-hover hover:text-text"
+    }`;
   const tools = (
     <>
       <NoteLookMenu look={look} up={barOnKeyboard} />
       {(
         [
-          ["bold", "B", "Bold (Ctrl/⌘+B)", "font-bold"],
-          ["italic", "I", "Italic (Ctrl/⌘+I)", "italic"],
-          ["heading", "H", "Heading", "font-semibold"],
-          ["bullet", "•", "Bullet list", ""],
-          ["numbered", "1.", "Numbered list", "text-xs"],
+          ["bold", Bold, "Bold (Ctrl/⌘+B)"],
+          ["italic", Italic, "Italic (Ctrl/⌘+I)"],
+          ["heading", Heading2, "Heading (or type ## )"],
+          ["bullet", List, "Bullet list (or type - )"],
+          ["numbered", ListOrdered, "Numbered list (or type 1. )"],
+          ["check", ListChecks, "Checklist (or type [ ] )"],
         ] as const
-      ).map(([kind, label, tip, cls]) => (
+      ).map(([kind, Icon, tip]) => (
         <button
           key={kind}
           type="button"
           title={tip}
           aria-label={tip}
+          aria-pressed={Boolean(active?.[kind])}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => format(kind)}
-          className={`flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 text-sm text-text-muted hover:bg-bg-hover hover:text-text ${cls}`}
+          className={btn(active?.[kind])}
         >
-          {label}
+          <Icon className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />
         </button>
       ))}
       <button
         type="button"
-        title="Checklist (or type [ ] at the start of a line)"
-        aria-label="Checklist"
+        title={listening ? "Stop dictation" : "Dictate"}
+        aria-label={listening ? "Stop dictation" : "Dictate"}
+        aria-pressed={listening}
         onMouseDown={(e) => e.preventDefault()}
-        onClick={() => format("check")}
-        className="flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full px-2 text-text-muted hover:bg-bg-hover hover:text-text"
+        onClick={dictate}
+        disabled={voice.state === "transcribing"}
+        className={`${btn(false)} disabled:opacity-50 ${listening ? "!bg-accent !text-bg animate-pulse" : ""}`}
       >
-        <ListChecks className="h-4 w-4" aria-hidden />
+        <Mic className="h-[18px] w-[18px]" strokeWidth={2.2} aria-hidden />
       </button>
       <span className="mx-1 h-5 w-px shrink-0 bg-border" aria-hidden />
       <button
@@ -398,19 +364,10 @@ export function NoteEditor({
         onMouseDown={(e) => e.preventDefault()}
         onClick={() => void makeTask()}
         disabled={taskBusy}
-        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-accent hover:bg-bg-hover disabled:opacity-60"
+        className="flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-accent transition-colors hover:bg-accent-soft disabled:opacity-60"
       >
         <ListTodo className="h-4 w-4" aria-hidden />
-        {taskBusy ? "Adding…" : "Make task"}
-      </button>
-      <button
-        type="button"
-        onMouseDown={(e) => e.preventDefault()}
-        onClick={() => setPreview((p) => !p)}
-        aria-pressed={preview}
-        className={`ml-auto shrink-0 rounded-full px-3 py-1.5 text-xs font-medium ${preview ? "bg-accent text-bg" : "text-text-muted hover:bg-bg-hover hover:text-text"}`}
-      >
-        {preview ? "Edit" : "Preview"}
+        {taskBusy ? "Adding…" : <><span className="max-sm:hidden">Make task</span><span className="sm:hidden">Task</span></>}
       </button>
     </>
   );
@@ -458,7 +415,7 @@ export function NoteEditor({
           <button
             type="button"
             onMouseDown={(e) => e.preventDefault()}
-            onClick={() => textRef.current?.blur()}
+            onClick={() => editor?.commands.blur()}
             className="rounded-full px-3 py-1.5 text-[15px] font-semibold text-accent hover:bg-bg-hover sm:hidden"
           >
             Done
@@ -481,7 +438,7 @@ export function NoteEditor({
                 title="Remove person"
                 className="flex h-7 w-7 items-center justify-center rounded-full text-text-muted hover:bg-bg-hover hover:text-text"
               >
-                ✕
+                <X className="h-3.5 w-3.5" aria-hidden />
               </button>
             </span>
           ) : (
@@ -517,7 +474,7 @@ export function NoteEditor({
           onKeyDown={(e) => {
             if (e.key === "Enter") {
               e.preventDefault();
-              textRef.current?.focus();
+              editor?.commands.focus("start");
             }
           }}
           placeholder="Title"
@@ -535,62 +492,24 @@ export function NoteEditor({
           aria-label="Formatting"
           className={
             barOnKeyboard
-              ? "fixed inset-x-0 z-40 flex font-sans text-[16px] items-center gap-0.5 overflow-x-auto border-t border-border bg-bg-raised px-2 py-1 shadow-lg [scrollbar-width:none]"
-              : "sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 -mx-2 flex font-sans text-[16px] items-center gap-0.5 overflow-x-auto rounded-full border border-border bg-bg-raised p-1 shadow-sm [scrollbar-width:none]"
+              ? "note-toolbar fixed inset-x-0 z-40 flex items-center gap-0.5 overflow-x-auto border-t px-2 py-1 font-sans text-[16px] [scrollbar-width:none]"
+              : "note-toolbar sticky top-[calc(env(safe-area-inset-top)+4.25rem)] z-10 -mx-2 flex items-center gap-0.5 overflow-x-auto rounded-full border p-1 font-sans text-[16px] [scrollbar-width:none]"
           }
           style={barOnKeyboard ? { bottom: keyboard } : undefined}
         >
           {tools}
         </div>
 
-        {preview ? (
-          <div
-            className="min-h-[50vh] cursor-text py-1"
-            onClick={(e) => {
-              if ((e.target as HTMLElement).closest("button, a, [role=checkbox]")) return;
-              setPreview(false);
-              requestAnimationFrame(() => textRef.current?.focus());
-            }}
-          >
-            {content.trim() ? (
-              <>
-                {title.trim() && <p className="sr-only">{title}</p>}
-                <NoteText content={body} collapse={false} onToggle={toggleLine} className="!text-[1em] leading-[1.55]" />
-              </>
-            ) : (
-              <p className="text-text-faint">Nothing written yet.</p>
-            )}
-          </div>
+        {editor ? (
+          <EditorContent editor={editor} />
         ) : (
-          <Dictate value={body} onChange={change}>
-            <textarea
-              {...PROSE_INPUT}
-              ref={textRef}
-              autoFocus={!note}
-              value={body}
-              onChange={(e) => typed(e.target.value, e.target.selectionStart)}
-              onFocus={() => setTyping(true)}
-              onBlur={() => {
-                setTyping(false);
-                void save();
-              }}
-              onKeyDown={onKeyDown}
-              placeholder="Start writing… Type [ ] for a checklist."
-              aria-label="Note"
-              className="block min-h-[50vh] w-full resize-none border-0 bg-transparent px-0 py-1 text-[1em] leading-[1.55] text-text outline-none placeholder:text-text-faint focus:ring-0"
-            />
-          </Dictate>
+          // Shown for the moment before the editor starts, so the note appears at once.
+          <div className="note-prose">
+            {body.trim() ? <NoteText content={body} collapse={false} className="!text-[1em] leading-[1.6]" /> : null}
+          </div>
         )}
         </div>
       </div>
     </div>
   );
-}
-
-/** Opens a new note on its own page, carrying over anything already typed. */
-export function openFullScreenNote(router: { push: (href: string) => void }, text: string, personId?: string | null) {
-  try {
-    if (text.trim()) sessionStorage.setItem(NOTE_DRAFT_KEY, text);
-  } catch {}
-  router.push(personId ? `/notes/new?person=${personId}` : "/notes/new");
 }
