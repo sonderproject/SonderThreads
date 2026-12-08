@@ -14,22 +14,22 @@ import { logout } from "@/app/login/actions";
 import { OPEN_SEARCH_EVENT } from "@/components/search/SearchPalette";
 import { OPEN_COMMAND_EVENT, type OpenCommandDetail } from "@/components/command/Directory";
 import { VoiceCapture } from "@/components/voice/VoiceCapture";
-import { CalendarIcon, HomeIcon, PeopleIcon, TasksIcon } from "@/components/ui/icons";
+import { HomeIcon, PeopleIcon, TasksIcon } from "@/components/ui/icons";
+import { LayoutGrid } from "lucide-react";
 import type { Person } from "@/lib/types";
 import { NavIcon } from "@/components/nav/nav-icons";
 
-/** Phone tab bar (Dec 1, 2026): two tabs, the voice circle in the middle, two tabs. "More" is in the top bar. */
+/**
+ * Phone tab bar (Dec 1, 2026; Menu moved here Dec 8, 2026, owner's decision): Home, Tasks, the voice
+ * circle, People and Menu, all in thumb reach. Menu opens a sheet of big tiles, Calendar first.
+ */
 const LEFT = [
   { href: "/", label: "Home", Icon: HomeIcon },
   { href: "/tasks", label: "Tasks", Icon: TasksIcon },
 ];
-const RIGHT = [
-  { href: "/calendar", label: "Calendar", Icon: CalendarIcon },
-  { href: "/people", label: "People", Icon: PeopleIcon },
-];
-const ON_BAR = ["/", "/tasks", "/calendar", "/people"];
+const ON_BAR = ["/", "/tasks", "/people"];
 
-/** The top bar's menu button on phones opens the "More" sheet. */
+/** Opens the Menu sheet (the tab bar's Menu button, and anything else that wants it). */
 export const OPEN_MORE_EVENT = "sonderthreads:open-more";
 
 
@@ -68,13 +68,16 @@ export function MobileNav({
   const pathname = usePathname();
   const [sheet, setSheet] = useState<"command" | "more" | null>(null);
   const [commandOpts, setCommandOpts] = useState<OpenCommandDetail & { key: number }>({ key: 0 });
-  // Everything not on the bottom bar (Home, Tasks, Calendar, People), from the same model as the top bar.
+  // Everything not on the bottom bar (Home, Tasks, People), from the same model as the top bar.
   const nav = navModel({ business, showImpact, showTeam, messageCount, referralCount, showOwner, tools, terms: { checkIns: terms.checkIns, impact: terms.impact } });
   const moreLinks = [...nav.primary, ...nav.menu.items]
     .filter((l) => !ON_BAR.includes(l.href))
-    .map((l) => ({ href: l.href, label: l.badge ? `${l.label} (${l.badge > 99 ? "99+" : l.badge})` : l.label }))
-    .concat({ href: "/settings", label: "Settings" });
+    .map((l) => ({ href: l.href, label: l.label, badge: l.badge ?? 0 }))
+    .concat({ href: "/settings", label: "Settings", badge: 0 });
   const moreActive = moreLinks.some((l) => isActive(pathname, l.href));
+  const moreBadge = moreLinks.reduce((n, l) => n + l.badge, 0);
+  const tab = (on: boolean) =>
+    `flex h-16 flex-col items-center justify-center gap-1 tabular-nums text-xs ${on ? "font-semibold text-accent" : "text-text-muted"}`;
 
   function openCommand(opts: OpenCommandDetail = {}) {
     setCommandOpts({ ...opts, key: Date.now() });
@@ -129,32 +132,27 @@ export function MobileNav({
       >
         <div className="grid grid-cols-5">
           {LEFT.map(({ href, label, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={`flex h-16 flex-col items-center justify-center gap-0.5 tabular-nums text-[11px] ${
-                  isActive(pathname, href) ? "font-medium text-accent" : "text-text-muted"
-                }`}
-                aria-current={isActive(pathname, href) ? "page" : undefined}
-              >
-                <Icon />
-                {label}
-              </Link>
+            <Link key={href} href={href} className={tab(isActive(pathname, href))} aria-current={isActive(pathname, href) ? "page" : undefined}>
+              <Icon />
+              {label}
+            </Link>
           ))}
           <VoiceCapture />
-          {RIGHT.map(({ href, label, Icon }) => (
-              <Link
-                key={href}
-                href={href}
-                className={`flex h-16 flex-col items-center justify-center gap-0.5 tabular-nums text-[11px] ${
-                  isActive(pathname, href) ? "font-medium text-accent" : "text-text-muted"
-                }`}
-                aria-current={isActive(pathname, href) ? "page" : undefined}
-              >
-                <Icon />
-                {label}
-              </Link>
-          ))}
+          <Link href="/people" className={tab(isActive(pathname, "/people"))} aria-current={isActive(pathname, "/people") ? "page" : undefined}>
+            <PeopleIcon />
+            People
+          </Link>
+          <button type="button" onClick={() => setSheet("more")} className={tab(moreActive || sheet === "more")} aria-haspopup="dialog">
+            <span className="relative">
+              <LayoutGrid className="h-6 w-6" strokeWidth={1.6} aria-hidden />
+              {moreBadge > 0 && (
+                <span className="absolute -right-2 -top-1 min-w-4 rounded-full bg-accent px-1 text-center text-[10px] font-semibold leading-4 text-bg">
+                  {moreBadge > 99 ? "99+" : moreBadge}
+                </span>
+              )}
+            </span>
+            Menu
+          </button>
         </div>
       </nav>
 
@@ -173,24 +171,45 @@ export function MobileNav({
         </p>
       </Modal>
 
-      <Modal open={sheet === "more"} onClose={() => setSheet(null)} title="More">
-        <div className="divide-y divide-border-subtle card">
+      <Modal open={sheet === "more"} onClose={() => setSheet(null)} title="Menu">
+        <div className="grid grid-cols-3 gap-2.5">
+          {moreLinks.map((l) => {
+            const on = isActive(pathname, l.href);
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={on ? "page" : undefined}
+                className={`relative flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border px-2 text-center text-sm font-medium transition-transform active:scale-95 ${
+                  on ? "border-accent bg-accent-soft text-accent" : "border-border bg-bg text-text"
+                }`}
+              >
+                <span className={`flex h-11 w-11 items-center justify-center rounded-xl ${on ? "bg-bg-raised" : "bg-accent-soft"} text-accent`}>
+                  <NavIcon href={l.href} className="h-6 w-6" />
+                </span>
+                <span className="leading-tight">{l.label}</span>
+                {l.badge > 0 && (
+                  <span className="absolute right-2 top-2 min-w-5 rounded-full bg-accent px-1.5 text-center text-[11px] font-semibold leading-5 text-bg">
+                    {l.badge > 99 ? "99+" : l.badge}
+                  </span>
+                )}
+              </Link>
+            );
+          })}
           <button
             onClick={() => {
               setSheet(null);
               window.dispatchEvent(new Event(OPEN_SEARCH_EVENT));
             }}
-            className="flex h-12 w-full items-center gap-3 px-4 text-left text-base text-text"
+            className="flex min-h-[92px] flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-bg px-2 text-sm font-medium text-text transition-transform active:scale-95"
           >
-            <NavIcon href="/search" className="h-5 w-5 text-text-muted" />
+            <span className="flex h-11 w-11 items-center justify-center rounded-xl bg-accent-soft text-accent">
+              <NavIcon href="/search" className="h-6 w-6" />
+            </span>
             Search
           </button>
-          {moreLinks.map((l) => (
-            <Link key={l.href} href={l.href} className="flex h-12 items-center gap-3 px-4 text-base text-text">
-              <NavIcon href={l.href} className="h-5 w-5 text-text-muted" />
-              {l.label}
-            </Link>
-          ))}
+        </div>
+        <div className="mt-4 divide-y divide-border-subtle card">
           {canExport && (
             <a href="/api/export" className="flex h-12 items-center px-4 text-base text-text">
               Download backup

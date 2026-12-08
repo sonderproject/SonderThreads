@@ -6,8 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { ThemeToggle } from "@/components/nav/ThemeToggle";
 import { logout } from "@/app/login/actions";
-import { MobileNav, OPEN_MORE_EVENT } from "@/components/nav/MobileNav";
-import { Menu } from "lucide-react";
+import { MobileNav } from "@/components/nav/MobileNav";
 import { WakeOnReturn } from "@/components/nav/WakeOnReturn";
 import { IdleSignOut } from "@/components/nav/IdleSignOut";
 import { UndoProvider } from "@/components/ui/UndoToast";
@@ -138,15 +137,6 @@ export function AppShell({
                     </button>
                   </form>
                 </div>
-                <button
-                  type="button"
-                  onClick={() => window.dispatchEvent(new Event(OPEN_MORE_EVENT))}
-                  aria-label="Menu"
-                  title="Menu"
-                  className="rounded-full p-2 text-text-muted transition-colors hover:bg-bg-hover hover:text-text sm:hidden"
-                >
-                  <Menu className="h-5 w-5" strokeWidth={1.5} aria-hidden />
-                </button>
                 {messageCount !== null && (
                   <Link
                     href="/messages"
