@@ -1,6 +1,6 @@
 # Surfdesk — Product Reference
 
-*What Surfdesk is, everything it does, how it's protected, and what's next. Written from the code as of Nov 29, 2026, not from marketing copy. Keep it current: when a feature ships or changes, update the section it belongs to.*
+*What Surfdesk is, everything it does, how it's protected, and what's next. Written from the code as of Dec 9, 2026, not from marketing copy. Keep it current: when a feature ships or changes, update the section it belongs to.*
 
 ---
 
@@ -109,7 +109,8 @@ Individuals see "Meetings" and "Insights".
 ### Notes
 - Free-text notes, either standalone or about a person, with categories. Grouped by Today, Yesterday, This week and earlier.
 - **Pin** important notes to the top; open any note full screen for longer writing.
-- **Note page** (`/notes/new`, "+ New note" on Notes; redesigned Dec 3, 2026): a title line, formatting bar (bold, italic, heading, lists, **checklists**: type `[ ]` or tap the button; boxes tick on the note cards and in the note), and **Make task**: the line the cursor is on becomes a task for the note's person, dated if it says when ("call Sam Friday"), tagged "→ task" with Undo. On phones the bar sits above the keyboard while typing. Stored as plain text (`# Title`, `- [ ]`, `lib/note-format.ts`), so exports and backups are unchanged. Test: `scripts/note-format.test.mts`. Looks like iPhone Notes (Dec 3, 2026): formatted as you type since Dec 8, 2026 (no `**` or `- [ ]` marks on screen; type `- `, `1. `, `[ ] `, `## ` for lists, checklists, headings; pasted lists come in formatted; the toolbar mic dictates at the cursor; "→ task" shows as a pill; still stored as plain text via `lib/note-rich.ts`); it offers "About Dana? Link" when the note names someone in People, @ tags a person, ticked items move below the open ones, a "Task?" hint appears on to-do lines, and list items drag to reorder; bold title that wraps; centred date; "+ Add a person" chip; "Done" on phones while typing. **Aa** picks the typeface (Sans: the system face on Apple devices, Inter elsewhere; Serif: Newsreader; Mono: JetBrains Mono, all free OFL fonts, self-hosted) and text size (15–26px, default 17), saved per device (`components/notes/note-look.tsx`).
+- **Note page** (`/notes/new`, "+ New note" on Notes): edits like iPhone Notes, formatted as you type (Dec 8, 2026; Tiptap editor, `components/notes/rich-editor.ts`). No `**` or `- [ ]` marks on screen: typing `- `, `1. `, `[ ] ` or `## ` makes a list, checklist or heading; round tick boxes; pasted lists come in formatted. Toolbar (sits above the keyboard on phones): bold, italic, heading, lists, checklist, a mic that dictates at the cursor, and **Make task** (the line the cursor is on becomes a task for the note's person, dated if it says when, "call Sam Friday"; shown as a small "→ task" pill, with Undo). Smart touches, no AI and nothing sent anywhere (`lib/note-smart.ts`): "About Dana Lopez? Link" when the note names exactly one person in People (never guesses); typing @ lists people and tags one (links the note if it has no person); ticked checklist items move below the open ones; a "Task?" hint on the line you're on when it reads like a to-do; list items drag to reorder. Bold title that wraps, centred date, "+ Add a person" chip, "Done" on phones. **Aa** picks the typeface (Sans, Serif: Newsreader, Mono: JetBrains Mono; free OFL fonts, self-hosted) and text size (15–26px, default 17), saved per device. Still stored as plain text (`lib/note-rich.ts` converts both ways), so exports, backups, search and note reading are unchanged. Tests: `scripts/note-rich.test.mts`, `scripts/note-smart.test.mts`.
+- **On phones** (Dec 9, 2026): swipe a note card right to pin or unpin, left to delete (with Undo).
 - Notes about a person feed an **AI summary** on their profile (short summary plus current status and next step), regenerated in the background.
 - Text boxes grow as you type.
 - **Spell check and autocorrect** (Settings → Account → Typing). Spell check (on by default) underlines misspellings in every text box. Autocorrect (off by default) fixes about 200 common typos as you type ("teh" → "the", "dont" → "don't"); Backspace right after a fix undoes it. Names, emails, links and numbers are never changed.
@@ -121,16 +122,16 @@ Individuals see "Meetings" and "Insights".
 
 ### Calendar
 - Month view of tasks, birthdays and appointments.
-- **Connect Google or Apple Calendar with one button** (Dec 5, 2026; Settings → Calendar, also linked from the Calendar page): Google signs in through Google's own screen; Apple takes the Apple ID email and an app-specific password (with a link to Apple's page). Ticked calendars' events show alongside Surfdesk items, read live and never saved. With Google, dated open tasks also go on a separate "Surfdesk" calendar in Google, updated every 5 minutes (titles and times only; completed or deleted tasks are taken off). Disconnect removes our access and that calendar. Tokens and passwords are stored encrypted and never sent to the browser. Off until the Google keys and `CALENDAR_TOKEN_KEY` are set in Vercel. Code: `lib/calendar-connect.ts`, `lib/calendar-connect-core.ts`, `lib/actions/calendar-connect.ts`, `components/settings/CalendarConnect.tsx`; tests `scripts/calendar-connect.test.mts`, `scripts/db-tests/calendar-connect.test.ts`.
+- **Connect Google or Apple Calendar with one button** (Dec 5, 2026; Settings → Calendar, also linked from the Calendar page): Google signs in through Google's own screen; Apple takes the Apple ID email and an app-specific password (with a link to Apple's page). Live since Dec 8, 2026. Ticked calendars' events show alongside Surfdesk items, read live and never saved (Apple now; Google once Google approves event reading: until then Connect Google only asks to put tasks in Google, so there's no "unverified app" warning, and `GOOGLE_CALENDAR_READ=on` turns reading on). With Google, dated open tasks also go on a separate "Surfdesk" calendar in Google, updated every 5 minutes (titles and times only; completed or deleted tasks are taken off). Disconnect removes our access and that calendar. Tokens and passwords are stored encrypted and never sent to the browser. Code: `lib/calendar-connect.ts`, `lib/calendar-connect-core.ts`, `lib/actions/calendar-connect.ts`, `components/settings/CalendarConnect.tsx`; tests `scripts/calendar-connect.test.mts`, `scripts/db-tests/calendar-connect.test.ts`.
 - **Link outside calendars** (Outlook, Calendly, Cal.com, or anything else) by private .ics link; folded under "Paste its link" once the buttons are on.
 - **Subscribe to Surfdesk from your phone's calendar**: one tap on "Add to Google Calendar" or "Add to Apple Calendar" (logo buttons) puts your tasks there through a private feed link; the copyable link is folded under "Outlook or another app?".
-- **Connect Google or Apple Calendar** (Settings → Calendar): logo buttons; Google by sign-in (puts tasks in a "Surfdesk" calendar in Google; showing Google events in Surfdesk waits for Google's review, `GOOGLE_CALENDAR_READ`), Apple with a guided app-specific password. Pasting another calendar's link (Outlook, Calendly) is folded away.
 - **Calendar invitations**: choose teammates and people with email in Calendar, or type “Invite @Ana, Jordan to Project planning tomorrow at 3 pm” in the Command Box to open a draft. Organizers can edit or cancel an invitation and see RSVP status. Teammates can Accept, Maybe or Decline in Calendar or Notifications. Accepted and organized invitations block booking and display as Busy in Team Calendar.
 - **Guest invitations**: each emailed invitation has its own private RSVP link, a calendar attachment, and a “Sign up with Surfdesk” link. The RSVP page shows both the guest’s local time and the organizer’s time zone. A signed-in guest can save a private copy to their calendar. Email attachments, email text and push notifications use generic event labels and never show other guests. Responses appear in the organizer’s Notifications and on the linked person’s timeline.
 - **Simple, shareable invitations** (Dec 1, 2026): the form is What, When and Who; the end time is optional and follows the start when added; place, notes and time zone are under "More options". Invite anyone by typing an email address (not saved as a contact). "Share invite" opens the phone's share sheet (Messages, WhatsApp…) or copies a link to a page where anyone can see the event, add it to iPhone, Mac, Outlook or Google calendars, and optionally sign up. The page never shows other guests, and cancelling the event closes it. Emailed guests also get the Apple/Outlook button.
 - Calendar invitations use separate PostgreSQL tables with participant-only access. The sender can deliver up to 40 invitations per hour and 100 per day, including updates and cancellations. External delivery uses the existing Resend configuration. Apply `db/migrations/20261130_calendar_invites.sql` to the primary Neon database with a migration role that can create and grant the calendar read role.
 
 ### People
+- **Swipe on phones** (Dec 9, 2026): in the People list, swipe someone right to call or left to text (when they have a phone number).
 - **Call, Text and Email buttons** beside a person's phone and email open your phone or email app. After a call, text or email, one tap logs it as a visit ("Phone call", "Text message", "Email"), so outreach shows in their history and reports.
 - A profile per person: contact details, birthday, status, next step, summary, history (every visit, note, task and outcome), services they've had, custom fields (Business), outcomes and exits.
 - **Optional demographics** (gender, ethnicity, income level, each with "Prefer not to say") for nonprofit Impact reports.
@@ -380,11 +381,14 @@ Private to the owner (see Security). Counts only, never client records.
 **Live:**
 - Everything in sections 3–7.
 - Google sign-in (brand-verified).
+- Connect Google Calendar (tasks into Google) and Apple Calendar (events read in).
 - Billing (Stripe live).
 - Lifecycle emails (except the day-3 tip).
 - support@thesurfdesk.app forwarding.
 
 **Built, waiting on setup:**
+- **Showing Google Calendar events in Surfdesk**: waits for Google to verify the `calendar.readonly` scope (demo video + privacy policy link), then `GOOGLE_CALENDAR_READ=on`.
+- **Payment links on visits**: Stripe Connect profile, `PAYMENT_LINKS=on`, and Terms/Privacy updates first.
 - **Firewall rate limit** (Vercel): owner adds the rule (30 sign-in/form submissions per minute per network); the app's own limits already apply.
 - **Leaked-password protection**: a Supabase Auth setting for the owner to turn on.
 - **Text reminders**: needs a Twilio account and carrier (10DLC) registration.
@@ -392,7 +396,7 @@ Private to the owner (see Security). Counts only, never client records.
 - **Day-3 tip email**: needs a mailing address set.
 
 **Planned / recommended next:**
-- Other Business ideas: goals and service plans, HMIS-ready export, intake forms with signatures, text appointment reminders.
+- Other Business ideas: goals and service plans, HMIS-ready export, text appointment reminders (smart forms already take signatures).
 - Trial emails based on what each user did.
 - A real 15-second homepage demo recording.
 - Finance features (later, both plans).
@@ -402,7 +406,7 @@ Private to the owner (see Security). Counts only, never client records.
 
 ## 10. Open owner to-dos
 
-- **Rotate the keys pasted in chat:** Stripe live secret, Resend key (and the Supabase SMTP password), and delete the Supabase setup token. Also delete the disabled old Stripe webhook.
+- Delete the disabled old Stripe webhook.
 - Set **`POSTAL_ADDRESS`** in Vercel (turns the day-3 tip email back on).
 - **One real test purchase** each of Individual and Business, then refund.
 - **Lawyer review** of `/terms` and `/privacy`, including the one-line consent under sign-in, the organization consent wording, the "Talk to us" form, the cancel offer and California auto-renewal rules.
