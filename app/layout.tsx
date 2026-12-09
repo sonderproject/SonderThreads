@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 import "./globals.css";
 import { Suspense } from "react";
 import { LoadingIndicator } from "@/components/LoadingIndicator";
+import { IosNoZoom } from "@/components/IosNoZoom";
 import { SITE_DESCRIPTION, SITE_URL } from "@/lib/site";
 
 // Sonder Studio type: Outfit for headings, Inter for everything else.
@@ -76,6 +77,7 @@ export default function RootLayout({
       </head>
       <body className="font-sans antialiased">
         {/* useSearchParams needs a Suspense boundary so static pages still render. */}
+        <IosNoZoom />
         <Suspense fallback={null}>
           <LoadingIndicator />
         </Suspense>

@@ -5,6 +5,7 @@ import { Avatar } from "@/components/ui/Avatar";
 import { isStale } from "@/lib/stale";
 import { isNew } from "@/lib/urgency";
 import type { Person } from "@/lib/types";
+import { SwipeRowLink } from "@/components/people/SwipeRowLink";
 
 function relativeTime(iso: string): string {
   const diffMs = Date.now() - new Date(iso).getTime();
@@ -25,7 +26,7 @@ export function PersonCard({ person, exitedWord = "exited" }: { person: Person; 
   const fresh = isNew(person.created_at);
   const stale = isStale(person);
   const flag = person.exited_on ? "" : person.needs_followup || stale ? "flag-attention" : fresh ? "flag-new" : "";
-  return (
+  const card = (
     <Link href={`/people/${person.id}`}>
       <Card className={`px-4 py-3 transition-colors hover:border-accent/50 ${flag}`}>
         <div className="flex items-center justify-between gap-2">
@@ -43,4 +44,7 @@ export function PersonCard({ person, exitedWord = "exited" }: { person: Person; 
       </Card>
     </Link>
   );
+  // Phones: swipe right to call, left to text, when there's a number.
+  if (!person.phone?.trim()) return card;
+  return <SwipeRowLink phone={person.phone}>{card}</SwipeRowLink>;
 }

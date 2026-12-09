@@ -3,6 +3,7 @@ import { NotificationsOffer } from "@/components/notifications/NotificationsOffe
 import { PasskeyOffer } from "@/components/auth/PasskeyOffer";
 import { passkeysEnabled } from "@/lib/passkeys";
 import { OfflineReady } from "@/components/OfflineReady";
+import { PullToRefresh } from "@/components/PullToRefresh";
 import { REMEMBER_COOKIE, rememberChoice } from "@/lib/auth";
 import { getMemberPolicy } from "@/lib/member-policy";
 import { TermsProvider } from "@/components/TermsProvider";
@@ -181,6 +182,7 @@ export default async function AppGroupLayout({ children }: { children: React.Rea
       tools={tools}
     >
       <OfflineReady />
+      <PullToRefresh />
       {process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY && !flags.mustAddSignInCode && <NotificationsOffer publicKey={process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY} />}
       {passkeysEnabled() && !flags.mustAddSignInCode && <PasskeyOffer />}
       {access && billingEnabled() && <BillingBanner access={access} />}

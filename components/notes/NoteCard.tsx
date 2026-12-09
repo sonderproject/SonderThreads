@@ -5,7 +5,10 @@ import Link from "next/link";
 import { Card } from "@/components/ui/Card";
 import { Badge } from "@/components/ui/Badge";
 import { useEffect, useState } from "react";
-import { setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
+import { deleteNote, restoreNote, setNotePinned, updateNoteSafe } from "@/lib/actions/notes";
+import { SwipeRow } from "@/components/ui/SwipeRow";
+import { useUndo } from "@/components/ui/UndoToast";
+import { Pin, PinOff, Trash2 } from "lucide-react";
 import { toggleCheckLine } from "@/lib/note-format";
 import type { Note } from "@/lib/types";
 import { isNew } from "@/lib/urgency";
@@ -24,6 +27,8 @@ export function NoteCard({
   editable?: boolean;
 }) {
   const router = useRouter();
+  const undo = useUndo();
+  const [gone, setGone] = useState(false);
   const href = `/notes/${note.id}`;
   // Checklist boxes tick right on the card (your own notes only), saved at once.
   const [content, setContent] = useState(note.content);
@@ -40,7 +45,26 @@ export function NoteCard({
     router.refresh();
   }
 
-  return (
+  // Phones: swipe right to pin or unpin, left to delete (with Undo). Your own notes only.
+  async function remove() {
+    setGone(true);
+    try {
+      await deleteNote(note.id);
+    } catch {
+      setGone(false);
+      return;
+    }
+    undo.show("Note deleted", async () => {
+      await restoreNote(note.id);
+      setGone(false);
+      router.refresh();
+    });
+    router.refresh();
+  }
+
+  if (gone) return null;
+
+  const card = (
     <Card
       id={note.id}
       className="min-w-0 cursor-pointer scroll-mt-20 p-3 transition-colors hover:border-accent"
@@ -94,6 +118,20 @@ export function NoteCard({
         </div>
       </div>
     </Card>
+  );
+  if (!editable) return card;
+  return (
+    <SwipeRow
+      className="rounded-2xl"
+      right={{
+        label: note.pinned_at ? "Unpin" : "Pin",
+        icon: note.pinned_at ? <PinOff className="h-4 w-4" aria-hidden /> : <Pin className="h-4 w-4" aria-hidden />,
+        onTrigger: togglePin,
+      }}
+      left={{ label: "Delete", icon: <Trash2 className="h-4 w-4" aria-hidden />, tone: "danger", onTrigger: remove }}
+    >
+      {card}
+    </SwipeRow>
   );
 }
 
