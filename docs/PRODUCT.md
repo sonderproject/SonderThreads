@@ -283,7 +283,7 @@ Every step a new person takes was designed to remove effort without losing commi
   - **Organizations: 5 steps.**
     - Step 1 (name, type, line of work, team size) is one page. The line of work loads matching services automatically, with no prices needed.
     - Then account → verify email → invite team (skippable) → bring in clients (skippable). The 14-day trial starts at once with no card; the skip-the-trial offer waits in Billing.
-- **Google sign-in** (live, brand-verified so Google's screen shows "Surfdesk" and the logo): one tap, no email confirmation because Google already verified the address. Apple sign-in is built and waiting on setup.
+- **Google sign-in** (live, brand-verified so Google's screen shows "Surfdesk" and the logo): one tap, no email confirmation because Google already verified the address. New Google accounts then see a "Before you start" screen and must tick the Terms, Privacy and arbitration box (and confirm 18+) before using the app (Dec 9, 2026). Apple sign-in is built and waiting on setup.
 - **Consent in one line**: the Terms (including individual arbitration) and, for organizations, the authority-to-agree statement sit under the sign-in buttons or in the single checkbox. No extra agreement page.
 - **No phone number asked** until text reminders are actually live.
 - **Price on first visit** instead of during sign-up; the getting-started checklist and sample data turn effort into small wins.

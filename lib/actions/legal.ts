@@ -8,7 +8,7 @@ import { LEGAL_VERSION } from "@/lib/legal";
 import { recordAcceptance } from "@/lib/legal-server";
 
 /** What the signed-in person still needs to agree to: for themselves, and (admins) for their organization. */
-export async function pendingAgreements(): Promise<{ user: boolean; org: { id: string; name: string } | null }> {
+export async function pendingAgreements(): Promise<{ user: boolean; first: boolean; org: { id: string; name: string } | null }> {
   const userId = await requireUserId();
   const row = await queryOne<{ terms_version: string | null; org_id: string | null; org_name: string | null; org_version: string | null }>(
     `select u.terms_version, o.id as org_id, o.name as org_name, o.terms_version as org_version
@@ -20,6 +20,8 @@ export async function pendingAgreements(): Promise<{ user: boolean; org: { id: s
   );
   return {
     user: row?.terms_version !== LEGAL_VERSION,
+    // Never agreed to anything yet (a new Google/Apple sign-up), as opposed to agreeing again after a change.
+    first: !row?.terms_version,
     org: row?.org_id && row.org_version !== LEGAL_VERSION ? { id: row.org_id, name: row.org_name ?? "your organization" } : null,
   };
 }

@@ -3,7 +3,6 @@ import { cookies } from "next/headers";
 import { createSupabaseServer } from "@/lib/supabase/server";
 import { safeNextPath } from "@/lib/auth";
 import { query, queryOne } from "@/lib/db/client";
-import { recordAcceptance } from "@/lib/legal-server";
 import { FRIEND_COOKIE, applyFriendsCode, checkFriendsCode } from "@/lib/friends";
 import { readDraft, saveDraftToAccount, setupFlowFor } from "@/lib/setup";
 import { isLikelyBot, logEvent } from "@/lib/events";
@@ -64,8 +63,7 @@ export async function GET(request: NextRequest) {
   });
 
   if (created) {
-    // The button sits right above "By continuing you agree to the Terms…", so that's the agreement.
-    if (ctx?.consent) await recordAcceptance(user.id, "user");
+    // New account: they agree on the "Before you start" screen (/accept-terms) right after this, not from small print.
     const friend = jar.get(FRIEND_COOKIE)?.value;
     if (friend && (await checkFriendsCode(friend))) {
       await applyFriendsCode(user.id, email);
@@ -85,6 +83,9 @@ export async function GET(request: NextRequest) {
   }
 
   await noteSignIn(user.id, email);
+  // A brand-new Google/Apple account hasn't agreed to the Terms yet: ask first, then carry on to where they were going.
+  // (The set-up pages sit outside the app's own terms check, so don't leave it to that.)
+  if (created) return NextResponse.redirect(new URL(`/accept-terms?next=${encodeURIComponent(next)}`, request.url));
   return NextResponse.redirect(new URL(next, request.url));
 }
 
