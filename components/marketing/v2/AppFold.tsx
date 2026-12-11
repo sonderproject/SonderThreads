@@ -35,9 +35,33 @@ const APPS: { label: string; tone: string; at: [number, number]; icon: React.Rea
     at: [0, 1],
     icon: <path d="M20 12a7 7 0 0 1-10.3 6.2L5 19.5l1.3-4.2A7 7 0 1 1 20 12z" />,
   },
+  {
+    label: "Reports",
+    tone: "tag-n",
+    at: [0, 0],
+    icon: <path d="M5 20V10M12 20V4M19 20v-7M3 20h18" />,
+  },
+  {
+    label: "PDFs",
+    tone: "tag-u",
+    at: [0, 0],
+    icon: <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zM14 3v5h5M9 14h6M9 17h4" />,
+  },
+  {
+    label: "Forms",
+    tone: "tag-v",
+    at: [0, 0],
+    icon: <path d="M6 3h12a1 1 0 0 1 1 1v16a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1zM9 8h6M9 12h6M9 16h3" />,
+  },
+  {
+    label: "Booking page",
+    tone: "tag-e",
+    at: [0, 0],
+    icon: <path d="M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5l3 2" />,
+  },
 ];
 
-const ONE = ["Tasks", "Notes", "Lists", "Reminders", "Calendar", "Clients", "Team chat"];
+const ONE = ["Tasks", "Notes", "Lists", "Reminders", "Calendar", "Clients", "Reports", "PDFs", "Forms", "Booking page", "Voice capture", "Team chat"];
 
 function Tile({ app, size = 64, labelOpacity = 1 }: { app: (typeof APPS)[number]; size?: number; labelOpacity?: number }) {
   return (
@@ -74,12 +98,12 @@ export function AppFold() {
     <section className="bg-bg-raised px-4 py-14 sm:py-16">
       <div className="mx-auto max-w-5xl space-y-8 text-center">
         <div className="mx-auto max-w-3xl space-y-3">
-          <p className="eyebrow text-text-faint">One app instead of five</p>
+          <p className="eyebrow text-text-faint">One app instead of nine</p>
           <h2 className="font-display text-3xl font-light leading-tight tracking-[-0.02em] sm:text-5xl">
-            Notes here. Reminders there. Clients in a spreadsheet. <span className="text-accent">Now it&apos;s one place.</span>
+            Notes here. Reports there. Clients in a spreadsheet. <span className="text-accent">Now it&apos;s one place.</span>
           </h2>
         </div>
-        <div className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-8" role="img" aria-label="Five separate apps become Surfdesk">
+        <div className="flex flex-col items-center justify-center gap-5 sm:flex-row sm:gap-8" role="img" aria-label="Nine separate apps become Surfdesk">
           <div className="flex flex-wrap justify-center gap-4 sm:gap-6">
             {APPS.map((a) => (
               <Tile key={a.label} app={a} size={52} />
@@ -91,7 +115,7 @@ export function AppFold() {
           </span>
           <SurfdeskTile size={88} />
         </div>
-        <div className="mx-auto flex max-w-xl flex-wrap justify-center gap-2">
+        <div className="mx-auto flex max-w-2xl flex-wrap justify-center gap-2">
           {ONE.map((x) => (
             <span key={x} className="rounded-full border border-border bg-bg px-3 py-1 text-xs text-text">
               {x}
