@@ -6,11 +6,16 @@ import { ArrowRight, EyeOff, Lock, SlidersHorizontal, Users, type LucideIcon } f
  * feel long). Four icon tiles joined by a line, one short sentence each. Every point must stay true in the
  * code (see /security); never claim HIPAA, SOC 2 or "certified". Lightly aimed at organizations like nonprofits.
  */
-const TILES: { icon: LucideIcon; title: string; line: string }[] = [
-  { icon: Lock, title: "Encrypted", line: "Every connection and every record." },
-  { icon: Users, title: "Walled off", line: "Your records never mix with anyone else's." },
-  { icon: SlidersHorizontal, title: "You decide", line: "Limit downloads, turn smart features off, see an activity log." },
-  { icon: EyeOff, title: "Never sold", line: "No ads. Export or delete any time." },
+/** Key words: bold and in the text colour so they stand out from the muted line. */
+function B({ children }: { children: React.ReactNode }) {
+  return <strong className="font-semibold text-text">{children}</strong>;
+}
+
+const TILES: { icon: LucideIcon; title: string; line: React.ReactNode }[] = [
+  { icon: Lock, title: "Encrypted", line: <>Every <B>connection</B> and every <B>record</B>.</> },
+  { icon: Users, title: "Walled off", line: <>Your records <B>never mix</B> with anyone else&apos;s.</> },
+  { icon: SlidersHorizontal, title: "You decide", line: <><B>Limit downloads</B>, turn <B>smart features off</B>, see an <B>activity log</B>.</> },
+  { icon: EyeOff, title: "Never sold", line: <><B>No ads.</B> <B>Export</B> or <B>delete</B> any time.</> },
 ];
 
 export function PrivacyStrip() {
@@ -25,7 +30,7 @@ export function PrivacyStrip() {
               <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-bg text-accent shadow-sm ring-1 ring-accent/30">
                 <Icon className="h-6 w-6" strokeWidth={1.6} aria-hidden />
               </span>
-              <p className="font-semibold text-text">{title}</p>
+              <p className="text-lg font-semibold text-accent">{title}</p>
               <p className="max-w-[16rem] text-sm leading-snug text-text-muted">{line}</p>
             </li>
           ))}
