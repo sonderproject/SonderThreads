@@ -5,6 +5,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updatePersonSafe } from "@/lib/actions/people";
 import { Dictate } from "@/components/voice/Dictate";
+import { TypedDateInput } from "@/components/ui/TypedDateInput";
 import type { Person } from "@/lib/types";
 
 type EditablePersonField = "current_status" | "next_action" | "goal" | "display_name" | "phone" | "email" | "birthday";
@@ -37,6 +38,10 @@ export function EditableField({
   const router = useRouter();
 
   async function save() {
+    if (inputType === "date" && text === "invalid") {
+      setError("That isn't a real date. Use month, day, year.");
+      return;
+    }
     if (text === (value ?? "") || (required && !text.trim())) {
       setEditing(false);
       setText(value ?? "");
@@ -58,6 +63,33 @@ export function EditableField({
   }
 
   if (editing) {
+    if (inputType === "date") {
+      return (
+        <div className="space-y-1">
+          {error && <p className="text-xs text-red-400">{error}</p>}
+          <TypedDateInput
+            autoFocus
+            value={text}
+            disabled={saving}
+            className="input text-sm tabular-nums"
+            onChange={(iso) => {
+              setError(null);
+              setText(iso === null ? "invalid" : iso);
+            }}
+            onBlur={() => {
+              if (text === "invalid") return;
+              save();
+            }}
+            onEnter={save}
+            onEscape={() => {
+              setEditing(false);
+              setText(value ?? "");
+              setError(null);
+            }}
+          />
+        </div>
+      );
+    }
     const keyboard = field === "display_name" ? NAME_INPUT : PROSE_INPUT;
     const fieldInput = (
       <input

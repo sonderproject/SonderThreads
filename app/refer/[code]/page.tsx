@@ -1,3 +1,4 @@
+import { TypedDateInput } from "@/components/ui/TypedDateInput";
 import { PoweredBy } from "@/components/marketing/PoweredBy";
 import type { Metadata } from "next";
 import { FormMemory } from "@/components/referrals/FormMemory";
@@ -156,7 +157,7 @@ export default async function ReferPage({
                   </label>
                   <label className="block space-y-1 text-sm">
                     <span className="text-text-muted">Date of birth</span>
-                    <input name="dob" type="date" required min="1900-01-01" className="input tabular-nums" />
+                    <TypedDateInput name="dob" required ariaLabel="Date of birth" />
                   </label>
                 </fieldset>
 
