@@ -12,15 +12,17 @@ type Point = { icon: LucideIcon; title: string; body: string };
 
 const COPY: Record<SecurityAudience, { lead: string; accent: string; sub: string; points: Point[]; orgs: boolean }> = {
   home: {
-    lead: "Serious about your data.",
-    accent: "From day one.",
-    sub: "Surfdesk holds your plans, your notes and the people you work with. We protect all of it like it's ours, and never treat it as a product.",
+    lead: "Private by design.",
+    accent: "Built for people who hold sensitive details.",
+    sub: "Your own notes, or the stories of the people your organization serves: Surfdesk protects all of it like it's ours, and never treats it as a product. Nonprofits get the extra controls their clients and funders expect.",
     orgs: true,
     points: [
       { icon: Lock, title: "Encrypted, always", body: "Every connection and every stored record is encrypted." },
       { icon: Users, title: "Sealed off from everyone else", body: "The database itself keeps each account's records apart. Your tasks stay private, even on a team." },
-      { icon: KeyRound, title: "Only you get in", body: "Sign-in codes, bot checks, and an email whenever your account is used on a new device." },
-      { icon: EyeOff, title: "Never sold, never locked in", body: "No ads, no selling data. Download everything or delete your account whenever you like." },
+      { icon: KeyRound, title: "Only the right people get in", body: "Sign-in codes for the whole team, and an email whenever an account is used on a new device." },
+      { icon: SlidersHorizontal, title: "You decide what leaves", body: "Switch smart features off and nothing goes to outside services. Members can't download client data unless you allow it." },
+      { icon: History, title: "Activity log", body: "See who viewed, changed or downloaded a client record, and when." },
+      { icon: EyeOff, title: "Never sold, never locked in", body: "No ads, no selling data. Export everything for your board or funder, or delete your account, any time." },
     ],
   },
   business: {

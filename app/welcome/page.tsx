@@ -6,6 +6,7 @@ import { Aurora } from "@/components/marketing/v2/Decor";
 import { AppFold } from "@/components/marketing/v2/AppFold";
 import { InsightsShowcase } from "@/components/marketing/v2/InsightsShowcase";
 import { ProductHero } from "@/components/marketing/v2/ProductHero";
+import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
 import { TeamChat } from "@/components/marketing/v2/TeamChat";
 import { StickyCta } from "@/components/marketing/v2/StickyCta";
 import { TryIt } from "@/components/marketing/v2/TryIt";
@@ -183,7 +184,15 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      {/* 5. Pricing. Security is the footer's trust row (Shell) and the hero's fine print; full story on /security. */}
+      {/* 4a. Privacy (owner asked for it back, Dec 11, 2026), lightly aimed at nonprofits; full story on /security. */}
+      <section id="privacy" className="relative scroll-mt-20 overflow-hidden">
+        <div className={`${WRAP} space-y-8 py-12 sm:py-16`}>
+          <H2 accent="Yours alone.">Private by design.</H2>
+          <SecurityPromise audience="home" withHeading={false} />
+        </div>
+      </section>
+
+      {/* 5. Pricing. Full security story on /security. */}
       <section id="pricing" className="relative scroll-mt-20 overflow-hidden">
         <div className="dots pointer-events-none absolute inset-0" aria-hidden />
         <div className={`${WRAP} space-y-8 py-12 sm:py-16`}>
