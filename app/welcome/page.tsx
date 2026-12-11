@@ -6,7 +6,7 @@ import { Aurora } from "@/components/marketing/v2/Decor";
 import { AppFold } from "@/components/marketing/v2/AppFold";
 import { InsightsShowcase } from "@/components/marketing/v2/InsightsShowcase";
 import { ProductHero } from "@/components/marketing/v2/ProductHero";
-import { SecurityPromise } from "@/components/marketing/v2/SecurityPromise";
+import { PrivacyStrip } from "@/components/marketing/v2/PrivacyStrip";
 import { TeamChat } from "@/components/marketing/v2/TeamChat";
 import { StickyCta } from "@/components/marketing/v2/StickyCta";
 import { TryIt } from "@/components/marketing/v2/TryIt";
@@ -184,11 +184,16 @@ export default function WelcomePage() {
         </div>
       </section>
 
-      {/* 4a. Privacy (owner asked for it back, Dec 11, 2026), lightly aimed at nonprofits; full story on /security. */}
-      <section id="privacy" className="relative scroll-mt-20 overflow-hidden">
-        <div className={`${WRAP} space-y-8 py-12 sm:py-16`}>
-          <H2 accent="Yours alone.">Private by design.</H2>
-          <SecurityPromise audience="home" withHeading={false} />
+      {/* 4a. Privacy (owner asked for it back, Dec 11, 2026; condensed the same day), lightly aimed at organizations; full story on /security. */}
+      <section id="privacy" className="relative scroll-mt-20 overflow-hidden bg-accent-soft">
+        <div className={`${WRAP} space-y-7 py-10 sm:py-12`}>
+          <div className="space-y-2 text-center">
+            <h2 className="font-display text-3xl font-light leading-tight tracking-[-0.02em] sm:text-4xl">
+              Private by design. <span className="text-accent">Built for sensitive details.</span>
+            </h2>
+            <p className="mx-auto max-w-xl text-base text-text-muted">For your own notes, or the people your organization serves.</p>
+          </div>
+          <PrivacyStrip />
         </div>
       </section>
 
